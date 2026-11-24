@@ -23,6 +23,10 @@ class LLMError(RuntimeError):
     """Raised for any LLM failure. The message is safe to log (no prompt/response text)."""
 
 
+class LLMOutputError(LLMError):
+    """The model answered, but not with valid JSON for the schema (worth one retry)."""
+
+
 class Provider(Protocol):
     def complete_json(self, prompt: str, schema: type[BaseModel], fast: bool) -> str:
         """Return the model's raw JSON text for `prompt`, shaped like `schema`."""
@@ -81,26 +85,37 @@ class GeminiProvider:
 
 
 # Canned responses for the mock provider, keyed by pydantic schema class name.
-# Register one per schema (see set_mock_response) so tests and the demo run with no key.
-_MOCK_RESPONSES: dict[str, dict] = {}
+# A response is a dict (sent as JSON) or a raw string (to simulate invalid output).
+# A list is a sequence: one item per call, the last one repeating.
+_MOCK_RESPONSES: dict[str, list] = {}
+_MOCK_CALLS: dict[str, int] = {}
 
 
-def set_mock_response(schema: type[BaseModel], data: dict) -> None:
-    _MOCK_RESPONSES[schema.__name__] = data
+def set_mock_response(schema: type[BaseModel], data: "dict | str | list") -> None:
+    _MOCK_RESPONSES[schema.__name__] = list(data) if isinstance(data, list) else [data]
+    _MOCK_CALLS[schema.__name__] = 0
+
+
+def mock_call_count(schema: type[BaseModel]) -> int:
+    return _MOCK_CALLS.get(schema.__name__, 0)
 
 
 def clear_mock_responses() -> None:
     _MOCK_RESPONSES.clear()
+    _MOCK_CALLS.clear()
 
 
 class MockProvider:
     """Returns canned JSON and ignores the prompt entirely."""
 
     def complete_json(self, prompt: str, schema: type[BaseModel], fast: bool) -> str:
-        try:
-            return json.dumps(_MOCK_RESPONSES[schema.__name__])
-        except KeyError:
-            raise LLMError(f"No mock response registered for {schema.__name__}") from None
+        name = schema.__name__
+        if name not in _MOCK_RESPONSES:
+            raise LLMError(f"No mock response registered for {name}")
+        queue = _MOCK_RESPONSES[name]
+        item = queue[min(_MOCK_CALLS.get(name, 0), len(queue) - 1)]
+        _MOCK_CALLS[name] = _MOCK_CALLS.get(name, 0) + 1
+        return item if isinstance(item, str) else json.dumps(item)
 
 
 PROVIDERS: dict[str, type] = {"claude": ClaudeProvider, "gemini": GeminiProvider, "mock": MockProvider}
@@ -124,7 +139,7 @@ def _parse(raw: str, schema: type[T]) -> T:
     except ValidationError as e:
         # Report only field paths and error kinds: pydantic's default message echoes input values.
         problems = "; ".join(f"{'.'.join(map(str, err['loc'])) or '<root>'}: {err['type']}" for err in e.errors())
-        raise LLMError(f"Model output did not match {schema.__name__}: {problems}") from None
+        raise LLMOutputError(f"Model output did not match {schema.__name__}: {problems}") from None
 
 
 def generate_json(prompt: str, schema: type[T], fast: bool = False) -> T:

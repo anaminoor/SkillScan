@@ -14,7 +14,7 @@ nothing you upload is analysed yet. The "Use sample data" button loads the mock 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
 - [x] Phase 3: skill radar, resume vs JD diff, bullet rewriter (on mock data)
-- [ ] Resume parser
+- [x] Resume parser, skills taxonomy and skill extraction (`parser.py`, `schemas.py`)
 - [ ] Job seed data and embedding retriever (ChromaDB)
 - [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
 - [ ] LLM skill-gap analysis and bullet suggestions (analyzer)

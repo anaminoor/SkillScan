@@ -48,3 +48,11 @@ and tailored bullet suggestions.
 ## Git
 - Never add Co-Authored-By, Claude-Session or "Generated with Claude" lines to
   commit messages or PR descriptions.
+
+## Secrets
+- Never write real API keys into any tracked file (code, docs, tests, .env.example,
+  mock data, commit messages). Keys go only in .env, which is gitignored.
+- Before every push, run `git diff --staged` and scan for keys. Also scan the
+  commits about to be pushed (`git diff origin/main..HEAD`), since staged changes
+  are usually already committed by then. Look for `sk-ant-`, `AIza`, and
+  `*_API_KEY=` lines with a value.

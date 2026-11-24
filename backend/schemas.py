@@ -1,0 +1,74 @@
+"""Pydantic v2 models. The match models mirror the shape of mock_data.json."""
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Importance = Literal["high", "medium", "low"]
+
+
+class Project(BaseModel):
+    name: str = ""
+    bullets: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+
+
+class Experience(BaseModel):
+    title: str = ""
+    company: str = ""
+    bullets: list[str] = Field(default_factory=list)
+    skills: list[str] = Field(default_factory=list)
+
+
+class ResumeProfile(BaseModel):
+    """What the LLM extracts from a resume. Only things the resume states."""
+
+    skills: list[str] = Field(default_factory=list)
+    projects: list[Project] = Field(default_factory=list)
+    experience: list[Experience] = Field(default_factory=list)
+
+
+class ExtractionResult(BaseModel):
+    profile: ResumeProfile
+    method: Literal["llm", "taxonomy"]  # "taxonomy" = keyword fallback, no LLM output used
+
+
+class MissingSkill(BaseModel):
+    skill: str
+    importance: Importance
+    suggestion: str
+
+
+class BulletSuggestion(BaseModel):
+    original: str
+    suggested: str  # may only reword `original`, never add experience
+    reason: str
+
+
+class DiffPair(BaseModel):
+    resume: str
+    jd: str
+
+
+class Diff(BaseModel):
+    matched: list[DiffPair] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+
+
+class JobMatch(BaseModel):
+    job_id: str
+    title: str
+    company: str
+    score: int = Field(ge=0, le=100)
+    matched_skills: list[str] = Field(default_factory=list)
+    missing_skills: list[MissingSkill] = Field(default_factory=list)
+    bullets: list[BulletSuggestion] = Field(default_factory=list)
+    jd_text: str = ""
+    diff: Diff = Field(default_factory=Diff)
+
+
+class AnalysisResult(BaseModel):
+    """Top-level API payload, same as mock_data.json."""
+
+    resume_skills: list[str] = Field(default_factory=list)
+    resume_text: str = ""
+    matches: list[JobMatch] = Field(default_factory=list)
