@@ -1,13 +1,14 @@
 # SkillScan
 
 Web app that parses a resume, retrieves relevant job descriptions via
-embeddings (ChromaDB), and uses the Claude API for skill-gap analysis and
-tailored bullet suggestions.
+embeddings (ChromaDB), and uses an LLM (Claude or Gemini) for skill-gap analysis
+and tailored bullet suggestions.
 
 ## Stack
 - Backend: Python, FastAPI
 - Embeddings: sentence-transformers; vector store: ChromaDB
-- LLM: Claude API
+- LLM: Claude API or Gemini API, behind backend/llm.py (LLM_PROVIDER in .env;
+  "mock" provider for tests and demo with no key)
 - Frontend: custom dark "Terminal Radar" UI (see DESIGN.md)
 
 ## Rules
@@ -15,14 +16,21 @@ tailored bullet suggestions.
   resume already says.
 - LLM outputs must be structured JSON, validated with pydantic.
 - API keys come from .env, never hard-coded or committed.
-- Keep modules small: parser.py, retriever.py, analyzer.py, main.py
+- Keep modules small: llm.py, parser.py, retriever.py, analyzer.py, main.py
 - Write a basic test for each module.
 - Read DESIGN.md for all UI work. Build the UI against mock_data.json first.
 - Commit after each working phase with a clear message.
 - Privacy: never store or log uploaded resume text (no disk writes, no log
   lines, no error messages containing it). Process in memory only.
-- Claude models come from .env: CLAUDE_MODEL for analysis, CLAUDE_MODEL_FAST
-  (Haiku) for skill extraction.
+- All LLM calls go through llm.generate_json(prompt, schema, fast). parser.py,
+  analyzer.py and every other module must never import an LLM SDK (anthropic,
+  google-genai); only llm.py does (a test enforces this).
+- Provider and models come from .env: LLM_PROVIDER (claude | gemini | mock).
+  Claude: CLAUDE_MODEL for analysis, CLAUDE_MODEL_FAST (Haiku) for skill
+  extraction. Gemini: GEMINI_MODEL (a Flash model) for both.
+- Tests use the mock provider only: no API key, no network.
+- llm.py must never log prompts or responses, and its errors must not contain
+  prompt or response text (prompts hold resume text).
 
 ## Data
 - Seed ~40 realistic, varied job descriptions in backend/data/jobs.json.

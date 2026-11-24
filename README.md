@@ -8,7 +8,7 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 ## Status
 
 **The UI is built and currently runs on mock data (`mock_data.json`).**
-The backend (resume parsing, retrieval, Claude analysis) is in progress, so
+The backend (resume parsing, retrieval, LLM analysis) is in progress, so
 nothing you upload is analysed yet. The "Use sample data" button loads the mock results.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
@@ -16,7 +16,8 @@ nothing you upload is analysed yet. The "Use sample data" button loads the mock 
 - [x] Phase 3: skill radar, resume vs JD diff, bullet rewriter (on mock data)
 - [ ] Resume parser
 - [ ] Job seed data and embedding retriever (ChromaDB)
-- [ ] Claude skill-gap analysis and bullet suggestions
+- [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
+- [ ] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [ ] Connect the UI to the real backend
 - [ ] Evaluation against labeled resume/JD pairs
 - [ ] Deployment
@@ -39,7 +40,7 @@ on your resume. They never invent experience.
 
 - Python, FastAPI
 - sentence-transformers (embeddings) and ChromaDB (vector store)
-- Claude API (skill-gap analysis and bullet suggestions)
+- An LLM for skill-gap analysis and bullet suggestions: Claude API or Gemini API (free tier works), chosen with `LLM_PROVIDER`; a `mock` provider needs no key
 - Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
 
 ## Setup (Windows)
@@ -53,7 +54,15 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Open `.env` and add your API key (`ANTHROPIC_API_KEY`). Then start the server:
+Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
+
+| `LLM_PROVIDER` | Needs | Notes |
+|---|---|---|
+| `mock` (default) | nothing | Returns canned JSON; used by the tests and the demo. |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | Use a Flash model; Google's free tier is enough to start. |
+| `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
+
+Then start the server:
 
 ```powershell
 uvicorn backend.main:app --reload
@@ -61,7 +70,7 @@ uvicorn backend.main:app --reload
 
 Open http://127.0.0.1:8000 and click "Use sample data".
 
-Run the tests with `pytest`.
+Run the tests with `pytest`. They use the `mock` provider only, so no key or network is needed.
 
 ## Privacy
 
