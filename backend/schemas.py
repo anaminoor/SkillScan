@@ -22,7 +22,8 @@ class Experience(BaseModel):
 class ResumeProfile(BaseModel):
     """What the LLM extracts from a resume. Only things the resume states."""
 
-    skills: list[str] = Field(default_factory=list)
+    # Required on purpose: otherwise "{}" or any wrong-shaped reply validates as an empty profile.
+    skills: list[str]
     projects: list[Project] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
 
@@ -30,6 +31,7 @@ class ResumeProfile(BaseModel):
 class ExtractionResult(BaseModel):
     profile: ResumeProfile
     method: Literal["llm", "taxonomy"]  # "taxonomy" = keyword fallback, no LLM output used
+    fallback_reason: str | None = None  # why the LLM was not used; never contains resume text
 
 
 class MissingSkill(BaseModel):

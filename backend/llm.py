@@ -7,6 +7,7 @@ Privacy: prompts contain resume text, so nothing here logs a prompt or a
 response, and LLMError messages never include prompt or response text.
 """
 import json
+import logging
 import re
 from typing import Protocol, TypeVar
 
@@ -16,7 +17,8 @@ from backend import config
 
 T = TypeVar("T", bound=BaseModel)
 
-MAX_TOKENS = 4096
+# Generous on purpose: "thinking" tokens count against this limit, and a truncated reply is invalid JSON.
+MAX_TOKENS = 16_384
 
 
 class LLMError(RuntimeError):
@@ -39,14 +41,29 @@ def _system_prompt(schema: type[BaseModel]) -> str:
     )
 
 
+def _quiet_sdk_logs(name: str) -> None:
+    """SDK debug logs include request bodies (resume text). Call after importing the SDK,
+    because the import itself may raise the level (e.g. ANTHROPIC_LOG=debug)."""
+    logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def _failure(provider: str, error: Exception) -> LLMError:
+    """A log-safe LLMError: exception type and HTTP status only, never the SDK's message."""
+    status = getattr(error, "status_code", None) or getattr(error, "code", None)
+    detail = type(error).__name__ + (f", HTTP {status}" if isinstance(status, int) else "")
+    return LLMError(f"{provider} request failed ({detail})")
+
+
 class ClaudeProvider:
     def complete_json(self, prompt: str, schema: type[BaseModel], fast: bool) -> str:
         if not config.ANTHROPIC_API_KEY:
             raise LLMError("ANTHROPIC_API_KEY is not set")
-        import anthropic
-
         model = config.CLAUDE_MODEL_FAST if fast else config.CLAUDE_MODEL
+        # Catch everything at the SDK boundary so callers can always fall back on LLMError.
         try:
+            import anthropic
+
+            _quiet_sdk_logs("anthropic")
             client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
             msg = client.messages.create(
                 model=model,
@@ -54,9 +71,9 @@ class ClaudeProvider:
                 system=_system_prompt(schema),
                 messages=[{"role": "user", "content": prompt}],
             )
-        except anthropic.APIError as e:
-            raise LLMError(f"Claude request failed ({type(e).__name__})") from None
-        return "".join(b.text for b in msg.content if b.type == "text")
+            return "".join(b.text for b in msg.content if b.type == "text")
+        except Exception as e:
+            raise _failure("Claude", e) from None
 
 
 class GeminiProvider:
@@ -64,10 +81,11 @@ class GeminiProvider:
         # `fast` is ignored: GEMINI_MODEL is already a Flash model.
         if not config.GEMINI_API_KEY:
             raise LLMError("GEMINI_API_KEY is not set")
-        from google import genai
-        from google.genai import errors, types
-
         try:
+            from google import genai
+            from google.genai import types
+
+            _quiet_sdk_logs("google_genai")
             client = genai.Client(api_key=config.GEMINI_API_KEY)
             resp = client.models.generate_content(
                 model=config.GEMINI_MODEL,
@@ -79,9 +97,9 @@ class GeminiProvider:
                     max_output_tokens=MAX_TOKENS,
                 ),
             )
-        except errors.APIError as e:
-            raise LLMError(f"Gemini request failed ({type(e).__name__})") from None
-        return resp.text or ""
+            return resp.text or ""
+        except Exception as e:
+            raise _failure("Gemini", e) from None
 
 
 # Canned responses for the mock provider, keyed by pydantic schema class name.

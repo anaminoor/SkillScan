@@ -5,15 +5,19 @@ never logs or prints resume text, and ParseError messages never contain any of
 it. LLM calls go through backend.llm only.
 """
 import io
+import logging
 import re
-import zipfile
+import unicodedata
 
 from backend import llm, skills
 from backend.schemas import ExtractionResult, ResumeProfile
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PROMPT_CHARS = 30_000
-ALLOWED = {".pdf": "PDF", ".docx": "DOCX", ".txt": "text"}
+ALLOWED = {".pdf", ".docx", ".txt"}
+
+# pypdf's warnings can quote bytes from the file, which would put resume text in logs.
+logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)
 
 
 class ParseError(ValueError):
@@ -22,31 +26,62 @@ class ParseError(ValueError):
 
 # ---------------------------------------------------------------- text cleaning
 
-_PAGE_NOISE = re.compile(r"^\s*(?:page\s*)?\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?\s*$|^\s*-\s*\d{1,3}\s*-\s*$", re.I)
-_BULLET = re.compile(r"^\s*(?:[-*•▪◦●■–—]|\d+[.)])\s")
+_PAGE_LABEL = re.compile(r"^(?:page\s*\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?|-\s*\d{1,3}\s*-)$", re.I)
+_BARE_NUMBER = re.compile(r"^\d{1,3}(?:\s*(?:of|/)\s*\d{1,3})?$", re.I)
+_BULLET = re.compile(r"^(?:[-*•▪◦●■–—]|\d+[.)])\s")
+_INVISIBLE = re.compile(r"[\x00-\x08\x0e-\x1f\xad\u200b-\u200d\u2060\ufeff]")
+# The lookbehind keeps this linear: without it, one very long word takes quadratic time.
+_HYPHEN_BREAK = re.compile(r"(?<![A-Za-z])([A-Za-z]+)-[ \t]*\n[ \t]*([a-z]+)")
+# A line ending in one of these is unfinished, whatever the next line starts with.
+_OPEN_ENDING = re.compile(r"(?:,|&|\b(?:a|an|and|by|for|from|in|of|on|or|the|to|using|with))$")
+MIN_WRAPPED_LINE = 25  # shorter lines before a lowercase line are usually headings or names
+
+
+def _join_hyphen(m: re.Match) -> str:
+    left, right = m.group(1), m.group(2)
+    joined, compound = left + right, f"{left}-{right}"
+    if skills.is_known(joined):  # "Java-script"
+        return joined
+    # Keep real hyphens ("scikit-learn", "Python-based"); drop line-wrap ones ("exper-ience").
+    return compound if skills.is_known(compound) or skills.is_known(left) else joined
+
+
+def _page_lines(page: str) -> list[str]:
+    """Tidy one page's lines and drop its page-number noise."""
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in page.split("\n")]
+    lines = [ln for ln in lines if not _PAGE_LABEL.match(ln)]
+    filled = [i for i, ln in enumerate(lines) if ln]
+    edges = {filled[0], filled[-1]} if filled else set()
+    # A bare number is only a page number at the top or bottom of a page.
+    return [ln for i, ln in enumerate(lines) if not (i in edges and _BARE_NUMBER.match(ln))]
+
+
+def _continues(prev: str, line: str) -> bool:
+    if not prev or _BULLET.match(line):
+        return False
+    if _OPEN_ENDING.search(prev):
+        return True
+    return line[0].islower() and len(prev) >= MIN_WRAPPED_LINE and not prev.endswith((".", ":", ";", "!", "?"))
 
 
 def clean_text(raw: str) -> str:
-    """Collapse whitespace, rejoin broken lines, and drop page-number lines."""
-    text = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\x0c", "\n")
-    text = text.replace("\x00", "").replace("\xa0", " ")
-    text = re.sub(r"(?<=[a-z])-\n(?=[a-z])", "", text)  # exper-\nience -> experience
-    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
-    lines = [ln for ln in lines if not _PAGE_NOISE.match(ln)]
+    """Collapse whitespace, rejoin broken lines, and drop page-number lines.
 
-    out: list[str] = []
-    for ln in lines:
-        if not ln:
-            if out and out[-1] != "":
-                out.append("")
-            continue
-        prev = out[-1] if out else ""
-        # A line that starts lowercase and follows an unfinished line is a wrapped continuation.
-        if prev and not _BULLET.match(ln) and ln[0].islower() and not prev.endswith((".", ":", ";", "!", "?")):
-            out[-1] = f"{prev} {ln}"
-        else:
-            out.append(ln)
-    return "\n".join(out).strip()
+    Form feeds in `raw` mark page breaks.
+    """
+    text = unicodedata.normalize("NFKC", raw)  # PDF ligatures ("ﬂ" -> "fl"), non-breaking spaces
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _INVISIBLE.sub("", text)
+    text = "\x0c".join("\n".join(_page_lines(page)) for page in text.split("\x0c"))
+    text = _HYPHEN_BREAK.sub(_join_hyphen, text.replace("\x0c", "\n"))
+
+    out: list[list[str]] = []  # each output line, as the source lines that make it up
+    for line in text.split("\n"):
+        if line and out and _continues(out[-1][-1], line):
+            out[-1].append(line)
+        elif line or (out and out[-1] != [""]):  # collapse runs of blank lines
+            out.append([line])
+    return "\n".join(" ".join(parts) for parts in out).strip()
 
 
 # ---------------------------------------------------------------- file -> text
@@ -56,33 +91,49 @@ def _ext(filename: str) -> str:
     return m.group(0).lower() if m else ""
 
 
+# The file readers catch every exception on purpose: corrupt files raise many types
+# (zlib, lxml, ...) whose messages can quote file content.
+
 def _pdf_text(data: bytes) -> str:
+    """Text of every page, separated by form feeds."""
     from pypdf import PdfReader
-    from pypdf.errors import PyPdfError
 
     try:
         reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted:
+        # Many PDFs are "encrypted" with an empty password (permissions only) and open fine.
+        if reader.is_encrypted and not reader.decrypt(""):
             raise ParseError("This PDF is password-protected. Remove the password and upload it again.")
         pages = [page.extract_text() or "" for page in reader.pages]
     except ParseError:
         raise
-    except (PyPdfError, ValueError, KeyError, TypeError, OSError, RecursionError):
+    except Exception:
         raise ParseError("Could not read this PDF. It may be corrupt; try exporting it again.") from None
-    return "\n".join(pages)
+    return "\x0c".join(pages)
+
+
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
 def _docx_text(data: bytes) -> str:
-    from docx import Document
-    from docx.opc.exceptions import PackageNotFoundError
+    """Every body paragraph in document order, including tables, text boxes and content controls.
 
+    Walking the XML visits each paragraph once, so merged table cells are not repeated.
+    Page headers and footers are not read.
+    """
+    from docx import Document
+    from docx.oxml.ns import qn
+
+    p_tag, r_tag = qn("w:p"), qn("w:r")
     try:
-        doc = Document(io.BytesIO(data))
-        parts = [p.text for p in doc.paragraphs]
-        for table in doc.tables:
-            for row in table.rows:
-                parts.extend(cell.text for cell in row.cells)
-    except (PackageNotFoundError, zipfile.BadZipFile, KeyError, ValueError, OSError):
+        body = Document(io.BytesIO(data)).element.body
+        parts = []
+        for para in body.iter(p_tag):
+            # Word stores each text box twice; skip the legacy fallback copy.
+            if any(a.tag == _MC_FALLBACK for a in para.iterancestors()):
+                continue
+            runs = (r for r in para.iter(r_tag) if next(r.iterancestors(p_tag)) == para)
+            parts.append("".join(r.text for r in runs))
+    except Exception:
         raise ParseError("Could not read this DOCX file. It may be corrupt.") from None
     return "\n".join(parts)
 
@@ -151,12 +202,18 @@ def extract_profile(text: str) -> ExtractionResult:
     error, unknown provider) goes straight to the fallback.
     """
     prompt = _PROMPT + text[:MAX_PROMPT_CHARS]
+    reason = ""
     for _attempt in range(2):
         try:
             profile = llm.generate_json(prompt, ResumeProfile, fast=True)
             return ExtractionResult(profile=_normalized(profile), method="llm")
-        except llm.LLMOutputError:
-            continue
-        except llm.LLMError:
+        except llm.LLMOutputError as e:
+            reason = str(e)
+        except llm.LLMError as e:
+            reason = str(e)
             break
-    return ExtractionResult(profile=ResumeProfile(skills=skills.match_skills(text)), method="taxonomy")
+    return ExtractionResult(
+        profile=ResumeProfile(skills=skills.match_skills(text)),
+        method="taxonomy",
+        fallback_reason=reason,
+    )

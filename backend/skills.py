@@ -1,7 +1,10 @@
 """Skills taxonomy: name normalization and a keyword fallback matcher.
 
-The taxonomy lives in backend/data/skills.json as
-[{"name": canonical, "aliases": [...], "strict": optional bool}].
+The taxonomy lives in backend/data/skills.json as a list of
+{"name": canonical, "aliases": [...], "exact": optional, "skip": optional}.
+"exact" terms are matched in free text only with that capitalisation (they are
+also ordinary words, e.g. "Go", "React"). "skip" aliases normalise names but are
+never searched for (e.g. "cv" usually means curriculum vitae).
 """
 import json
 import re
@@ -30,6 +33,10 @@ def _alias_map() -> dict[str, str]:
     return out
 
 
+def is_known(name: str) -> bool:
+    return _key(name) in _alias_map()
+
+
 def normalize_skill(name: str) -> str:
     """Canonical spelling for known skills ('pytorch' -> 'PyTorch'); tidy whitespace otherwise."""
     cleaned = re.sub(r"\s+", " ", name).strip()
@@ -49,31 +56,45 @@ def normalize_skills(names: list[str]) -> list[str]:
 
 
 def _pattern(term: str, flags: int = 0) -> re.Pattern:
-    # Boundaries that treat + and # as word characters so "C" does not match inside "C++".
-    return re.compile(rf"(?<![\w+#.]){re.escape(term)}(?![\w+#])", flags)
+    # + and # count as word characters so "C" does not match inside "C++".
+    before, after = r"(?<![\w+#.])", r"(?![\w+#])"
+    if len(term) == 1:
+        # "C" and "R": also reject "R&D", "R & D", "C-level" and initials such as "R. Kumar".
+        before = r"(?<![\w+#.&'’-])"
+        after = r"(?![\w+#'’-])(?!\s*&)(?!\.[^\S\n]*\w)"
+    return re.compile(before + re.escape(term) + after, flags)
 
 
 @lru_cache(maxsize=1)
-def _matchers() -> tuple[tuple[str, re.Pattern], ...]:
-    """(canonical, pattern) pairs for the fallback matcher."""
+def _matchers() -> tuple[tuple[str, str, re.Pattern], ...]:
+    """(canonical, lower-cased term, pattern) triples for the fallback matcher."""
     out = []
+
+    def add(name: str, term: str, flags: int = 0) -> None:
+        out.append((name, term.lower(), _pattern(term, flags)))
+
     for e in load_taxonomy():
-        name = e["name"]
-        if e.get("strict"):  # common English words / single letters: exact case, name only
-            out.append((name, _pattern(name)))
-            continue
+        name, exact = e["name"], e.get("exact", [])
+        ignored = {_key(t) for t in [*exact, *e.get("skip", [])]}
+        for term in exact:
+            add(name, term)
         for term in [name, *e["aliases"]]:
+            if _key(term) in ignored:
+                continue
             if len(term) <= 2:  # "js", "ml": only match the upper-case form
-                out.append((name, _pattern(term.upper())))
+                add(name, term.upper())
             else:
-                out.append((name, _pattern(term, re.IGNORECASE)))
+                add(name, term, re.IGNORECASE)
     return tuple(out)
 
 
 def match_skills(text: str) -> list[str]:
     """Keyword fallback: canonical taxonomy skills mentioned in `text`, in order of first mention."""
+    lowered = text.lower()
     found: dict[str, int] = {}
-    for name, pat in _matchers():
+    for name, term, pat in _matchers():
+        if term not in lowered:  # cheap pre-check; running every regex is very slow on large files
+            continue
         m = pat.search(text)
         if m and (name not in found or m.start() < found[name]):
             found[name] = m.start()

@@ -13,14 +13,6 @@ class Skills(BaseModel):
     count: int
 
 
-@pytest.fixture(autouse=True)
-def mock_provider(monkeypatch):
-    monkeypatch.setattr(config, "LLM_PROVIDER", "mock")
-    llm.clear_mock_responses()
-    yield
-    llm.clear_mock_responses()
-
-
 def test_mock_returns_validated_model():
     llm.set_mock_response(Skills, {"skills": ["Python", "SQL"], "count": 2})
     out = llm.generate_json("any prompt", Skills, fast=True)

@@ -18,9 +18,12 @@ def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print("usage: python backend/scripts/try_parser.py <resume.pdf|.docx|.txt>")
         return 2
+    # Skill names may hold characters a redirected Windows console cannot encode.
+    sys.stdout.reconfigure(errors="replace")
     path = Path(argv[1])
     try:
-        data = path.read_bytes()
+        with path.open("rb") as f:
+            data = f.read(parser.MAX_BYTES + 1)  # enough for the size check, never more
         text = parser.extract_text(data, path.name)
     except OSError:
         print(f"Could not read {path}")
@@ -33,6 +36,8 @@ def main(argv: list[str]) -> int:
     p = result.profile
     print(f"provider: {config.LLM_PROVIDER}   method: {result.method}"
           + ("  (keyword fallback)" if result.method == "taxonomy" else ""))
+    if result.fallback_reason:
+        print(f"LLM not used because: {result.fallback_reason}")
     print(f"characters parsed: {len(text)}   projects: {len(p.projects)}   experience entries: {len(p.experience)}")
     print(f"skills ({len(p.skills)}):")
     for s in p.skills:
