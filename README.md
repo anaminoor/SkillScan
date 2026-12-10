@@ -126,7 +126,16 @@ has, and computing it needs no LLM call:
 
 A skill you have counts in full. A related skill counts half: PyTorch earns half
 of Deep Learning, though not the other way round. The map is the `related` field
-in `backend/data/skills.json`. For example, a job asking for Python (high), Docker
+in `backend/data/skills.json`.
+
+A skill your resume only describes as new to you also counts half ("learning
+Docker", "familiar with AWS", "exploring LangChain", "Rust (basic)"), and earns
+no related credit. If it also appears without such wording, for example in a
+project bullet or a plain skills list, it counts in full. These are fixed rules in
+`backend/proficiency.py`; they will miss some phrasings, and they do not read
+negations such as "no experience with AWS".
+
+For example, a job asking for Python (high), Docker
 (medium) and Redis (low) scores 3 out of 6 = 50 for a resume with only Python.
 Missing skills of high importance are listed as critical gaps.
 
@@ -134,7 +143,8 @@ Missing skills of high importance are listed as critical gaps.
 
 The LLM is asked to reword your own bullets, and every suggestion is then checked
 in code. It is rejected if it adds a number, a skill or any new word beyond small
-connectors, or drops a word that limits the claim ("helped", "student project",
+connectors and a few equivalent verbs (such as built/developed or cut/reduced), or
+drops a word that limits the claim ("helped", "learning", "student project",
 "not"). A rejected suggestion is asked for once more, then the original is kept.
 The checks cannot catch every change of meaning from reordering words, so compare
 each suggestion with the original before using it.
@@ -149,6 +159,9 @@ each suggestion with the original before using it.
 - **Do not use real resumes with Gemini's free tier.** Google's
   [terms for unpaid services](https://ai.google.dev/gemini-api/terms) allow it to use
   what you send to improve its products, and human reviewers may read it.
+- The provider SDKs obey the environment variables `GOOGLE_GEMINI_BASE_URL` and
+  `ANTHROPIC_BASE_URL`. If one is set, your resume text **and API key** go to that
+  address instead of Google or Anthropic. Check that you recognise it, or unset it.
 - With `LLM_PROVIDER=mock`, no resume text leaves your machine.
 
 ## Screenshots

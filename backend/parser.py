@@ -9,7 +9,7 @@ import logging
 import re
 import unicodedata
 
-from backend import llm, skills
+from backend import llm, proficiency, skills
 from backend.schemas import ExtractionResult, ResumeProfile
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -205,15 +205,19 @@ def extract_profile(text: str) -> ExtractionResult:
     reason = ""
     for _attempt in range(2):
         try:
-            profile = llm.generate_json(prompt, ResumeProfile, fast=True)
-            return ExtractionResult(profile=_normalized(profile), method="llm")
+            profile = _normalized(llm.generate_json(prompt, ResumeProfile, fast=True))
+            return ExtractionResult(
+                profile=profile, method="llm", learning=proficiency.learning_skills(text, profile.skills)
+            )
         except llm.LLMOutputError as e:
             reason = str(e)
         except llm.LLMError as e:
             reason = str(e)
             break
+    found = skills.match_skills(text)
     return ExtractionResult(
-        profile=ResumeProfile(skills=skills.match_skills(text)),
+        profile=ResumeProfile(skills=found),
+        learning=proficiency.learning_skills(text, found),
         method="taxonomy",
         fallback_reason=reason,
     )

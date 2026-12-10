@@ -129,6 +129,16 @@ def _mention_patterns(skill: str) -> tuple[re.Pattern, ...]:
     return tuple(exact + [_pattern(t, re.IGNORECASE) for t in terms if len(t) > 2])
 
 
+def mention_spans(text: str, skill: str) -> list[tuple[int, int]]:
+    """Every place `text` names `skill`: as strictly as match_skills, or loosely if that finds nothing."""
+    name, lowered = normalize_skill(skill), text.lower()
+    spans = {m.span() for n, term, pattern in _matchers() if n == name and term in lowered
+             for m in pattern.finditer(text)}
+    if not spans:
+        spans = {m.span() for pattern in _mention_patterns(skill) for m in pattern.finditer(text)}
+    return sorted(spans)
+
+
 def find_mention(text: str, skill: str) -> str | None:
     """The words in `text` that name `skill` (canonical name or alias), or None.
 

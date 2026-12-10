@@ -41,7 +41,7 @@ def main(argv: list[str]) -> int:
     print(f"characters parsed: {len(text)}   projects: {len(p.projects)}   experience entries: {len(p.experience)}")
     print(f"skills ({len(p.skills)}):")
     for s in p.skills:
-        print(f"  - {s}")
+        print(f"  - {s}{' (learning/basic: counts half)' if s in result.learning else ''}")
     return 0
 
 

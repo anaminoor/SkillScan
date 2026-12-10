@@ -9,6 +9,7 @@
     "scikit-learn",
     "Linux"
   ],
+  "learning_skills": [],
   "resume_text": "ALEX MORGAN\nComputer Science undergraduate\n\nSKILLS\nPython, PyTorch, SQL, Git, FastAPI, Pandas, scikit-learn, Linux\n\nPROJECTS\nPlant Disease Classifier\n- Built an image classifier using PyTorch\n- Evaluated models with scikit-learn and tracked changes with Git\n\nSales Insights\n- Cleaned and analysed sales data with Pandas and SQL\n- Presented weekly trends to classmates\n\nStudy Group Tracker\n- Created REST endpoints with FastAPI for a student project\n- Deployed and tested it on a Linux server\n",
   "matches": [
     {
@@ -171,7 +172,8 @@
         {
           "skill": "REST APIs",
           "importance": "medium",
-          "via": "FastAPI"
+          "via": "FastAPI",
+          "basis": "related"
         }
       ],
       "missing_skills": [
@@ -512,7 +514,8 @@
         {
           "skill": "Deep Learning",
           "importance": "medium",
-          "via": "PyTorch"
+          "via": "PyTorch",
+          "basis": "related"
         }
       ],
       "missing_skills": [
@@ -852,7 +855,8 @@
         {
           "skill": "REST APIs",
           "importance": "medium",
-          "via": "FastAPI"
+          "via": "FastAPI",
+          "basis": "related"
         }
       ],
       "missing_skills": [

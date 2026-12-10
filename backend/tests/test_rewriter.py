@@ -18,6 +18,17 @@ ORIGINAL = "Built an image classifier using PyTorch"
     ("Reduced build time by 40 percent", "Build time reduced by 40%"),
     ("Helped migrate 3 services to Docker", "Helped with the Docker migration of 3 services"),
     ("Analyzed customer data", "Analysed customer data"),
+    # equivalent verbs
+    (ORIGINAL, "Developed a PyTorch image classifier"),
+    ("Used PyTorch to build a classifier", "Created a classifier using PyTorch"),
+    ("Reduced build time by 40%", "Cut build time by 40%"),
+    ("Cut load time by caching", "Reduced load time by caching"),
+    ("Helped build a dashboard", "Helped develop a dashboard"),
+    ("Designed, built and shipped a bot", "Designed, developed and shipped a bot"),
+    ("Fixed bugs and improved logging", "Resolved bugs and enhanced logging"),
+    ("Wrote unit tests with pytest", "Authored pytest unit tests"),
+    ("Cleaned data with Pandas", "Leveraged Pandas, cleaned data"),
+    ("Built a small app while learning React", "While learning React, developed a small app"),
 ])
 def test_validator_accepts_rewording(original, suggested):
     assert rewriter.check_rewrite(original, suggested) == []
@@ -27,7 +38,7 @@ def test_validator_accepts_rewording(original, suggested):
     (ORIGINAL, "Built a PyTorch and TensorFlow image classifier", "adds skills: TensorFlow"),
     (ORIGINAL, "Built a PyTorch image classifier on Kubeflow", "Kubeflow"),
     (ORIGINAL, "Built a PyTorch image classifier with 95% accuracy", "adds numbers: 95%"),
-    (ORIGINAL, "Developed and trained a PyTorch image classifier", "Developed, trained"),
+    (ORIGINAL, "Developed and trained a PyTorch image classifier", "trained"),
     (ORIGINAL, "Built a PyTorch image classifier, improving accuracy", "improving, accuracy"),
     (ORIGINAL, "Led a team to build a PyTorch image classifier", "Led, team"),
     ("Fixed 3 bugs", "Fixed 30 bugs", "adds numbers: 30"),
@@ -39,10 +50,33 @@ def test_validator_accepts_rewording(original, suggested):
     ("Co-authored a report on SQL tuning", "Authored a report on SQL tuning", "Co"),
     ("Did not deploy the model", "Did deploy the model", "not"),
     (ORIGINAL, "   ", "is empty"),
+    # synonyms do not open the door to bigger claims
+    (ORIGINAL, "Designed a PyTorch image classifier", "Designed"),
+    (ORIGINAL, "Built and developed a PyTorch image classifier", "developed"),
+    ("Maintained the build pipeline", "Developed the pipeline", "Developed"),
+    ("Tested a model built by a teammate", "Developed a model", "Developed"),
+    ("Used the built-in profiler", "Developed a profiler", "Developed"),
+    ("Helped build a dashboard", "Developed a dashboard", "Helped"),
+    ("Reduced build time", "Improved build time", "Improved"),
+    ("Cut costs by 10%", "Reduced costs by 20%", "adds numbers: 20%"),
+    ("Built a classifier", "Developed a TensorFlow classifier", "adds skills: TensorFlow"),
+    ("Built a tool for the club", "Developed a tool for the club, increasing engagement", "engagement"),
+    # hedges stay, and stay on the same skill
+    ("Exploring Kubernetes for deployment", "Used Kubernetes for deployment", "Exploring"),
+    ("Currently learning Docker through side projects", "Used Docker through side projects", "learning"),
+    ("Learning scikit-learn on public datasets", "Used scikit-learn on public datasets", "being learned or basic"),
+    ("Built a small app while learning React", "Developed a small React app while learning",
+     "no longer says these are being learned or basic: React"),
+    ("Familiar with Terraform and wrote Python scripts", "Wrote Terraform scripts, familiar with Python", "Terraform"),
 ])
 def test_validator_rejects_inventions(original, suggested, why):
     problems = rewriter.check_rewrite(original, suggested)
     assert problems and why in "; ".join(problems)
+
+
+def test_the_prompt_lists_the_same_verbs_the_validator_allows():
+    for group in rewriter.SYNONYMS:
+        assert "/".join(group) in rewriter._PROMPT
 
 
 def test_mock_data_bullets_pass_the_validator():
@@ -87,7 +121,7 @@ def reply(*suggestions: str, tips=({"skill": "Docker", "suggestion": "Containeri
 
 
 GOOD = "Built a PyTorch image classifier"
-BAD = "Developed a production PyTorch image classifier"
+BAD = "Deployed a production PyTorch image classifier"
 
 
 def test_good_rewrite_takes_one_call():

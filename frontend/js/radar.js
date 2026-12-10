@@ -42,7 +42,7 @@
             titleFont: { family: css("--font-mono") }, bodyFont: { family: css("--font-mono") },
             callbacks: {
               label: (c) => (c.datasetIndex === 0
-                ? { 100: "You have this", 50: "Related skill: counts half" }[c.raw] || "Missing from your resume"
+                ? { 100: "You have this", 50: "Related or still learning: counts half" }[c.raw] || "Missing from your resume"
                 : "Required by this job"),
             },
           },

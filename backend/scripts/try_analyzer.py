@@ -35,12 +35,14 @@ def main(argv: list[str]) -> int:
         return 1
 
     print(f"LLM provider: {config.LLM_PROVIDER}")
-    print(f"Skills found: {', '.join(result.resume_skills) or 'none'}")
+    marked = [f"{s} (learning/basic)" if s in result.learning_skills else s for s in result.resume_skills]
+    print(f"Skills found: {', '.join(marked) or 'none'}")
     for rank, m in enumerate(result.matches, 1):
         reworded = sum(b.suggested != b.original for b in m.bullets)
         print(f"\n#{rank:02d}  {m.score:3d}  {m.title} - {m.company}")
         print(f"     matched: {', '.join(m.matched_skills) or '-'}")
-        print(f"     partial: {', '.join(f'{p.skill} (via {p.via})' for p in m.partial_skills) or '-'}")
+        partial = [f"{p.skill} ({'learning' if p.basis == 'learning' else 'via ' + p.via})" for p in m.partial_skills]
+        print(f"     partial: {', '.join(partial) or '-'}")
         print(f"     missing: {', '.join(f'{g.skill} [{g.importance}]' for g in m.missing_skills) or '-'}")
         print(f"     bullets: {reworded} reworded, {len(m.bullets) - reworded} kept as written")
     if any(b.reason == rewriter.UNAVAILABLE_REASON for m in result.matches for b in m.bullets):

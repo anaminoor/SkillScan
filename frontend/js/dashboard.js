@@ -75,7 +75,7 @@
         )),
         el("div", { class: "legend", "aria-label": "Skill chip legend" }, [
           el("span", {}, [el("span", { class: "chip ok", text: "lit" }), " on this job's requirements"]),
-          el("span", {}, [el("span", { class: "chip warn", text: "amber" }), " related: counts half"]),
+          el("span", {}, [el("span", { class: "chip warn", text: "amber" }), " related or still learning: counts half"]),
           el("span", {}, [el("span", { class: "chip dim", text: "dim" }), " not asked for by this job"]),
         ])
       );
@@ -104,7 +104,9 @@
             el("span", { class: "name", text: p.skill }),
             el("span", { class: "imp medium", text: "half credit" }),
           ]),
-          el("p", { class: "sug", text: `Related to ${p.via} on your resume.` }),
+          el("p", { class: "sug", text: p.basis === "learning"
+            ? "Your resume says you are still learning this, or know the basics."
+            : `Related to ${p.via} on your resume.` }),
         ])
       );
       return [...full, ...half];

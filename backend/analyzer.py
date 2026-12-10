@@ -2,14 +2,15 @@
 
 Embedding similarity only picks which jobs to analyse. The score is the weighted
 share of a job's required skills that the resume has, computed here with no LLM:
-high=3, medium=2, low=1; a skill the resume has counts in full, a related one half.
+high=3, medium=2, low=1; a skill the resume has counts in full. Half credit goes
+to a related skill, or to one the resume only says is being learned or is basic.
 
 Privacy: the resume text stays in memory. It is returned to the caller for the
 diff view and is never written or logged.
 """
 from dataclasses import dataclass
 
-from backend import job_skills, parser, retriever, rewriter, skills
+from backend import job_skills, parser, proficiency, retriever, rewriter, skills
 from backend.schemas import (
     WEIGHTS,
     AnalysisResult,
@@ -34,9 +35,13 @@ class SkillScore:
     missing: list[RequiredSkill]  # most important first
 
 
-def score_skills(required: list[RequiredSkill], have: list[str]) -> SkillScore:
-    """Compare a job's required skills (at least one) with the resume's skills."""
-    mine = skills.normalize_skills(have)
+def score_skills(required: list[RequiredSkill], have: list[str], learning: list[str] = ()) -> SkillScore:
+    """Compare a job's required skills (at least one) with the resume's skills.
+
+    `learning` are the skills in `have` that count half. They earn no related credit.
+    """
+    studying = {s.casefold() for s in skills.normalize_skills(list(learning))}
+    mine = [s for s in skills.normalize_skills(have) if s.casefold() not in studying]
     owned = {s.casefold() for s in mine}
     matched, partial, missing = [], [], []
     halves = total = 0  # integers, so that 62.5 rounds up to 63 without float surprises
@@ -47,9 +52,12 @@ def score_skills(required: list[RequiredSkill], have: list[str]) -> SkillScore:
             matched.append(item.skill)
             halves += 2 * weight
             continue
-        via = next((s for s in mine if item.skill in skills.related_to(s)), None)
+        if item.skill.casefold() in studying:
+            via, basis = item.skill, "learning"
+        else:
+            via, basis = next((s for s in mine if item.skill in skills.related_to(s)), None), "related"
         if via:
-            partial.append(PartialSkill(skill=item.skill, importance=item.importance, via=via))
+            partial.append(PartialSkill(skill=item.skill, importance=item.importance, via=via, basis=basis))
             halves += weight
         else:
             missing.append(item)
@@ -103,7 +111,8 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
         if not skills.is_known(r.skill) and skills.find_mention(resume_text, r.skill)
     ])
 
-    scored = [(job, required, score_skills(required, have)) for job, required in candidates]
+    learning = proficiency.learning_skills(resume_text, have)
+    scored = [(job, required, score_skills(required, have, learning)) for job, required in candidates]
     scored.sort(key=lambda item: -item[2].score)  # stable: ties keep the retrieval order
 
     bullets = rewriter.resume_bullets(resume_text, profile)
@@ -140,4 +149,4 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
             jd_text=jd_text,
             diff=_diff(resume_text, jd_text, result),
         ))
-    return AnalysisResult(resume_skills=have, resume_text=resume_text, matches=matches)
+    return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches)
