@@ -57,7 +57,17 @@ def test_unusable_output_falls_back_to_keywords(answer):
 
 def test_request_failure_falls_back_without_retry():
     result = job_skills.extract("Dev", POSTING)  # nothing registered: the mock raises LLMError
-    assert result.method == "taxonomy" and result.request_failed and result.fallback_reason
+    assert result.method == "taxonomy" and result.request_failed
+    assert result.fallback_reason == "No mock response registered for JobSkills"  # no provider message to add
+
+
+def test_request_failure_reason_includes_the_providers_message(monkeypatch):
+    def fail(prompt, schema, fast=False):
+        raise llm.LLMError("Gemini request failed (ClientError, HTTP 400)", "API key not valid.")
+
+    monkeypatch.setattr(llm, "generate_json", fail)
+    result = job_skills.extract("Dev", POSTING)
+    assert result.fallback_reason == "Gemini request failed (ClientError, HTTP 400): API key not valid."
 
 
 def test_keyword_importance_follows_the_headings():
@@ -112,6 +122,20 @@ def test_seeding_gives_up_on_an_unreachable_llm(tmp_path, monkeypatch, capsys):
     assert all(r.job.required_skills for r in retriever.JobIndex().search("Python"))
     out = capsys.readouterr().out
     assert "0 jobs by the LLM" in out and "HTTP 429" in out and "Stopped calling" in out
+
+
+def test_seeding_prints_the_providers_message_at_the_first_failure(tmp_path, monkeypatch, capsys):
+    def fail(prompt, schema, fast=False):
+        raise llm.LLMError("Gemini request failed (ClientError, HTTP 400)",
+                           "API key not valid. Please pass a valid API key.")
+
+    monkeypatch.setattr(llm, "generate_json", fail)
+    assert seed_jobs.main(["--source", str(write_jobs(tmp_path, 4))]) == 0
+    out = capsys.readouterr().out
+    first = ("First LLM problem (job 1 of 4): Gemini request failed (ClientError, HTTP 400): "
+             "API key not valid. Please pass a valid API key.")
+    assert first in out and out.count("API key not valid") == 1
+    assert out.index(first) < out.index("Required skills:")
 
 
 def test_no_llm_flag_makes_no_calls(tmp_path, monkeypatch, capsys):

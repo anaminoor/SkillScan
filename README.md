@@ -63,6 +63,10 @@ Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
 | `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | Use a Flash model, such as `gemini-3.8-flash`. Read [Privacy](#privacy) before using the free tier. |
 | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
 
+A value in `.env` beats an environment variable of the same name, so an old key set in your
+shell or Windows settings cannot shadow it. Without a `.env` (as on a host), the real
+environment variables are used.
+
 Then start the server:
 
 ```powershell

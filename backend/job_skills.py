@@ -104,7 +104,8 @@ def extract(title: str, description: str, use_llm: bool = True) -> Extraction:
                 reason = str(e)
                 continue
             except llm.LLMError as e:
-                reason, request_failed = str(e), True
+                # The prompt is job text only, so the provider's own message is safe to pass on.
+                reason, request_failed = str(e) + (f": {e.provider_message}" if e.provider_message else ""), True
                 break
             if found:
                 return Extraction(found, "llm")

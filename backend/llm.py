@@ -22,7 +22,16 @@ MAX_TOKENS = 16_384
 
 
 class LLMError(RuntimeError):
-    """Raised for any LLM failure. The message is safe to log (no prompt/response text)."""
+    """Raised for any LLM failure. The message is safe to log (no prompt/response text).
+
+    provider_message is the provider's own explanation, if it gave one (such as Google's "API key
+    not valid"), with API keys removed; it is None if it quoted the prompt. It is kept out of the
+    message: show it only where the prompt holds no resume text, such as when seeding jobs.
+    """
+
+    def __init__(self, message: str, provider_message: str | None = None):
+        super().__init__(message)
+        self.provider_message = provider_message
 
 
 class LLMOutputError(LLMError):
@@ -47,11 +56,34 @@ def _quiet_sdk_logs(name: str) -> None:
     logging.getLogger(name).setLevel(logging.WARNING)
 
 
-def _failure(provider: str, error: Exception) -> LLMError:
-    """A log-safe LLMError: exception type and HTTP status only, never the SDK's message."""
+MAX_PROVIDER_MESSAGE = 300
+_ECHO_SPAN = 30  # this many characters of the prompt in a row count as quoting it
+_KEY_LIKE = re.compile(r"AIza[\w-]{20,}|sk-ant-[\w-]{10,}")
+
+
+def _provider_message(error: Exception, prompt: str) -> str | None:
+    """The provider's own error text on one line, API keys removed; None if there is none or it quotes the prompt."""
+    text = getattr(error, "api_message", None) or getattr(error, "message", None)  # anthropic, google-genai
+    if not isinstance(text, str):
+        return None
+    for key in (config.GEMINI_API_KEY, config.ANTHROPIC_API_KEY):
+        if key:
+            text = text.replace(key, "<key>")
+    text = _KEY_LIKE.sub("<key>", " ".join(text.split()))  # before truncating, which could split a key
+    if len(text) > MAX_PROVIDER_MESSAGE:
+        text = text[:MAX_PROVIDER_MESSAGE - 1] + "…"
+    flat_prompt = " ".join(prompt.split())
+    if any(text[i:i + _ECHO_SPAN] in flat_prompt for i in range(len(text) - _ECHO_SPAN + 1)):
+        return None
+    return text or None
+
+
+def _failure(provider: str, error: Exception, prompt: str) -> LLMError:
+    """A log-safe LLMError: exception type and HTTP status in the message, never the SDK's text,
+    which goes separately into provider_message."""
     status = getattr(error, "status_code", None) or getattr(error, "code", None)
     detail = type(error).__name__ + (f", HTTP {status}" if isinstance(status, int) else "")
-    return LLMError(f"{provider} request failed ({detail})")
+    return LLMError(f"{provider} request failed ({detail})", _provider_message(error, prompt))
 
 
 class ClaudeProvider:
@@ -73,7 +105,7 @@ class ClaudeProvider:
             )
             return "".join(b.text for b in msg.content if b.type == "text")
         except Exception as e:
-            raise _failure("Claude", e) from None
+            raise _failure("Claude", e, prompt) from None
 
 
 class GeminiProvider:
@@ -99,7 +131,7 @@ class GeminiProvider:
             )
             return resp.text or ""
         except Exception as e:
-            raise _failure("Gemini", e) from None
+            raise _failure("Gemini", e, prompt) from None
 
 
 # Canned responses for the mock provider, keyed by pydantic schema class name.

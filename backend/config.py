@@ -5,7 +5,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT / ".env")
+# The project's .env beats variables already in the environment, so a stale one (such as an old
+# Windows user GEMINI_API_KEY) cannot shadow it. With no .env, as on a host that sets real
+# environment variables, those are used unchanged.
+load_dotenv(ROOT / ".env", override=True)
 
 # LLM backend: "claude", "gemini", or "mock" (canned JSON, no key needed).
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock").strip().lower()

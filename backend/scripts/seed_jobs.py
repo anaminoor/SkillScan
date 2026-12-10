@@ -99,7 +99,7 @@ def parse_mapping(pairs: list[str]) -> dict[str, str]:
 
 def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0) -> None:
     """Fill in each job's required_skills and report how they were obtained."""
-    by_llm, failures, reason = 0, 0, None
+    by_llm, failures, reported = 0, 0, False
     for number, job in enumerate(jobs, 1):
         calling = use_llm and failures < MAX_REQUEST_FAILURES
         if calling and delay and number > 1:
@@ -108,15 +108,16 @@ def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0) -> None:
         job.required_skills = result.skills
         if calling:
             failures = failures + 1 if result.request_failed else 0
-            reason = reason or result.fallback_reason
+            if result.fallback_reason and not reported:
+                # Includes the provider's own message (API keys removed), e.g. "API key not valid".
+                print(f"First LLM problem (job {number} of {len(jobs)}): {result.fallback_reason}")
+                reported = True
         by_llm += result.method == "llm"
         if use_llm and number % 25 == 0:
             print(f"  skills: {number}/{len(jobs)} jobs")
 
     print(f"Required skills: {by_llm} jobs by the LLM ({config.LLM_PROVIDER}), "
           f"{len(jobs) - by_llm} by keyword fallback.")
-    if reason:
-        print(f"First LLM problem: {reason}")
     if failures >= MAX_REQUEST_FAILURES:
         print(f"Stopped calling the LLM after {MAX_REQUEST_FAILURES} failed requests in a row.")
     empty = sum(not job.required_skills for job in jobs)
