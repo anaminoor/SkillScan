@@ -1,38 +1,14 @@
 """Retriever and job-seeding tests. A fake embedder stands in for the model: no download, no network."""
-import hashlib
 import json
-import math
-import re
 
 import pytest
 
 from backend import config, retriever, skills
 from backend.schemas import Job
 from backend.scripts import seed_jobs, try_retriever
+from backend.tests.fakes import fake_embed
 
 SECRET = "zebraprivate9137"
-
-
-def fake_embed(texts: list[str]) -> list[list[float]]:
-    """Hashed bag of words: shared words mean higher similarity. Like the real model, it ignores long tails."""
-    vectors = []
-    for text in texts:
-        v = [0.0] * 256
-        for word in re.findall(r"[a-z0-9+#]+", text.lower())[:100]:
-            v[int(hashlib.md5(word.encode()).hexdigest(), 16) % 256] += 1.0
-        norm = math.sqrt(sum(x * x for x in v)) or 1.0
-        vectors.append([x / norm for x in v])
-    return vectors
-
-
-@pytest.fixture(autouse=True)
-def no_real_model(monkeypatch, tmp_path):
-    def refuse(name):
-        raise AssertionError("tests must not load the embedding model")
-
-    monkeypatch.setattr(retriever, "_load_model", refuse)
-    monkeypatch.setattr(config, "CHROMA_PATH", str(tmp_path / "chroma"))
-    monkeypatch.setattr(config, "EMBEDDING_MODEL", "fake-model")
 
 
 @pytest.fixture
@@ -177,8 +153,7 @@ def test_load_jobs_explains_a_wrong_mapping(tmp_path):
         seed_jobs.parse_mapping(["salary=Pay"])
 
 
-def test_seed_script_rebuilds_appends_and_survives_a_bad_file(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(retriever, "embed_texts", fake_embed)
+def test_seed_script_rebuilds_appends_and_survives_a_bad_file(tmp_path, capsys):
     first = tmp_path / "a.json"
     first.write_text(json.dumps([{"job_id": "1", "title": "T1", "company": "C", "description": "python"}]))
     second = write_csv(tmp_path / "b.csv", ["Analyst,Acme,SQL"])
@@ -198,8 +173,7 @@ def test_seed_script_rebuilds_appends_and_survives_a_bad_file(tmp_path, monkeypa
     assert "Error" in capsys.readouterr().out
 
 
-def test_try_retriever_prints_jobs_but_not_resume_text(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(retriever, "embed_texts", fake_embed)
+def test_try_retriever_prints_jobs_but_not_resume_text(tmp_path, capsys):
     resume = tmp_path / "resume.txt"
     resume.write_text(f"{SECRET}\nKubernetes Terraform Docker\n", encoding="utf-8")
     assert try_retriever.main(["x", str(resume)]) == 1  # not seeded yet

@@ -1,0 +1,143 @@
+"""Skill-gap analysis: resume text in, ranked and explained job matches out.
+
+Embedding similarity only picks which jobs to analyse. The score is the weighted
+share of a job's required skills that the resume has, computed here with no LLM:
+high=3, medium=2, low=1; a skill the resume has counts in full, a related one half.
+
+Privacy: the resume text stays in memory. It is returned to the caller for the
+diff view and is never written or logged.
+"""
+from dataclasses import dataclass
+
+from backend import job_skills, parser, retriever, rewriter, skills
+from backend.schemas import (
+    WEIGHTS,
+    AnalysisResult,
+    Diff,
+    DiffPair,
+    Job,
+    JobMatch,
+    MissingSkill,
+    PartialSkill,
+    RequiredSkill,
+    ResumeProfile,
+)
+
+CANDIDATE_JOBS = 10
+
+
+@dataclass
+class SkillScore:
+    score: int  # 0-100
+    matched: list[str]
+    partial: list[PartialSkill]
+    missing: list[RequiredSkill]  # most important first
+
+
+def score_skills(required: list[RequiredSkill], have: list[str]) -> SkillScore:
+    """Compare a job's required skills (at least one) with the resume's skills."""
+    mine = skills.normalize_skills(have)
+    owned = {s.casefold() for s in mine}
+    matched, partial, missing = [], [], []
+    halves = total = 0  # integers, so that 62.5 rounds up to 63 without float surprises
+    for item in required:
+        weight = WEIGHTS[item.importance]
+        total += weight
+        if item.skill.casefold() in owned:
+            matched.append(item.skill)
+            halves += 2 * weight
+            continue
+        via = next((s for s in mine if item.skill in skills.related_to(s)), None)
+        if via:
+            partial.append(PartialSkill(skill=item.skill, importance=item.importance, via=via))
+            halves += weight
+        else:
+            missing.append(item)
+    missing.sort(key=lambda m: -WEIGHTS[m.importance])
+    return SkillScore((100 * halves + total) // (2 * total), matched, partial, missing)
+
+
+def resume_skills(text: str, profile: ResumeProfile) -> list[str]:
+    """Skills the resume actually states: what the model extracted, if it is there, plus keyword hits."""
+    claimed = [*profile.skills]
+    for item in [*profile.projects, *profile.experience]:
+        claimed += item.skills
+    stated = [s for s in claimed if skills.find_mention(text, s)]  # drop anything the model inferred
+    return skills.normalize_skills(stated + skills.match_skills(text))
+
+
+def _diff(resume_text: str, jd_text: str, result: SkillScore) -> Diff:
+    """Phrases to highlight. A skill is left out when its words are not literally there."""
+
+    def pairs(items: list[tuple[str, str]]) -> list[DiffPair]:
+        found = ((skills.find_mention(resume_text, mine), skills.find_mention(jd_text, theirs))
+                 for mine, theirs in items)
+        return [DiffPair(resume=r, jd=j) for r, j in found if r and j]
+
+    return Diff(
+        matched=pairs([(s, s) for s in result.matched]),
+        partial=pairs([(p.via, p.skill) for p in result.partial]),
+        missing=[j for m in result.missing if (j := skills.find_mention(jd_text, m.skill))],
+    )
+
+
+def _required(job: Job) -> list[RequiredSkill]:
+    return job.required_skills or job_skills.from_keywords(job.title, job.description)
+
+
+def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS) -> AnalysisResult:
+    """Analyse the k jobs nearest to the resume and rank them by skill score.
+
+    Without a working LLM the scores are unchanged in method; skills come from the
+    keyword fallback and bullets are returned as written.
+    """
+    profile = parser.extract_profile(resume_text).profile
+    index = index or retriever.JobIndex()
+    jobs = [r.job for r in index.search(resume_text, k=k)]  # similarity is used for nothing else
+    candidates = [(job, required) for job in jobs if (required := _required(job))]
+
+    have = resume_skills(resume_text, profile)
+    # A job may ask for a skill the taxonomy does not know; look for it in the resume by name.
+    have = skills.normalize_skills(have + [
+        r.skill for _, required in candidates for r in required
+        if not skills.is_known(r.skill) and skills.find_mention(resume_text, r.skill)
+    ])
+
+    scored = [(job, required, score_skills(required, have)) for job, required in candidates]
+    scored.sort(key=lambda item: -item[2].score)  # stable: ties keep the retrieval order
+
+    bullets = rewriter.resume_bullets(resume_text, profile)
+    contexts = []
+    for job, _, result in scored:
+        covered = result.matched + [p.via for p in result.partial]
+        wanted = list(dict.fromkeys(covered + [p.skill for p in result.partial]))
+        contexts.append(rewriter.JobContext(
+            job_id=job.job_id,
+            title=job.title,
+            skills=list(dict.fromkeys(covered)),
+            bullets=rewriter.relevant_bullets(bullets, wanted),
+            missing=[m.skill for m in result.missing],
+        ))
+    suggestions, tips = rewriter.advise(contexts)
+
+    matches = []
+    for job, required, result in scored:
+        jd_text = f"{job.title} - {job.company}\n\n{job.description}"
+        matches.append(JobMatch(
+            job_id=job.job_id,
+            title=job.title,
+            company=job.company,
+            score=result.score,
+            required_skills=required,
+            matched_skills=result.matched,
+            partial_skills=result.partial,
+            missing_skills=[
+                MissingSkill(skill=m.skill, importance=m.importance, suggestion=tips[m.skill])
+                for m in result.missing
+            ],
+            critical_gaps=[m.skill for m in result.missing if m.importance == "high"],
+            bullets=suggestions[job.job_id],
+            jd_text=jd_text,
+            diff=_diff(resume_text, jd_text, result),
+        ))
+    return AnalysisResult(resume_skills=have, resume_text=resume_text, matches=matches)

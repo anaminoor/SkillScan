@@ -9,19 +9,26 @@ Any JSON list or CSV file works (for example a Kaggle dataset): map its columns.
 
 Fields: title and description are required; company, location and job_id are optional.
 The index is rebuilt each run unless --append is given.
+
+Each job's required skills are extracted here and stored with it, one LLM call per
+job (LLM_PROVIDER in .env). Jobs the LLM cannot read use the keyword fallback.
+Use --no-llm to skip the LLM, or --delay to stay under a rate limit.
 """
 import argparse
 import csv
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from backend import retriever  # noqa: E402
+from backend import config, job_skills, retriever  # noqa: E402
 from backend.schemas import Job  # noqa: E402
+
+MAX_REQUEST_FAILURES = 3  # in a row, before giving up on the LLM for the rest of the run
 
 DEFAULT_SOURCE = ROOT / "backend" / "data" / "jobs.json"
 FIELDS = ("job_id", "title", "company", "description", "location")
@@ -90,17 +97,47 @@ def parse_mapping(pairs: list[str]) -> dict[str, str]:
     return mapping
 
 
+def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0) -> None:
+    """Fill in each job's required_skills and report how they were obtained."""
+    by_llm, failures, reason = 0, 0, None
+    for number, job in enumerate(jobs, 1):
+        calling = use_llm and failures < MAX_REQUEST_FAILURES
+        if calling and delay and number > 1:
+            time.sleep(delay)
+        result = job_skills.extract(job.title, job.description, use_llm=calling)
+        job.required_skills = result.skills
+        if calling:
+            failures = failures + 1 if result.request_failed else 0
+            reason = reason or result.fallback_reason
+        by_llm += result.method == "llm"
+        if use_llm and number % 25 == 0:
+            print(f"  skills: {number}/{len(jobs)} jobs")
+
+    print(f"Required skills: {by_llm} jobs by the LLM ({config.LLM_PROVIDER}), "
+          f"{len(jobs) - by_llm} by keyword fallback.")
+    if reason:
+        print(f"First LLM problem: {reason}")
+    if failures >= MAX_REQUEST_FAILURES:
+        print(f"Stopped calling the LLM after {MAX_REQUEST_FAILURES} failed requests in a row.")
+    empty = sum(not job.required_skills for job in jobs)
+    if empty:
+        print(f"{empty} jobs list no recognisable skills; they will not be scored.")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = argparse.ArgumentParser(description="Load job descriptions into the ChromaDB index.")
     args.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="JSON list or CSV file")
     args.add_argument("--map", action="append", default=[], metavar="FIELD=COLUMN", help="repeatable")
     args.add_argument("--limit", type=int, help="load at most this many jobs")
     args.add_argument("--append", action="store_true", help="keep jobs already in the index")
+    args.add_argument("--no-llm", action="store_true", help="extract skills by keyword only")
+    args.add_argument("--delay", type=float, default=0, metavar="SECONDS", help="pause between LLM calls")
     opts = args.parse_args(argv)
 
     try:
         # Read everything before touching the index, so a bad file leaves it intact.
         jobs, skipped = load_jobs(opts.source, parse_mapping(opts.map), opts.limit)
+        add_skills(jobs, use_llm=not opts.no_llm, delay=opts.delay)
         index = retriever.JobIndex()
         if not opts.append:
             index.reset()

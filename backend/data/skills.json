@@ -8,6 +8,9 @@
   "aliases": [
    "js",
    "ecmascript"
+  ],
+  "related": [
+   "TypeScript"
   ]
  },
  {
@@ -17,6 +20,9 @@
   ],
   "skip": [
    "ts"
+  ],
+  "related": [
+   "JavaScript"
   ]
  },
  {
@@ -28,12 +34,18 @@
   "aliases": [],
   "exact": [
    "C"
+  ],
+  "related": [
+   "C++"
   ]
  },
  {
   "name": "C++",
   "aliases": [
    "cpp"
+  ],
+  "related": [
+   "C"
   ]
  },
  {
@@ -75,11 +87,18 @@
   "aliases": [],
   "exact": [
    "Swift"
+  ],
+  "related": [
+   "iOS"
   ]
  },
  {
   "name": "Kotlin",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Android",
+   "Java"
+  ]
  },
  {
   "name": "Scala",
@@ -152,12 +171,22 @@
   ],
   "exact": [
    "React"
+  ],
+  "related": [
+   "JavaScript",
+   "Vue",
+   "Angular"
   ]
  },
  {
   "name": "Angular",
   "aliases": [
    "angularjs"
+  ],
+  "related": [
+   "JavaScript",
+   "React",
+   "Vue"
   ]
  },
  {
@@ -165,6 +194,11 @@
   "aliases": [
    "vuejs",
    "vue.js"
+  ],
+  "related": [
+   "JavaScript",
+   "React",
+   "Angular"
   ]
  },
  {
@@ -175,6 +209,9 @@
   "name": "Next.js",
   "aliases": [
    "nextjs"
+  ],
+  "related": [
+   "React"
   ]
  },
  {
@@ -182,6 +219,9 @@
   "aliases": [
    "nodejs",
    "node js"
+  ],
+  "related": [
+   "JavaScript"
   ]
  },
  {
@@ -192,36 +232,68 @@
   ],
   "exact": [
    "Express"
+  ],
+  "related": [
+   "Node.js",
+   "REST APIs"
   ]
  },
  {
   "name": "Django",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Python",
+   "FastAPI",
+   "Flask"
+  ]
  },
  {
   "name": "Flask",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Python",
+   "FastAPI",
+   "Django",
+   "REST APIs"
+  ]
  },
  {
   "name": "FastAPI",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Python",
+   "Flask",
+   "Django",
+   "REST APIs"
+  ]
  },
  {
   "name": "Spring Boot",
   "aliases": [
    "springboot"
+  ],
+  "related": [
+   "Java",
+   "REST APIs"
   ]
  },
  {
   "name": "ASP.NET",
   "aliases": [
    "asp.net core"
+  ],
+  "related": [
+   "C#",
+   ".NET"
   ]
  },
  {
   "name": ".NET",
   "aliases": [
    "dotnet"
+  ],
+  "related": [
+   "C#"
   ]
  },
  {
@@ -246,11 +318,17 @@
   "aliases": [
    "tailwind",
    "tailwindcss"
+  ],
+  "related": [
+   "CSS"
   ]
  },
  {
   "name": "Bootstrap",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "CSS"
+  ]
  },
  {
   "name": "jQuery",
@@ -258,7 +336,10 @@
  },
  {
   "name": "Pandas",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data analysis"
+  ]
  },
  {
   "name": "NumPy",
@@ -274,23 +355,43 @@
    "sklearn",
    "scikit learn",
    "sci-kit learn"
+  ],
+  "related": [
+   "Machine Learning"
   ]
  },
  {
   "name": "PyTorch",
   "aliases": [
    "torch"
+  ],
+  "related": [
+   "Deep Learning",
+   "Machine Learning",
+   "TensorFlow",
+   "Keras"
   ]
  },
  {
   "name": "TensorFlow",
   "aliases": [
    "tensor flow"
+  ],
+  "related": [
+   "Deep Learning",
+   "Machine Learning",
+   "PyTorch",
+   "Keras"
   ]
  },
  {
   "name": "Keras",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Deep Learning",
+   "Machine Learning",
+   "TensorFlow"
+  ]
  },
  {
   "name": "Machine Learning",
@@ -305,6 +406,9 @@
   ],
   "skip": [
    "dl"
+  ],
+  "related": [
+   "Machine Learning"
   ]
  },
  {
@@ -324,13 +428,21 @@
  },
  {
   "name": "OpenCV",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Computer Vision"
+  ]
  },
  {
   "name": "Hugging Face",
   "aliases": [
    "huggingface",
    "transformers"
+  ],
+  "related": [
+   "NLP",
+   "LLMs",
+   "Deep Learning"
   ]
  },
  {
@@ -342,7 +454,11 @@
  },
  {
   "name": "LangChain",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "LLMs",
+   "RAG"
+  ]
  },
  {
   "name": "RAG",
@@ -352,31 +468,54 @@
   ],
   "exact": [
    "RAG"
+  ],
+  "related": [
+   "LLMs"
   ]
  },
  {
   "name": "spaCy",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "NLP"
+  ]
  },
  {
   "name": "XGBoost",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Machine Learning"
+  ]
  },
  {
   "name": "LightGBM",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Machine Learning",
+   "XGBoost"
+  ]
  },
  {
   "name": "Matplotlib",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data visualization"
+  ]
  },
  {
   "name": "Seaborn",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data visualization",
+   "Matplotlib"
+  ]
  },
  {
   "name": "Plotly",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data visualization"
+  ]
  },
  {
   "name": "Jupyter",
@@ -447,30 +586,47 @@
   ],
   "exact": [
    "Spark"
+  ],
+  "related": [
+   "ETL",
+   "Hadoop"
   ]
  },
  {
   "name": "Airflow",
   "aliases": [
    "apache airflow"
+  ],
+  "related": [
+   "ETL"
   ]
  },
  {
   "name": "Kafka",
   "aliases": [
    "apache kafka"
+  ],
+  "related": [
+   "RabbitMQ"
   ]
  },
  {
   "name": "Hadoop",
   "aliases": [
    "apache hadoop"
+  ],
+  "related": [
+   "Apache Spark"
   ]
  },
  {
   "name": "dbt",
   "aliases": [
    "data build tool"
+  ],
+  "related": [
+   "ETL",
+   "SQL"
   ]
  },
  {
@@ -482,18 +638,33 @@
  },
  {
   "name": "Snowflake",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "SQL",
+   "BigQuery",
+   "Redshift"
+  ]
  },
  {
   "name": "BigQuery",
   "aliases": [
    "big query"
+  ],
+  "related": [
+   "SQL",
+   "Snowflake",
+   "Redshift"
   ]
  },
  {
   "name": "Redshift",
   "aliases": [
    "amazon redshift"
+  ],
+  "related": [
+   "SQL",
+   "BigQuery",
+   "Snowflake"
   ]
  },
  {
@@ -502,12 +673,20 @@
  },
  {
   "name": "Tableau",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data visualization",
+   "Power BI"
+  ]
  },
  {
   "name": "Power BI",
   "aliases": [
    "powerbi"
+  ],
+  "related": [
+   "Data visualization",
+   "Tableau"
   ]
  },
  {
@@ -518,6 +697,9 @@
   ],
   "exact": [
    "Excel"
+  ],
+  "related": [
+   "Data analysis"
   ]
  },
  {
@@ -529,20 +711,36 @@
   "aliases": [
    "postgres",
    "postgresql"
+  ],
+  "related": [
+   "SQL",
+   "MySQL"
   ]
  },
  {
   "name": "MySQL",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "SQL",
+   "PostgreSQL"
+  ]
  },
  {
   "name": "SQLite",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "SQL",
+   "PostgreSQL",
+   "MySQL"
+  ]
  },
  {
   "name": "MongoDB",
   "aliases": [
    "mongo"
+  ],
+  "related": [
+   "DynamoDB"
   ]
  },
  {
@@ -565,6 +763,9 @@
   "name": "DynamoDB",
   "aliases": [
    "dynamo db"
+  ],
+  "related": [
+   "MongoDB"
   ]
  },
  {
@@ -574,6 +775,9 @@
   ],
   "exact": [
    "Oracle"
+  ],
+  "related": [
+   "SQL"
   ]
  },
  {
@@ -590,12 +794,20 @@
   "name": "AWS",
   "aliases": [
    "amazon web services"
+  ],
+  "related": [
+   "Azure",
+   "GCP"
   ]
  },
  {
   "name": "Azure",
   "aliases": [
    "microsoft azure"
+  ],
+  "related": [
+   "AWS",
+   "GCP"
   ]
  },
  {
@@ -603,6 +815,10 @@
   "aliases": [
    "google cloud",
    "google cloud platform"
+  ],
+  "related": [
+   "AWS",
+   "Azure"
   ]
  },
  {
@@ -613,23 +829,39 @@
   "name": "Kubernetes",
   "aliases": [
    "k8s"
+  ],
+  "related": [
+   "Docker"
   ]
  },
  {
   "name": "Terraform",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Ansible"
+  ]
  },
  {
   "name": "Ansible",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Terraform"
+  ]
  },
  {
   "name": "Jenkins",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "CI/CD",
+   "GitHub Actions"
+  ]
  },
  {
   "name": "GitHub Actions",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "CI/CD"
+  ]
  },
  {
   "name": "CI/CD",
@@ -645,19 +877,31 @@
  },
  {
   "name": "GitHub",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Git"
+  ]
  },
  {
   "name": "GitLab",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Git"
+  ]
  },
  {
   "name": "Linux",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Unix"
+  ]
  },
  {
   "name": "Unix",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Linux"
+  ]
  },
  {
   "name": "Nginx",
@@ -665,15 +909,24 @@
  },
  {
   "name": "Prometheus",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Grafana"
+  ]
  },
  {
   "name": "Grafana",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Prometheus"
+  ]
  },
  {
   "name": "AWS Lambda",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "AWS"
+  ]
  },
  {
   "name": "iOS",
@@ -685,7 +938,11 @@
  },
  {
   "name": "SwiftUI",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Swift",
+   "iOS"
+  ]
  },
  {
   "name": "Xcode",
@@ -697,17 +954,30 @@
  },
  {
   "name": "Flutter",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Dart",
+   "Android",
+   "iOS"
+  ]
  },
  {
   "name": "React Native",
   "aliases": [
    "react-native"
+  ],
+  "related": [
+   "React",
+   "JavaScript"
   ]
  },
  {
   "name": "Jetpack Compose",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Android",
+   "Kotlin"
+  ]
  },
  {
   "name": "Agile",
@@ -715,7 +985,10 @@
  },
  {
   "name": "Scrum",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Agile"
+  ]
  },
  {
   "name": "Jira",
@@ -758,23 +1031,38 @@
  },
  {
   "name": "pytest",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Unit testing"
+  ]
  },
  {
   "name": "Jest",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Unit testing"
+  ]
  },
  {
   "name": "Selenium",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Cypress"
+  ]
  },
  {
   "name": "JUnit",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Unit testing"
+  ]
  },
  {
   "name": "Cypress",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Selenium"
+  ]
  },
  {
   "name": "ROS",
@@ -799,7 +1087,10 @@
  },
  {
   "name": "RabbitMQ",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Kafka"
+  ]
  },
  {
   "name": "Postman",
@@ -834,6 +1125,9 @@
   "name": "TCP/IP",
   "aliases": [
    "tcp ip"
+  ],
+  "related": [
+   "Networking"
   ]
  },
  {
@@ -856,20 +1150,32 @@
   "aliases": [],
   "exact": [
    "Unity"
+  ],
+  "related": [
+   "Unreal Engine"
   ]
  },
  {
   "name": "Unreal Engine",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Unity"
+  ]
  },
  {
   "name": "Arduino",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Embedded systems"
+  ]
  },
  {
   "name": "Raspberry Pi",
   "aliases": [
    "raspberrypi"
+  ],
+  "related": [
+   "Embedded systems"
   ]
  },
  {

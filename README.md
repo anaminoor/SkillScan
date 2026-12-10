@@ -8,9 +8,9 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 ## Status
 
 **The UI is built and currently runs on mock data (`mock_data.json`).**
-Resume parsing and job retrieval work from the command line, but they are not
-connected to the UI yet and the LLM analysis is still to be built, so nothing you
-upload in the browser is analysed. The "Use sample data" button loads the mock results.
+Parsing, retrieval and the skill-gap analysis work from the command line, but they
+are not connected to the UI yet, so nothing you upload in the browser is analysed.
+The "Use sample data" button loads the mock results.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -18,7 +18,7 @@ upload in the browser is analysed. The "Use sample data" button loads the mock r
 - [x] Resume parser, skills taxonomy and skill extraction (`parser.py`, `schemas.py`)
 - [x] Job seed data and embedding retriever (ChromaDB)
 - [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
-- [ ] LLM skill-gap analysis and bullet suggestions (analyzer)
+- [x] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [ ] Connect the UI to the real backend
 - [ ] Evaluation against labeled resume/JD pairs
 - [ ] Deployment
@@ -27,7 +27,7 @@ upload in the browser is analysed. The "Use sample data" button loads the mock r
 
 Shown in the UI today (with mock data):
 
-- **Match score ring**: a 0-100 score per job, colour-coded green / amber / red.
+- **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
 - **Bullet rewriter**: original vs suggested bullet, with copy and accept/reject.
@@ -41,7 +41,7 @@ on your resume. They never invent experience.
 
 - Python, FastAPI
 - sentence-transformers (embeddings) and ChromaDB (vector store)
-- An LLM for skill-gap analysis and bullet suggestions: Claude API or Gemini API (free tier works), chosen with `LLM_PROVIDER`; a `mock` provider needs no key
+- An LLM for skill extraction and bullet suggestions: Claude API or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key
 - Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
 
 ## Setup (Windows)
@@ -60,7 +60,7 @@ Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `mock` (default) | nothing | Returns canned JSON; used by the tests and the demo. |
-| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | Use a Flash model; Google's free tier is enough to start. |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | Use a Flash model, such as `gemini-3.8-flash`. Read [Privacy](#privacy) before using the free tier. |
 | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
 
 Then start the server:
@@ -86,6 +86,16 @@ python backend/scripts/try_retriever.py path\to\resume.pdf
 The first run downloads the embedding model (`all-MiniLM-L6-v2`). Retrieval runs
 on your machine and makes no LLM call.
 
+Seeding also extracts each job's required skills, with an importance of high,
+medium or low, and stores them with the job. That is one LLM call per job (46 for
+the sample set). A job the LLM cannot read falls back to keyword matching.
+
+- `--no-llm` uses keyword matching only.
+- `--delay 7` pauses between calls, to stay under a rate limit.
+
+Run the seed script again after changing `LLM_PROVIDER`, or after updating from a
+version that did not store skills.
+
 To load your own postings from a CSV or JSON file (for example a Kaggle dataset),
 map its columns:
 
@@ -93,9 +103,53 @@ map its columns:
 python backend/scripts/seed_jobs.py --source postings.csv --map "title=Job Title" --map company=Company --map "description=Job Description" --limit 500
 ```
 
+## Analysis
+
+```powershell
+python backend/scripts/try_analyzer.py path\to\resume.pdf
+```
+
+This prints each job's score and its matched, partial and missing skills. It never
+prints the resume text.
+
+### How scoring works
+
+Embedding similarity only picks the 10 jobs to analyse; it is never shown as a
+score. The score is the weighted share of a job's required skills that the resume
+has, and computing it needs no LLM call:
+
+| Importance | Weight |
+|---|---|
+| high | 3 |
+| medium | 2 |
+| low | 1 |
+
+A skill you have counts in full. A related skill counts half: PyTorch earns half
+of Deep Learning, though not the other way round. The map is the `related` field
+in `backend/data/skills.json`. For example, a job asking for Python (high), Docker
+(medium) and Redis (low) scores 3 out of 6 = 50 for a resume with only Python.
+Missing skills of high importance are listed as critical gaps.
+
+### How bullet suggestions are checked
+
+The LLM is asked to reword your own bullets, and every suggestion is then checked
+in code. It is rejected if it adds a number, a skill or any new word beyond small
+connectors, or drops a word that limits the claim ("helped", "student project",
+"not"). A rejected suggestion is asked for once more, then the original is kept.
+The checks cannot catch every change of meaning from reordering words, so compare
+each suggestion with the original before using it.
+
 ## Privacy
 
-Uploaded resumes are processed in memory and are never stored or logged.
+- SkillScan processes resumes in memory. It never stores or logs resume text, and
+  the job index holds job postings only.
+- **With `LLM_PROVIDER=claude` or `gemini`, resume text is sent to that provider**:
+  the text (up to 30,000 characters) to extract skills, and selected bullet points
+  to reword them. The provider's own data terms apply.
+- **Do not use real resumes with Gemini's free tier.** Google's
+  [terms for unpaid services](https://ai.google.dev/gemini-api/terms) allow it to use
+  what you send to improve its products, and human reviewers may read it.
+- With `LLM_PROVIDER=mock`, no resume text leaves your machine.
 
 ## Screenshots
 

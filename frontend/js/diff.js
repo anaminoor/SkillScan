@@ -1,4 +1,4 @@
-/* Resume vs JD split pane. Matched phrases: green on both sides. Missing: red underline on the JD side. */
+/* Resume vs JD split pane. Matched phrases: green on both sides, partial: amber. Missing: red underline on the JD side. */
 (function () {
   const { el } = window.SS;
 
@@ -48,9 +48,12 @@
   }
 
   function build(resumeText, m) {
-    const matched = m.diff.matched;
-    const resumeSpecs = matched.map((p, i) => ({ phrase: p.resume, cls: "hit", pair: i }));
-    const jdSpecs = matched.map((p, i) => ({ phrase: p.jd, cls: "hit", pair: i }))
+    const pairs = [
+      ...m.diff.matched.map((p) => ({ ...p, cls: "hit" })),
+      ...m.diff.partial.map((p) => ({ ...p, cls: "part" })),
+    ];
+    const resumeSpecs = pairs.map((p, i) => ({ phrase: p.resume, cls: p.cls, pair: i }));
+    const jdSpecs = pairs.map((p, i) => ({ phrase: p.jd, cls: p.cls, pair: i }))
       .concat(m.diff.missing.map((phrase) => ({ phrase, cls: "miss" })));
 
     const root = el("div", { class: "diff panel" }, [
@@ -58,6 +61,7 @@
         el("div", { class: "label" }, ["[ ", el("b", { text: "RESUME vs JOB" }), " ]"]),
         el("div", { class: "diff-key" }, [
           el("span", { class: "key hit", text: "matched" }),
+          el("span", { class: "key part", text: "partial" }),
           el("span", { class: "key miss", text: "missing from resume" }),
         ]),
       ]),

@@ -37,6 +37,8 @@
             el("div", { class: "co", text: m.company }),
             el("div", { class: "meta" }, [
               el("span", { class: "m", text: `${m.matched_skills.length} matched` }), " · ",
+              m.partial_skills.length ? el("span", { class: "p", text: `${m.partial_skills.length} partial` }) : null,
+              m.partial_skills.length ? " · " : null,
               el("span", { class: "x", text: `${m.missing_skills.length} missing` }),
             ]),
           ]),
@@ -50,7 +52,8 @@
 
     function renderOverview() {
       const m = data.matches[selected];
-      const high = m.missing_skills.filter((s) => s.importance === "high").length;
+      const vias = new Set(m.partial_skills.map((p) => p.via));
+      const tone = (s) => (m.matched_skills.includes(s) ? "ok" : vias.has(s) ? "warn" : "dim");
       clear(overview).append(
         el("div", { class: "label" }, ["[ ", el("b", { text: "TARGET" }), " ]"]),
         el("div", { class: "head fade-in", style: "margin-top:12px" }, [
@@ -64,14 +67,15 @@
         el("div", { class: "stats" }, [
           el("div", { class: "stat ok" }, [el("div", { class: "n", text: m.matched_skills.length }), el("div", { class: "label", text: "Matched" })]),
           el("div", { class: "stat bad" }, [el("div", { class: "n", text: m.missing_skills.length }), el("div", { class: "label", text: "Missing" })]),
-          el("div", { class: "stat warn" }, [el("div", { class: "n", text: high }), el("div", { class: "label", text: "Critical gaps" })]),
+          el("div", { class: "stat warn" }, [el("div", { class: "n", text: m.critical_gaps.length }), el("div", { class: "label", text: "Critical gaps" })]),
         ]),
         el("div", { class: "label", text: "[ YOUR SKILLS ]" }),
         el("div", { class: "skills" }, data.resume_skills.map((s) =>
-          el("span", { class: `chip ${m.matched_skills.includes(s) ? "ok" : "dim"}`, text: s })
+          el("span", { class: `chip ${tone(s)}`, text: s })
         )),
         el("div", { class: "legend", "aria-label": "Skill chip legend" }, [
           el("span", {}, [el("span", { class: "chip ok", text: "lit" }), " on this job's requirements"]),
+          el("span", {}, [el("span", { class: "chip warn", text: "amber" }), " related: counts half"]),
           el("span", {}, [el("span", { class: "chip dim", text: "dim" }), " not asked for by this job"]),
         ])
       );
@@ -90,16 +94,26 @@
       );
     }
     function panelMatched(m) {
-      if (!m.matched_skills.length) return [el("div", { class: "empty", text: "No matched skills." })];
-      return m.matched_skills.map((s) =>
+      if (!m.matched_skills.length && !m.partial_skills.length) return [el("div", { class: "empty", text: "No matched skills." })];
+      const full = m.matched_skills.map((s) =>
         el("div", { class: "item matched-item fade-in" }, [el("span", { class: "name", text: s })])
       );
+      const half = m.partial_skills.map((p) =>
+        el("div", { class: "item partial-item fade-in" }, [
+          el("div", { class: "row" }, [
+            el("span", { class: "name", text: p.skill }),
+            el("span", { class: "imp medium", text: "half credit" }),
+          ]),
+          el("p", { class: "sug", text: `Related to ${p.via} on your resume.` }),
+        ])
+      );
+      return [...full, ...half];
     }
     function panelBullets(m) { return buildBullets(m, decisions); }
 
     function renderDetail() {
       const m = data.matches[selected];
-      const counts = { gaps: m.missing_skills.length, matched: m.matched_skills.length, bullets: m.bullets.length };
+      const counts = { gaps: m.missing_skills.length, matched: m.matched_skills.length + m.partial_skills.length, bullets: m.bullets.length };
       const tabbar = el("div", { class: "tabs", role: "tablist" }, TABS.map((t) =>
         el("button", {
           class: "tab", role: "tab", id: `tab-${t}`, "aria-selected": String(t === tab), "aria-controls": "tabpanel",

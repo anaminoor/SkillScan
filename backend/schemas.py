@@ -1,9 +1,10 @@
 """Pydantic v2 models. The match models mirror the shape of mock_data.json."""
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Importance = Literal["high", "medium", "low"]
+WEIGHTS: dict[str, int] = {"high": 3, "medium": 2, "low": 1}  # used by the match score
 
 
 class Project(BaseModel):
@@ -34,6 +35,22 @@ class ExtractionResult(BaseModel):
     fallback_reason: str | None = None  # why the LLM was not used; never contains resume text
 
 
+class RequiredSkill(BaseModel):
+    skill: str
+    importance: Importance
+
+    @field_validator("importance", mode="before")
+    @classmethod
+    def _lower(cls, value):  # models sometimes answer "High"
+        return value.strip().lower() if isinstance(value, str) else value
+
+
+class JobSkills(BaseModel):
+    """What the LLM returns for one job posting at seed time."""
+
+    skills: list[RequiredSkill]  # required, so "{}" does not validate
+
+
 class Job(BaseModel):
     """A job posting as stored in the index."""
 
@@ -44,11 +61,18 @@ class Job(BaseModel):
     company: str
     description: str = Field(min_length=1)
     location: str = ""
+    required_skills: list[RequiredSkill] = Field(default_factory=list)  # extracted by seed_jobs.py
 
 
 class RetrievedJob(BaseModel):
     job: Job
     similarity: float  # cosine similarity of the best-matching passages, -1 to 1 (not the 0-100 score)
+
+
+class PartialSkill(BaseModel):
+    skill: str  # what the job asks for
+    importance: Importance
+    via: str  # the related resume skill that earns half credit
 
 
 class MissingSkill(BaseModel):
@@ -70,6 +94,7 @@ class DiffPair(BaseModel):
 
 class Diff(BaseModel):
     matched: list[DiffPair] = Field(default_factory=list)
+    partial: list[DiffPair] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
 
 
@@ -77,9 +102,12 @@ class JobMatch(BaseModel):
     job_id: str
     title: str
     company: str
-    score: int = Field(ge=0, le=100)
+    score: int = Field(ge=0, le=100)  # weighted share of required_skills the resume covers
+    required_skills: list[RequiredSkill] = Field(default_factory=list)  # lets the score be checked
     matched_skills: list[str] = Field(default_factory=list)
+    partial_skills: list[PartialSkill] = Field(default_factory=list)
     missing_skills: list[MissingSkill] = Field(default_factory=list)
+    critical_gaps: list[str] = Field(default_factory=list)  # missing skills of high importance
     bullets: list[BulletSuggestion] = Field(default_factory=list)
     jd_text: str = ""
     diff: Diff = Field(default_factory=Diff)
@@ -91,3 +119,21 @@ class AnalysisResult(BaseModel):
     resume_skills: list[str] = Field(default_factory=list)
     resume_text: str = ""
     matches: list[JobMatch] = Field(default_factory=list)
+
+
+class Rewrite(BaseModel):
+    job_id: str
+    bullet_id: int
+    suggested: str
+
+
+class GapTip(BaseModel):
+    skill: str
+    suggestion: str
+
+
+class Advice(BaseModel):
+    """What the LLM returns for the batched bullet-rewrite call."""
+
+    rewrites: list[Rewrite]
+    tips: list[GapTip]

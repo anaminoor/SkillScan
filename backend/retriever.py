@@ -6,6 +6,7 @@ query vector and dropped; it is never added to the index, written or logged.
 The embedding model reads only the first 256 tokens of its input and silently
 ignores the rest, so both resumes and job descriptions are split into passages.
 """
+import json
 import os
 from collections.abc import Callable
 from functools import lru_cache
@@ -113,7 +114,9 @@ class JobIndex:
                     inputs.append(f"{job.title}\n{chunk}")  # every passage carries the role
                     meta = {"job_id": job.job_id, "chunk": i}
                     if i == 0:  # the full posting lives on the first passage
-                        meta |= job.model_dump(exclude={"job_id"})
+                        data = job.model_dump(exclude={"job_id"})
+                        data["required_skills"] = json.dumps(data["required_skills"])  # metadata is flat
+                        meta |= data
                     metadatas.append(meta)
             # Delete first so a shortened description leaves no stale passages behind.
             self._collection.delete(where={"job_id": {"$in": [j.job_id for j in batch]}})
@@ -145,9 +148,12 @@ class JobIndex:
         firsts = self._collection.get(ids=[f"{job_id}::0" for job_id, _ in top], include=["metadatas"])
         details = {m["job_id"]: m for m in firsts["metadatas"]}
         return [
-            RetrievedJob(
-                job=Job(**{f: details[job_id][f] for f in Job.model_fields}),
-                similarity=round(similarity, 4),
-            )
+            RetrievedJob(job=_to_job(details[job_id]), similarity=round(similarity, 4))
             for job_id, similarity in top
         ]
+
+
+def _to_job(meta: dict) -> Job:
+    data = {f: meta[f] for f in Job.model_fields if f != "required_skills"}
+    # Indexes built before skills were stored have none; the analyzer then reads the posting itself.
+    return Job(**data, required_skills=json.loads(meta.get("required_skills", "[]")))

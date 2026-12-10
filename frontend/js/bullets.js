@@ -1,4 +1,5 @@
-/* Bullet rewriter: original (dim) vs suggested (bright), copy, accept/reject. */
+/* Bullet rewriter: original (dim) vs suggested (bright), copy, accept/reject.
+   A bullet the analyzer kept unchanged is shown once, with nothing to accept. */
 (function () {
   const { el } = window.SS;
 
@@ -43,6 +44,15 @@
       reject.setAttribute("aria-pressed", String(d === "rejected"));
     }
 
+    if (b.suggested === b.original) {
+      card.append(
+        el("div", { class: "label tag" }, ["[ ", el("b", { text: "KEPT AS WRITTEN" }), " ]"]),
+        el("p", { class: "sugg", text: b.original }),
+        el("div", { class: "sug", text: b.reason }),
+        el("div", { class: "actions" }, [copy])
+      );
+      return card;
+    }
     card.append(
       el("div", { class: "label" }, ["ORIGINAL"]),
       el("div", { class: "orig", text: b.original }),

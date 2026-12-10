@@ -5,6 +5,8 @@ The taxonomy lives in backend/data/skills.json as a list of
 "exact" terms are matched in free text only with that capitalisation (they are
 also ordinary words, e.g. "Go", "React"). "skip" aliases normalise names but are
 never searched for (e.g. "cv" usually means curriculum vitae).
+"related" is one-way: having this skill earns partial credit toward the listed
+ones (PyTorch toward Deep Learning, not the reverse).
 """
 import json
 import re
@@ -31,6 +33,16 @@ def _alias_map() -> dict[str, str]:
         for term in [e["name"], *e["aliases"]]:
             out[_key(term)] = e["name"]
     return out
+
+
+@lru_cache(maxsize=1)
+def _entries() -> dict[str, dict]:
+    return {_key(e["name"]): e for e in load_taxonomy()}
+
+
+def related_to(name: str) -> list[str]:
+    """Skills that having `name` earns partial credit toward."""
+    return _entries().get(_key(normalize_skill(name)), {}).get("related", [])
 
 
 def is_known(name: str) -> bool:
@@ -99,3 +111,32 @@ def match_skills(text: str) -> list[str]:
         if m and (name not in found or m.start() < found[name]):
             found[name] = m.start()
     return sorted(found, key=found.get)
+
+
+@lru_cache(maxsize=2048)
+def _mention_patterns(skill: str) -> tuple[re.Pattern, ...]:
+    """Ways `skill` may be written, case-exact patterns first."""
+    entry = _entries().get(_key(normalize_skill(skill)))
+    if entry:
+        skip = {_key(t) for t in entry.get("skip", [])}
+        terms = [t for t in [entry["name"], *entry["aliases"]] if _key(t) not in skip]
+    else:
+        terms = [skill.strip()]
+    terms = sorted((t for t in terms if t), key=len, reverse=True)
+    as_written = set(entry.get("exact", [])) if entry else set(terms)
+    # Other short forms ("js", "ml") only count in upper case.
+    exact = [_pattern(t if len(t) > 2 or t in as_written else t.upper()) for t in terms]
+    return tuple(exact + [_pattern(t, re.IGNORECASE) for t in terms if len(t) > 2])
+
+
+def find_mention(text: str, skill: str) -> str | None:
+    """The words in `text` that name `skill` (canonical name or alias), or None.
+
+    Looser than match_skills (it ignores the capitalisation of words like "React"),
+    so use it only to locate or confirm a skill already identified some other way.
+    """
+    for pattern in _mention_patterns(skill):
+        m = pattern.search(text)
+        if m:
+            return m.group(0)
+    return None

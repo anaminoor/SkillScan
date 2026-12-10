@@ -15,15 +15,46 @@
       "job_id": "j_101",
       "title": "ML Engineer Intern",
       "company": "Acme AI",
-      "score": 95,
+      "score": 93,
+      "required_skills": [
+        {
+          "skill": "Python",
+          "importance": "high"
+        },
+        {
+          "skill": "PyTorch",
+          "importance": "high"
+        },
+        {
+          "skill": "scikit-learn",
+          "importance": "medium"
+        },
+        {
+          "skill": "Pandas",
+          "importance": "medium"
+        },
+        {
+          "skill": "SQL",
+          "importance": "medium"
+        },
+        {
+          "skill": "Git",
+          "importance": "medium"
+        },
+        {
+          "skill": "Docker",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Python",
         "PyTorch",
-        "Git",
         "scikit-learn",
         "Pandas",
-        "SQL"
+        "SQL",
+        "Git"
       ],
+      "partial_skills": [],
       "missing_skills": [
         {
           "skill": "Docker",
@@ -31,6 +62,7 @@
           "suggestion": "Containerize one of your projects and document the Dockerfile in its README."
         }
       ],
+      "critical_gaps": [],
       "bullets": [
         {
           "original": "Built an image classifier using PyTorch",
@@ -75,6 +107,7 @@
             "jd": "vision products"
           }
         ],
+        "partial": [],
         "missing": [
           "Docker"
         ]
@@ -84,13 +117,62 @@
       "job_id": "j_102",
       "title": "Backend Developer (Python)",
       "company": "Northwind Labs",
-      "score": 78,
+      "score": 52,
+      "required_skills": [
+        {
+          "skill": "Python",
+          "importance": "high"
+        },
+        {
+          "skill": "FastAPI",
+          "importance": "high"
+        },
+        {
+          "skill": "PostgreSQL",
+          "importance": "high"
+        },
+        {
+          "skill": "Docker",
+          "importance": "high"
+        },
+        {
+          "skill": "SQL",
+          "importance": "medium"
+        },
+        {
+          "skill": "REST APIs",
+          "importance": "medium"
+        },
+        {
+          "skill": "CI/CD",
+          "importance": "medium"
+        },
+        {
+          "skill": "Git",
+          "importance": "low"
+        },
+        {
+          "skill": "Linux",
+          "importance": "low"
+        },
+        {
+          "skill": "Redis",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Python",
         "FastAPI",
         "SQL",
         "Git",
         "Linux"
+      ],
+      "partial_skills": [
+        {
+          "skill": "REST APIs",
+          "importance": "medium",
+          "via": "FastAPI"
+        }
       ],
       "missing_skills": [
         {
@@ -114,11 +196,15 @@
           "suggestion": "Add caching to one endpoint with Redis."
         }
       ],
+      "critical_gaps": [
+        "PostgreSQL",
+        "Docker"
+      ],
       "bullets": [
         {
           "original": "Created REST endpoints with FastAPI for a student project",
-          "suggested": "Created REST endpoints using FastAPI",
-          "reason": "Keeps the FastAPI and REST wording this posting uses"
+          "suggested": "Created FastAPI REST endpoints for a student project",
+          "reason": "Leads with FastAPI, the framework this posting names"
         }
       ],
       "jd_text": "Backend Developer (Python) - Northwind Labs\n\nBuild and maintain the APIs behind our logistics platform.\n\nRequirements\n- Python and FastAPI for REST API design\n- PostgreSQL and SQL query tuning\n- Docker and CI/CD pipelines\n- Git and Linux day to day\n- Nice to have: Redis caching\n",
@@ -143,10 +229,12 @@
           {
             "resume": "Linux",
             "jd": "Linux"
-          },
+          }
+        ],
+        "partial": [
           {
             "resume": "REST endpoints",
-            "jd": "REST API design"
+            "jd": "REST API"
           }
         ],
         "missing": [
@@ -158,83 +246,55 @@
       }
     },
     {
-      "job_id": "j_103",
-      "title": "Data Analyst",
-      "company": "Brightline Retail",
-      "score": 66,
-      "matched_skills": [
-        "SQL",
-        "Pandas",
-        "Python"
-      ],
-      "missing_skills": [
-        {
-          "skill": "Tableau",
-          "importance": "high",
-          "suggestion": "Build a dashboard from a public dataset in Tableau Public."
-        },
-        {
-          "skill": "Excel",
-          "importance": "medium",
-          "suggestion": "Show spreadsheet modelling in a project write-up."
-        },
-        {
-          "skill": "A/B testing",
-          "importance": "medium",
-          "suggestion": "Run a simple A/B test analysis on sample data."
-        },
-        {
-          "skill": "Statistics",
-          "importance": "medium",
-          "suggestion": "Add hypothesis-testing work to a portfolio project."
-        }
-      ],
-      "bullets": [
-        {
-          "original": "Cleaned and analysed sales data with Pandas and SQL",
-          "suggested": "Cleaned and analysed sales data using SQL and Pandas",
-          "reason": "Leads with SQL, which this role lists first"
-        }
-      ],
-      "jd_text": "Data Analyst - Brightline Retail\n\nTurn sales and customer data into decisions for store teams.\n\nRequirements\n- SQL and Pandas for cleaning and analysing data\n- Python for repeatable analysis\n- Dashboards in Tableau and models in Excel\n- A/B testing and Statistics fundamentals\n",
-      "diff": {
-        "matched": [
-          {
-            "resume": "Python",
-            "jd": "Python"
-          },
-          {
-            "resume": "Pandas",
-            "jd": "Pandas"
-          },
-          {
-            "resume": "SQL",
-            "jd": "SQL"
-          },
-          {
-            "resume": "Cleaned and analysed sales data",
-            "jd": "cleaning and analysing data"
-          }
-        ],
-        "missing": [
-          "Tableau",
-          "Excel",
-          "A/B testing",
-          "Statistics"
-        ]
-      }
-    },
-    {
       "job_id": "j_104",
       "title": "Data Engineer",
       "company": "Streamline Data",
-      "score": 57,
+      "score": 48,
+      "required_skills": [
+        {
+          "skill": "Python",
+          "importance": "high"
+        },
+        {
+          "skill": "SQL",
+          "importance": "high"
+        },
+        {
+          "skill": "Apache Spark",
+          "importance": "high"
+        },
+        {
+          "skill": "Airflow",
+          "importance": "high"
+        },
+        {
+          "skill": "Linux",
+          "importance": "medium"
+        },
+        {
+          "skill": "Git",
+          "importance": "medium"
+        },
+        {
+          "skill": "Kafka",
+          "importance": "medium"
+        },
+        {
+          "skill": "AWS",
+          "importance": "medium"
+        },
+        {
+          "skill": "dbt",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Python",
         "SQL",
         "Linux",
         "Git"
       ],
+      "partial_skills": [],
       "missing_skills": [
         {
           "skill": "Apache Spark",
@@ -261,6 +321,10 @@
           "importance": "low",
           "suggestion": "Model a small warehouse schema with dbt."
         }
+      ],
+      "critical_gaps": [
+        "Apache Spark",
+        "Airflow"
       ],
       "bullets": [
         {
@@ -289,6 +353,7 @@
             "jd": "Git"
           }
         ],
+        "partial": [],
         "missing": [
           "Apache Spark",
           "Airflow",
@@ -299,13 +364,156 @@
       }
     },
     {
+      "job_id": "j_103",
+      "title": "Data Analyst",
+      "company": "Brightline Retail",
+      "score": 44,
+      "required_skills": [
+        {
+          "skill": "SQL",
+          "importance": "high"
+        },
+        {
+          "skill": "Tableau",
+          "importance": "high"
+        },
+        {
+          "skill": "Pandas",
+          "importance": "medium"
+        },
+        {
+          "skill": "Python",
+          "importance": "medium"
+        },
+        {
+          "skill": "Excel",
+          "importance": "medium"
+        },
+        {
+          "skill": "A/B testing",
+          "importance": "medium"
+        },
+        {
+          "skill": "Statistics",
+          "importance": "medium"
+        }
+      ],
+      "matched_skills": [
+        "SQL",
+        "Pandas",
+        "Python"
+      ],
+      "partial_skills": [],
+      "missing_skills": [
+        {
+          "skill": "Tableau",
+          "importance": "high",
+          "suggestion": "Build a dashboard from a public dataset in Tableau Public."
+        },
+        {
+          "skill": "Excel",
+          "importance": "medium",
+          "suggestion": "Show spreadsheet modelling in a project write-up."
+        },
+        {
+          "skill": "A/B testing",
+          "importance": "medium",
+          "suggestion": "Run a simple A/B test analysis on sample data."
+        },
+        {
+          "skill": "Statistics",
+          "importance": "medium",
+          "suggestion": "Add hypothesis-testing work to a portfolio project."
+        }
+      ],
+      "critical_gaps": [
+        "Tableau"
+      ],
+      "bullets": [
+        {
+          "original": "Cleaned and analysed sales data with Pandas and SQL",
+          "suggested": "Cleaned and analysed sales data using SQL and Pandas",
+          "reason": "Leads with SQL, which this role lists first"
+        }
+      ],
+      "jd_text": "Data Analyst - Brightline Retail\n\nTurn sales and customer data into decisions for store teams.\n\nRequirements\n- SQL and Pandas for cleaning and analysing data\n- Python for repeatable analysis\n- Dashboards in Tableau and models in Excel\n- A/B testing and Statistics fundamentals\n",
+      "diff": {
+        "matched": [
+          {
+            "resume": "Python",
+            "jd": "Python"
+          },
+          {
+            "resume": "Pandas",
+            "jd": "Pandas"
+          },
+          {
+            "resume": "SQL",
+            "jd": "SQL"
+          },
+          {
+            "resume": "Cleaned and analysed sales data",
+            "jd": "cleaning and analysing data"
+          }
+        ],
+        "partial": [],
+        "missing": [
+          "Tableau",
+          "Excel",
+          "A/B testing",
+          "Statistics"
+        ]
+      }
+    },
+    {
       "job_id": "j_105",
       "title": "Computer Vision Research Intern",
       "company": "Helix Robotics",
-      "score": 46,
+      "score": 37,
+      "required_skills": [
+        {
+          "skill": "Python",
+          "importance": "high"
+        },
+        {
+          "skill": "PyTorch",
+          "importance": "high"
+        },
+        {
+          "skill": "OpenCV",
+          "importance": "high"
+        },
+        {
+          "skill": "C++",
+          "importance": "high"
+        },
+        {
+          "skill": "Deep Learning",
+          "importance": "medium"
+        },
+        {
+          "skill": "CUDA",
+          "importance": "medium"
+        },
+        {
+          "skill": "ROS",
+          "importance": "medium"
+        },
+        {
+          "skill": "Linear algebra",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Python",
         "PyTorch"
+      ],
+      "partial_skills": [
+        {
+          "skill": "Deep Learning",
+          "importance": "medium",
+          "via": "PyTorch"
+        }
       ],
       "missing_skills": [
         {
@@ -334,6 +542,10 @@
           "suggestion": "Show geometry or linear-algebra coursework in a project."
         }
       ],
+      "critical_gaps": [
+        "OpenCV",
+        "C++"
+      ],
       "bullets": [
         {
           "original": "Built an image classifier using PyTorch",
@@ -341,7 +553,7 @@
           "reason": "Keeps the vision-related work and PyTorch visible"
         }
       ],
-      "jd_text": "Computer Vision Research Intern - Helix Robotics\n\nPrototype perception models for warehouse robots.\n\nRequirements\n- Python and PyTorch for training vision models\n- OpenCV and C++ for real-time processing\n- CUDA for GPU acceleration and ROS for robot integration\n- A solid grounding in linear algebra\n",
+      "jd_text": "Computer Vision Research Intern - Helix Robotics\n\nPrototype perception models for warehouse robots.\n\nRequirements\n- Python and PyTorch for training deep learning vision models\n- OpenCV and C++ for real-time processing\n- CUDA for GPU acceleration and ROS for robot integration\n- A solid grounding in linear algebra\n",
       "diff": {
         "matched": [
           {
@@ -357,6 +569,12 @@
             "jd": "vision models"
           }
         ],
+        "partial": [
+          {
+            "resume": "PyTorch",
+            "jd": "deep learning"
+          }
+        ],
         "missing": [
           "OpenCV",
           "C++",
@@ -370,12 +588,51 @@
       "job_id": "j_106",
       "title": "Full-Stack Developer",
       "company": "Pixel & Pine",
-      "score": 38,
+      "score": 28,
+      "required_skills": [
+        {
+          "skill": "React",
+          "importance": "high"
+        },
+        {
+          "skill": "TypeScript",
+          "importance": "high"
+        },
+        {
+          "skill": "Node.js",
+          "importance": "high"
+        },
+        {
+          "skill": "SQL",
+          "importance": "medium"
+        },
+        {
+          "skill": "Git",
+          "importance": "medium"
+        },
+        {
+          "skill": "CSS",
+          "importance": "medium"
+        },
+        {
+          "skill": "Python",
+          "importance": "low"
+        },
+        {
+          "skill": "GraphQL",
+          "importance": "low"
+        },
+        {
+          "skill": "Jest",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
-        "Git",
         "SQL",
+        "Git",
         "Python"
       ],
+      "partial_skills": [],
       "missing_skills": [
         {
           "skill": "React",
@@ -408,6 +665,11 @@
           "suggestion": "Add unit tests to a front-end project."
         }
       ],
+      "critical_gaps": [
+        "React",
+        "TypeScript",
+        "Node.js"
+      ],
       "bullets": [],
       "jd_text": "Full-Stack Developer - Pixel & Pine\n\nShip customer-facing features across our web stack.\n\nRequirements\n- React and TypeScript on the front end, with CSS\n- Node.js services exposing GraphQL APIs\n- Testing with Jest\n- SQL databases and Git workflows\n- Python scripting is a plus\n",
       "diff": {
@@ -425,6 +687,7 @@
             "jd": "Git"
           }
         ],
+        "partial": [],
         "missing": [
           "React",
           "TypeScript",
@@ -439,11 +702,50 @@
       "job_id": "j_107",
       "title": "DevOps Engineer",
       "company": "Cloudhaven",
-      "score": 33,
+      "score": 23,
+      "required_skills": [
+        {
+          "skill": "Linux",
+          "importance": "high"
+        },
+        {
+          "skill": "Kubernetes",
+          "importance": "high"
+        },
+        {
+          "skill": "Terraform",
+          "importance": "high"
+        },
+        {
+          "skill": "Docker",
+          "importance": "high"
+        },
+        {
+          "skill": "AWS",
+          "importance": "high"
+        },
+        {
+          "skill": "Git",
+          "importance": "medium"
+        },
+        {
+          "skill": "CI/CD",
+          "importance": "medium"
+        },
+        {
+          "skill": "Bash scripting",
+          "importance": "medium"
+        },
+        {
+          "skill": "Prometheus",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Linux",
         "Git"
       ],
+      "partial_skills": [],
       "missing_skills": [
         {
           "skill": "Kubernetes",
@@ -481,6 +783,12 @@
           "suggestion": "Add basic metrics to a FastAPI service."
         }
       ],
+      "critical_gaps": [
+        "Kubernetes",
+        "Terraform",
+        "Docker",
+        "AWS"
+      ],
       "bullets": [],
       "jd_text": "DevOps Engineer - Cloudhaven\n\nKeep our cloud platform reliable and easy to deploy.\n\nRequirements\n- Kubernetes and Docker in production\n- Infrastructure as code with Terraform on AWS\n- CI/CD pipelines and Bash scripting\n- Monitoring with Prometheus\n- Strong Linux and Git skills\n",
       "diff": {
@@ -494,6 +802,7 @@
             "jd": "Git"
           }
         ],
+        "partial": [],
         "missing": [
           "Kubernetes",
           "Docker",
@@ -509,9 +818,42 @@
       "job_id": "j_108",
       "title": "Mobile Developer (iOS)",
       "company": "Orbit Apps",
-      "score": 30,
+      "score": 15,
+      "required_skills": [
+        {
+          "skill": "Swift",
+          "importance": "high"
+        },
+        {
+          "skill": "SwiftUI",
+          "importance": "high"
+        },
+        {
+          "skill": "Xcode",
+          "importance": "high"
+        },
+        {
+          "skill": "REST APIs",
+          "importance": "medium"
+        },
+        {
+          "skill": "Git",
+          "importance": "low"
+        },
+        {
+          "skill": "Core Data",
+          "importance": "low"
+        }
+      ],
       "matched_skills": [
         "Git"
+      ],
+      "partial_skills": [
+        {
+          "skill": "REST APIs",
+          "importance": "medium",
+          "via": "FastAPI"
+        }
       ],
       "missing_skills": [
         {
@@ -530,15 +872,15 @@
           "suggestion": "Learn the Xcode toolchain by shipping a demo app."
         },
         {
-          "skill": "REST APIs",
-          "importance": "medium",
-          "suggestion": "Call one of your own FastAPI endpoints from an app."
-        },
-        {
           "skill": "Core Data",
           "importance": "low",
           "suggestion": "Persist data locally in a demo app."
         }
+      ],
+      "critical_gaps": [
+        "Swift",
+        "SwiftUI",
+        "Xcode"
       ],
       "bullets": [],
       "jd_text": "Mobile Developer (iOS) - Orbit Apps\n\nBuild and polish our consumer iOS app.\n\nRequirements\n- Swift and SwiftUI, built in Xcode\n- Integrating REST APIs and Core Data persistence\n- Git for collaboration\n",
@@ -549,11 +891,16 @@
             "jd": "Git"
           }
         ],
+        "partial": [
+          {
+            "resume": "REST endpoints",
+            "jd": "REST APIs"
+          }
+        ],
         "missing": [
           "Swift",
           "SwiftUI",
           "Xcode",
-          "REST APIs",
           "Core Data"
         ]
       }

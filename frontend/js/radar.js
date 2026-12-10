@@ -6,17 +6,18 @@
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
-  /** Axes = every skill the job asks for; matched ones first so the green shape is one wedge. */
+  /** Axes = every skill the job asks for; matched, then partial (half), then missing. */
   function axesFor(m) {
-    const labels = [...m.matched_skills, ...m.missing_skills.map((g) => g.skill)];
-    return { labels, mine: labels.map((_, i) => (i < m.matched_skills.length ? 100 : 0)) };
+    const labels = [...m.matched_skills, ...m.partial_skills.map((p) => p.skill), ...m.missing_skills.map((g) => g.skill)];
+    const mine = [...m.matched_skills.map(() => 100), ...m.partial_skills.map(() => 50), ...m.missing_skills.map(() => 0)];
+    return { labels, mine };
   }
 
   function build(m) {
     const canvas = el("canvas", { role: "img" });
     const wrap = el("div", { class: "radar-wrap" }, [canvas]);
     let chart = null;
-    let matchedCount = 0;
+    let levels = [];
 
     function options() {
       const grid = "rgba(201, 209, 217, 0.14)";
@@ -30,7 +31,7 @@
             grid: { color: grid }, angleLines: { color: grid },
             pointLabels: {
               font: { family: css("--font-mono"), size: 11 },
-              color: (ctx) => (ctx.index < matchedCount ? css("--accent") : css("--danger")),
+              color: (ctx) => css({ 100: "--accent", 50: "--warn" }[levels[ctx.index]] || "--danger"),
             },
           },
         },
@@ -40,7 +41,9 @@
             backgroundColor: css("--surface"), borderColor: css("--border"), borderWidth: 1,
             titleFont: { family: css("--font-mono") }, bodyFont: { family: css("--font-mono") },
             callbacks: {
-              label: (c) => (c.datasetIndex === 0 ? (c.raw ? "You have this" : "Missing from your resume") : "Required by this job"),
+              label: (c) => (c.datasetIndex === 0
+                ? { 100: "You have this", 50: "Related skill: counts half" }[c.raw] || "Missing from your resume"
+                : "Required by this job"),
             },
           },
         },
@@ -62,13 +65,15 @@
     }
 
     function describe(m) {
-      const total = m.matched_skills.length + m.missing_skills.length;
+      const partial = m.partial_skills.length;
+      const total = m.matched_skills.length + partial + m.missing_skills.length;
       canvas.setAttribute("aria-label",
-        `Skill radar for ${m.title}: you cover ${m.matched_skills.length} of ${total} required skills.`);
+        `Skill radar for ${m.title}: you cover ${m.matched_skills.length} of ${total} required skills` +
+        (partial ? ` and ${partial} partly.` : "."));
     }
 
     function update(next) {
-      matchedCount = next.matched_skills.length;
+      levels = axesFor(next).mine;
       describe(next);
       const d = datasets(next);
       if (!chart) {
