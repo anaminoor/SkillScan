@@ -1,6 +1,8 @@
 """LLM layer tests. Mock provider only: no SDK is imported and no network is used."""
+import email.utils
 import re
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -60,11 +62,19 @@ def test_unknown_provider_is_an_error(monkeypatch):
 
 
 class GoogleError(Exception):
-    """Shaped like google-genai's APIError: code and message attributes, the whole response in str()."""
+    """Shaped like google-genai's APIError: code, message and details (the parsed body), the whole
+    body in str(), and the HTTP response with its headers."""
 
-    def __init__(self, code: int, message: str):
-        super().__init__(f"{code} INVALID_ARGUMENT. {{'error': {{'message': {message!r}}}}}")
+    def __init__(self, code: int, message: str = "", retry_delay: str | None = None, headers: dict | None = None):
+        info = [{"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": retry_delay}] if retry_delay else []
+        self.details = {"error": {"code": code, "message": message, "details": info}}
+        super().__init__(f"{code} STATUS. {self.details}")
         self.code, self.message = code, message
+        self.response = SimpleNamespace(headers=headers or {})
+
+
+class ReadTimeout(Exception):
+    """Named like httpx's timeout, which llm.py recognises without importing httpx."""
 
 
 class AnthropicError(Exception):
@@ -98,28 +108,161 @@ def test_provider_message_quoting_the_prompt_is_withheld():
     assert llm._failure("Gemini", ConnectionError("offline"), prompt).provider_message is None  # no .message
 
 
-def test_gemini_error_message_reaches_the_caller_without_the_key(monkeypatch):
-    """GeminiProvider against a stand-in SDK (nothing imported, no network) that rejects the key."""
-    key = "not-a-real-key-0123456789"
+@pytest.mark.parametrize("error, transient", [
+    (GoogleError(503), True), (GoogleError(429), True), (GoogleError(500), True), (ReadTimeout(), True),
+    (TimeoutError(), True), (AnthropicError(529, "Overloaded"), True),
+    (GoogleError(400), False), (GoogleError(404), False), (ConnectionError("offline"), False), (ValueError(), False),
+])
+def test_transient_failures_are_told_apart(error, transient):
+    assert llm._failure("Gemini", error, "p").transient is transient
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    """GeminiProvider against a stand-in SDK (nothing imported, no network). Queue each model's
+    outcomes, a JSON reply or an exception, in `outcomes`; the models asked land in `models`."""
+    state = SimpleNamespace(outcomes={}, models=[], http_options=None)
 
     class Models:
-        def generate_content(self, **kwargs):
-            raise GoogleError(400, f"API key not valid. Please pass a valid API key. ({key})")
+        def generate_content(self, model, contents, config):
+            state.models.append(model)
+            outcome = state.outcomes[model].pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return SimpleNamespace(text=outcome)
+
+    def client(api_key, http_options=None):
+        state.http_options = http_options
+        return SimpleNamespace(models=Models())
 
     genai = ModuleType("google.genai")
-    genai.Client = lambda api_key: SimpleNamespace(models=Models())
-    genai.types = SimpleNamespace(GenerateContentConfig=lambda **kwargs: kwargs)
+    genai.Client = client
+    genai.types = SimpleNamespace(GenerateContentConfig=lambda **kw: kw, HttpOptions=lambda **kw: kw)
     google = ModuleType("google")
     google.genai = genai
     monkeypatch.setitem(sys.modules, "google", google)
     monkeypatch.setitem(sys.modules, "google.genai", genai)
     monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
-    monkeypatch.setattr(config, "GEMINI_API_KEY", key)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "not-a-real-key-0123456789")
+    return state
 
+
+OK = '{"skills": ["SQL"], "count": 1}'
+
+
+def busy(code: int = 503, **kwargs) -> GoogleError:
+    return GoogleError(code, "This model is currently experiencing high demand.", **kwargs)
+
+
+def test_gemini_error_message_reaches_the_caller_without_the_key(gemini):
+    key = config.GEMINI_API_KEY
+    gemini.outcomes["gemini-main"] = [GoogleError(400, f"API key not valid. Please pass a valid API key. ({key})")]
     with pytest.raises(llm.LLMError) as exc:
         llm.generate_json("TITLE: Data Analyst", Skills, fast=True)
     assert str(exc.value) == "Gemini request failed (GoogleError, HTTP 400)"
     assert exc.value.provider_message == "API key not valid. Please pass a valid API key. (<key>)"
+
+
+def test_gemini_requests_have_a_timeout(gemini):
+    gemini.outcomes["gemini-main"] = [OK]
+    llm.generate_json("p", Skills)
+    assert gemini.http_options == {"timeout": llm.REQUEST_TIMEOUT * 1000}  # milliseconds
+
+
+def test_transient_errors_are_retried_with_backoff_and_jitter(gemini, sleeps):
+    gemini.outcomes["gemini-main"] = [busy(503), busy(429), ReadTimeout("timed out"), OK]
+    assert llm.generate_json("p", Skills).skills == ["SQL"]
+    assert gemini.models == ["gemini-main"] * 4
+    assert len(sleeps) == 3
+    for wait, base in zip(sleeps, llm.RETRY_DELAYS):
+        assert base * (1 - llm.JITTER) <= wait <= base * (1 + llm.JITTER)
+
+
+def test_gives_up_after_four_retries(gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(llm.random, "uniform", lambda low, high: high)  # the most jitter allowed
+    gemini.outcomes["gemini-main"] = [busy(503) for _ in range(5)]
+    with pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills)
+    assert str(exc.value) == "Gemini request failed (GoogleError, HTTP 503, after 4 retries)"
+    assert exc.value.transient
+    assert exc.value.provider_message == "This model is currently experiencing high demand."
+    assert sleeps == pytest.approx([2.4, 4.8, 9.6, 19.2])  # 2, 4, 8 and 16 seconds, plus 20% jitter
+    assert gemini.models == ["gemini-main"] * 5
+
+
+@pytest.mark.parametrize("error", [busy(429, retry_delay="7s"), busy(503, headers={"Retry-After": "7"})],
+                         ids=["Google RetryInfo", "Retry-After header"])
+def test_a_retry_hint_is_honoured(gemini, sleeps, error):
+    gemini.outcomes["gemini-main"] = [error, OK]
+    llm.generate_json("p", Skills)
+    assert sleeps == [7.0]  # longer than the 2 s backoff
+
+
+def test_a_retry_after_date_is_honoured(gemini, sleeps):
+    when = email.utils.format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    gemini.outcomes["gemini-main"] = [busy(503, headers={"retry-after": when}), OK]
+    llm.generate_json("p", Skills)
+    assert sleeps == [pytest.approx(30, abs=2)]
+
+
+def test_a_hint_beyond_the_cap_goes_straight_to_the_fallback(gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [busy(429, retry_delay="3600s")]  # a daily quota: waiting will not help
+    gemini.outcomes["gemini-lite"] = [OK]
+    assert llm.generate_json("p", Skills).skills == ["SQL"]
+    assert gemini.models == ["gemini-main", "gemini-lite"] and sleeps == []
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404])
+def test_config_errors_are_not_retried_or_sent_to_the_fallback(gemini, sleeps, monkeypatch, code):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [GoogleError(code, "Bad request")]
+    with pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills)
+    assert str(exc.value) == f"Gemini request failed (GoogleError, HTTP {code})"
+    assert not exc.value.transient
+    assert gemini.models == ["gemini-main"] and sleeps == []
+
+
+def test_fallback_model_is_tried_once_after_the_retries(gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [busy(503) for _ in range(5)]
+    gemini.outcomes["gemini-lite"] = [OK]
+    assert llm.generate_json("p", Skills).skills == ["SQL"]
+    assert gemini.models == ["gemini-main"] * 5 + ["gemini-lite"] and len(sleeps) == 4
+
+
+def test_a_failing_fallback_is_reported_with_the_main_error(gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [busy(429) for _ in range(5)]
+    gemini.outcomes["gemini-lite"] = [GoogleError(404, "models/gemini-lite is not found"), OK]
+    with pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills)
+    assert str(exc.value) == ("Gemini request failed (GoogleError, HTTP 429, after 4 retries; "
+                              "fallback gemini-lite: GoogleError, HTTP 404)")
+    assert exc.value.provider_message == ("This model is currently experiencing high demand. | "
+                                          "fallback: models/gemini-lite is not found")
+    assert exc.value.transient  # the main model was only busy
+    assert gemini.models.count("gemini-lite") == 1  # once, never retried
+
+
+@pytest.mark.parametrize("error", [GoogleError(500, "Internal error"), ReadTimeout("timed out")])
+def test_other_transient_errors_are_retried_but_not_sent_to_the_fallback(gemini, sleeps, monkeypatch, error):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [error] * 5
+    with pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills)
+    assert exc.value.transient and "after 4 retries" in str(exc.value)
+    assert gemini.models == ["gemini-main"] * 5
+
+
+def test_model_id_names_the_provider_and_model(monkeypatch):
+    assert llm.model_id(fast=True) == "mock"
+    monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
+    assert llm.model_id(fast=True) == "gemini:gemini-main"
+    monkeypatch.setattr(config, "LLM_PROVIDER", "claude")
+    monkeypatch.setattr(config, "CLAUDE_MODEL_FAST", "claude-fast")
+    assert llm.model_id(fast=True) == "claude:claude-fast"
 
 
 def test_provider_names_registered():

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from functools import lru_cache
 
 from backend import config
-from backend.schemas import Job, RetrievedJob
+from backend.schemas import Job, RequiredSkill, RetrievedJob
 
 COLLECTION = "jobs"
 CHUNK_CHARS = 380  # about 240 tokens for the densest skill lists, under the model's 256
@@ -100,9 +100,14 @@ class JobIndex:
         """Number of jobs (not passages) in the index."""
         return len(self._collection.get(where={"chunk": 0}, include=[])["ids"])
 
-    def add(self, jobs: list[Job]) -> int:
-        """Add or replace jobs; returns how many were written."""
+    def add(self, jobs: list[Job], skills_keys: dict[str, str] | None = None) -> int:
+        """Add or replace jobs; returns how many were written.
+
+        skills_keys maps a job_id to the key of the LLM request its skills came from
+        (job_skills.request_key), so stored_skills() can hand them to a later run.
+        """
         self._check_model()
+        skills_keys = skills_keys or {}
         unique = list({j.job_id: j for j in jobs}.values())
         for start in range(0, len(unique), JOBS_PER_BATCH):
             batch = unique[start : start + JOBS_PER_BATCH]
@@ -117,11 +122,22 @@ class JobIndex:
                         data = job.model_dump(exclude={"job_id"})
                         data["required_skills"] = json.dumps(data["required_skills"])  # metadata is flat
                         meta |= data
+                        meta["skills_key"] = skills_keys.get(job.job_id, "")  # "" = not from the LLM
                     metadatas.append(meta)
             # Delete first so a shortened description leaves no stale passages behind.
             self._collection.delete(where={"job_id": {"$in": [j.job_id for j in batch]}})
             self._collection.add(ids=ids, embeddings=self._embed(inputs), documents=documents, metadatas=metadatas)
         return len(unique)
+
+    def stored_skills(self) -> dict[str, list[RequiredSkill]]:
+        """Skills the LLM extracted for jobs in the index, by request key. Jobs whose skills came
+        from keywords, or from an index built before keys were stored, are left out."""
+        firsts = self._collection.get(where={"chunk": 0}, include=["metadatas"])
+        return {
+            meta["skills_key"]: [RequiredSkill(**s) for s in json.loads(meta.get("required_skills", "[]"))]
+            for meta in firsts["metadatas"]
+            if meta.get("skills_key")
+        }
 
     def search(self, resume_text: str, k: int = 8) -> list[RetrievedJob]:
         """The k jobs closest to the resume, best first.

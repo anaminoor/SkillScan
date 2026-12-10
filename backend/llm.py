@@ -3,12 +3,22 @@
 parser.py and analyzer.py call generate_json() and never touch a provider SDK.
 The provider is chosen by LLM_PROVIDER in .env: "claude", "gemini" or "mock".
 
+Gemini requests that fail for a passing reason (overloaded, rate-limited, timed
+out) are retried with exponential backoff, then tried once on GEMINI_MODEL_FALLBACK
+if one is set. Failures that waiting cannot fix (a bad request, key or model name)
+are never retried.
+
 Privacy: prompts contain resume text, so nothing here logs a prompt or a
 response, and LLMError messages never include prompt or response text.
 """
+import email.utils
 import json
 import logging
+import random
 import re
+import time
+from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -20,6 +30,17 @@ T = TypeVar("T", bound=BaseModel)
 # Generous on purpose: "thinking" tokens count against this limit, and a truncated reply is invalid JSON.
 MAX_TOKENS = 16_384
 
+# A failure is transient if waiting may fix it. 400, 401, 403 and 404 (a bad request, key or
+# model name) are not, and are never retried. 529 is Anthropic's "overloaded".
+TRANSIENT_STATUSES = frozenset({408, 429, 500, 502, 503, 504, 529})
+FALLBACK_STATUSES = frozenset({429, 503})  # rate-limited or overloaded: a lighter model may still answer
+RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0)  # seconds before each retry, before jitter
+JITTER = 0.2  # each wait varies by up to 20% either way
+MAX_RETRY_AFTER = 60.0  # a request to wait longer than this (a daily quota, say) is not waited out
+REQUEST_TIMEOUT = 120  # seconds per Gemini request; the SDK's default is to wait forever
+
+_sleep = time.sleep  # tests replace this
+
 
 class LLMError(RuntimeError):
     """Raised for any LLM failure. The message is safe to log (no prompt/response text).
@@ -27,11 +48,15 @@ class LLMError(RuntimeError):
     provider_message is the provider's own explanation, if it gave one (such as Google's "API key
     not valid"), with API keys removed; it is None if it quoted the prompt. It is kept out of the
     message: show it only where the prompt holds no resume text, such as when seeding jobs.
+
+    transient is True if the request failed for a passing reason (overloaded, rate-limited, timed
+    out) even after any retries, so the same request may work later.
     """
 
-    def __init__(self, message: str, provider_message: str | None = None):
+    def __init__(self, message: str, provider_message: str | None = None, transient: bool = False):
         super().__init__(message)
         self.provider_message = provider_message
+        self.transient = transient
 
 
 class LLMOutputError(LLMError):
@@ -61,6 +86,10 @@ _ECHO_SPAN = 30  # this many characters of the prompt in a row count as quoting 
 _KEY_LIKE = re.compile(r"AIza[\w-]{20,}|sk-ant-[\w-]{10,}")
 
 
+def _cut(text: str) -> str:
+    return text if len(text) <= MAX_PROVIDER_MESSAGE else text[:MAX_PROVIDER_MESSAGE - 1] + "…"
+
+
 def _provider_message(error: Exception, prompt: str) -> str | None:
     """The provider's own error text on one line, API keys removed; None if there is none or it quotes the prompt."""
     text = getattr(error, "api_message", None) or getattr(error, "message", None)  # anthropic, google-genai
@@ -69,21 +98,98 @@ def _provider_message(error: Exception, prompt: str) -> str | None:
     for key in (config.GEMINI_API_KEY, config.ANTHROPIC_API_KEY):
         if key:
             text = text.replace(key, "<key>")
-    text = _KEY_LIKE.sub("<key>", " ".join(text.split()))  # before truncating, which could split a key
-    if len(text) > MAX_PROVIDER_MESSAGE:
-        text = text[:MAX_PROVIDER_MESSAGE - 1] + "…"
+    text = _cut(_KEY_LIKE.sub("<key>", " ".join(text.split())))  # keys go before cutting, which could split one
     flat_prompt = " ".join(prompt.split())
     if any(text[i:i + _ECHO_SPAN] in flat_prompt for i in range(len(text) - _ECHO_SPAN + 1)):
         return None
     return text or None
 
 
-def _failure(provider: str, error: Exception, prompt: str) -> LLMError:
+def _status(error: Exception) -> int | None:
+    status = getattr(error, "status_code", None) or getattr(error, "code", None)
+    return status if isinstance(status, int) else None
+
+
+def _is_transient(error: Exception) -> bool:
+    """Overloaded, rate-limited or timed out. Timeouts are recognised by class name (httpx's, the
+    SDKs' own, the built-in TimeoutError), so no HTTP library is imported here."""
+    return _status(error) in TRANSIENT_STATUSES or any("Timeout" in cls.__name__ for cls in type(error).__mro__)
+
+
+def _describe(error: Exception) -> str:
+    """Exception type and HTTP status only: safe to log."""
+    status = _status(error)
+    return type(error).__name__ + (f", HTTP {status}" if status is not None else "")
+
+
+_DURATION = re.compile(r"\s*(\d+(?:\.\d+)?)s\s*")  # a protobuf Duration in JSON, such as "17s" or "0.5s"
+
+
+def _retry_after(error: Exception) -> float | None:
+    """Seconds the provider asked us to wait: a Retry-After header (seconds or a date), or the
+    RetryInfo detail Google puts in the error body. None if there is no usable hint."""
+    headers = getattr(getattr(error, "response", None), "headers", None)
+    try:
+        for name, value in headers.items() if headers is not None else ():
+            if name.lower() != "retry-after":
+                continue
+            try:
+                return max(0.0, float(value))
+            except ValueError:
+                when = email.utils.parsedate_to_datetime(value)
+                return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (AttributeError, TypeError, ValueError):
+        pass  # an unreadable header is no hint; Google's RetryInfo may still be there
+    body = getattr(error, "details", None)
+    body = body.get("error", body) if isinstance(body, dict) else None
+    for item in body.get("details", []) if isinstance(body, dict) else []:
+        if isinstance(item, dict) and str(item.get("@type", "")).endswith("google.rpc.RetryInfo"):
+            match = _DURATION.fullmatch(str(item.get("retryDelay", "")))
+            if match:
+                return float(match.group(1))
+    return None
+
+
+def _delay(retry: int, hint: float | None) -> float:
+    """Seconds before retry number `retry` (from 0): exponential backoff with jitter, or the
+    provider's hint if that is longer."""
+    backoff = RETRY_DELAYS[retry] * random.uniform(1 - JITTER, 1 + JITTER)
+    return max(backoff, hint or 0.0)
+
+
+def _failure(provider: str, error: Exception, prompt: str, retries: int = 0, note: str = "") -> LLMError:
     """A log-safe LLMError: exception type and HTTP status in the message, never the SDK's text,
     which goes separately into provider_message."""
-    status = getattr(error, "status_code", None) or getattr(error, "code", None)
-    detail = type(error).__name__ + (f", HTTP {status}" if isinstance(status, int) else "")
-    return LLMError(f"{provider} request failed ({detail})", _provider_message(error, prompt))
+    detail = _describe(error) + (f", after {retries} {'retry' if retries == 1 else 'retries'}" if retries else "")
+    return LLMError(f"{provider} request failed ({detail}{note})", _provider_message(error, prompt),
+                    transient=_is_transient(error))
+
+
+def _with_retries(provider: str, call: Callable[[str], str], model: str, fallback: str, prompt: str) -> str:
+    """call(model), retrying transient failures up to len(RETRY_DELAYS) times. If the model is still
+    overloaded or rate-limited after that, call(fallback) once. Raises a log-safe LLMError."""
+    retries = 0
+    while True:
+        try:
+            return call(model)
+        except Exception as e:  # everything at the SDK boundary becomes an LLMError
+            error = e
+        hint = _retry_after(error)
+        if not _is_transient(error) or retries == len(RETRY_DELAYS) or (hint or 0.0) > MAX_RETRY_AFTER:
+            break
+        _sleep(_delay(retries, hint))
+        retries += 1
+    if not fallback or fallback == model or _status(error) not in FALLBACK_STATUSES:
+        raise _failure(provider, error, prompt, retries)
+    try:
+        return call(fallback)
+    except Exception as e:
+        failure = _failure(provider, error, prompt, retries, note=f"; fallback {fallback}: {_describe(e)}")
+        said = _provider_message(e, prompt)
+        if said and said != failure.provider_message:
+            parts = [failure.provider_message, f"fallback: {said}"]
+            failure.provider_message = _cut(" | ".join(part for part in parts if part))
+        raise failure from None
 
 
 class ClaudeProvider:
@@ -118,20 +224,23 @@ class GeminiProvider:
             from google.genai import types
 
             _quiet_sdk_logs("google_genai")
-            client = genai.Client(api_key=config.GEMINI_API_KEY)
-            resp = client.models.generate_content(
-                model=config.GEMINI_MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=schema,
-                    system_instruction=_system_prompt(schema),
-                    max_output_tokens=MAX_TOKENS,
-                ),
+            client = genai.Client(
+                api_key=config.GEMINI_API_KEY,
+                http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT * 1000),  # milliseconds
             )
-            return resp.text or ""
+            request = types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=schema,
+                system_instruction=_system_prompt(schema),
+                max_output_tokens=MAX_TOKENS,
+            )
         except Exception as e:
             raise _failure("Gemini", e, prompt) from None
+
+        def call(model: str) -> str:
+            return client.models.generate_content(model=model, contents=prompt, config=request).text or ""
+
+        return _with_retries("Gemini", call, config.GEMINI_MODEL, config.GEMINI_MODEL_FALLBACK, prompt)
 
 
 # Canned responses for the mock provider, keyed by pydantic schema class name.
@@ -169,6 +278,17 @@ class MockProvider:
 
 
 PROVIDERS: dict[str, type] = {"claude": ClaudeProvider, "gemini": GeminiProvider, "mock": MockProvider}
+
+
+def model_id(fast: bool = False) -> str:
+    """The provider and main model generate_json would use, such as "gemini:gemini-3.8-flash",
+    for keying stored results. A fallback model's answer counts as this model's."""
+    name = config.LLM_PROVIDER
+    if name == "claude":
+        return f"claude:{config.CLAUDE_MODEL_FAST if fast else config.CLAUDE_MODEL}"
+    if name == "gemini":
+        return f"gemini:{config.GEMINI_MODEL}"
+    return name
 
 
 def get_provider() -> Provider:

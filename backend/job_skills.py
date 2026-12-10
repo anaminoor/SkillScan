@@ -3,6 +3,7 @@
 The LLM reads the posting; if it cannot, a keyword fallback uses the skills
 taxonomy and the posting's headings. Only job text is sent, never resume text.
 """
+import hashlib
 import re
 from dataclasses import dataclass
 
@@ -35,6 +36,17 @@ class Extraction:
     method: str  # "llm" or "taxonomy"
     fallback_reason: str | None = None
     request_failed: bool = False  # the LLM could not be reached, as opposed to answering badly
+    transient: bool = False  # it failed for a passing reason (overloaded, rate-limited): try again later
+
+
+def _prompt(title: str, description: str) -> str:
+    return f"{_PROMPT}TITLE: {title}\nPOSTING:\n{description[:MAX_PROMPT_CHARS]}"
+
+
+def request_key(title: str, description: str) -> str:
+    """Identifies an LLM extraction: the same posting, prompt, provider and model give the same key.
+    seed_jobs.py stores it with each job's skills, so a later run need not ask again."""
+    return hashlib.sha256(f"{llm.model_id(fast=True)}\0{_prompt(title, description)}".encode()).hexdigest()[:20]
 
 
 def _tidy(items: list[RequiredSkill]) -> list[RequiredSkill]:
@@ -94,9 +106,9 @@ def from_keywords(title: str, description: str) -> list[RequiredSkill]:
 
 def extract(title: str, description: str, use_llm: bool = True) -> Extraction:
     """Skills for one posting. Invalid LLM output is retried once; any other failure is not."""
-    reason, request_failed = "LLM extraction skipped", False
+    reason, request_failed, transient = "LLM extraction skipped", False, False
     if use_llm:
-        prompt = f"{_PROMPT}TITLE: {title}\nPOSTING:\n{description[:MAX_PROMPT_CHARS]}"
+        prompt = _prompt(title, description)
         for _attempt in range(2):
             try:
                 found = _tidy(llm.generate_json(prompt, JobSkills, fast=True).skills)
@@ -105,9 +117,10 @@ def extract(title: str, description: str, use_llm: bool = True) -> Extraction:
                 continue
             except llm.LLMError as e:
                 # The prompt is job text only, so the provider's own message is safe to pass on.
-                reason, request_failed = str(e) + (f": {e.provider_message}" if e.provider_message else ""), True
+                reason = str(e) + (f": {e.provider_message}" if e.provider_message else "")
+                request_failed, transient = True, e.transient
                 break
             if found:
                 return Extraction(found, "llm")
             reason = "The model listed no skills"
-    return Extraction(from_keywords(title, description), "taxonomy", reason, request_failed)
+    return Extraction(from_keywords(title, description), "taxonomy", reason, request_failed, transient)

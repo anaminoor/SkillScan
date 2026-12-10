@@ -13,6 +13,10 @@ The index is rebuilt each run unless --append is given.
 Each job's required skills are extracted here and stored with it, one LLM call per
 job (LLM_PROVIDER in .env). Jobs the LLM cannot read use the keyword fallback.
 Use --no-llm to skip the LLM, or --delay to stay under a rate limit.
+
+A run asks the LLM only about jobs it has not done yet with the same provider and
+model, so after a run where the LLM was busy, run it again to finish the skipped
+jobs. --fresh asks about every job again.
 """
 import argparse
 import csv
@@ -26,9 +30,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from backend import config, job_skills, retriever  # noqa: E402
-from backend.schemas import Job  # noqa: E402
+from backend.schemas import Job, RequiredSkill  # noqa: E402
 
-MAX_REQUEST_FAILURES = 3  # in a row, before giving up on the LLM for the rest of the run
+MAX_REQUEST_FAILURES = 3  # in a row, failures waiting cannot fix (a bad key): stop calling the LLM this run
+MAX_BUSY_JOBS = 3  # in a row, jobs skipped because the LLM stayed busy: skip the rest of this run too
 
 DEFAULT_SOURCE = ROOT / "backend" / "data" / "jobs.json"
 FIELDS = ("job_id", "title", "company", "description", "location")
@@ -97,32 +102,75 @@ def parse_mapping(pairs: list[str]) -> dict[str, str]:
     return mapping
 
 
-def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0) -> None:
-    """Fill in each job's required_skills and report how they were obtained."""
-    by_llm, failures, reported = 0, 0, False
+def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0,
+               done: dict[str, list[RequiredSkill]] | None = None) -> dict[str, str]:
+    """Fill in each job's required_skills and report how they were obtained.
+
+    `done` holds skills the LLM extracted in earlier runs, by request key (JobIndex.stored_skills):
+    those jobs are not asked again. Returns {job_id: request key} for every job whose skills came
+    from the LLM; the others get keyword skills, and the next run asks the LLM about them again.
+
+    A job is skipped (keyword skills for now) if the LLM stays busy after llm.py's retries. That
+    does not count towards MAX_REQUEST_FAILURES, which is for failures waiting cannot fix.
+    """
+    done = done or {}
+    keys: dict[str, str] = {}
+    by_llm = reused = calls = 0
+    failures = busy = 0  # in a row
+    skipped = untried = 0  # jobs left for the next run: the LLM was busy, or it was not asked
+    reported = False
     for number, job in enumerate(jobs, 1):
-        calling = use_llm and failures < MAX_REQUEST_FAILURES
-        if calling and delay and number > 1:
+        key = job_skills.request_key(job.title, job.description) if use_llm else None
+        if key in done:
+            job.required_skills, keys[job.job_id] = done[key], key
+            reused += 1
+            continue
+        calling = use_llm and failures < MAX_REQUEST_FAILURES and busy < MAX_BUSY_JOBS
+        if calling and delay and calls:
             time.sleep(delay)
         result = job_skills.extract(job.title, job.description, use_llm=calling)
+        calls += calling
         job.required_skills = result.skills
-        if calling:
-            failures = failures + 1 if result.request_failed else 0
-            if result.fallback_reason and not reported:
+        if result.method == "llm":
+            keys[job.job_id] = key
+            by_llm += 1
+            failures = busy = 0
+        elif calling and result.transient:
+            busy += 1
+            skipped += 1
+            print(f"Skipped job {number} of {len(jobs)} ({job.title}) for now: {result.fallback_reason}")
+        elif calling:
+            if result.request_failed:
+                failures += 1
+            else:
+                failures = busy = 0  # the LLM answered, just not usefully
+            if not reported:
                 # Includes the provider's own message (API keys removed), e.g. "API key not valid".
                 print(f"First LLM problem (job {number} of {len(jobs)}): {result.fallback_reason}")
                 reported = True
-        by_llm += result.method == "llm"
+        elif use_llm and busy >= MAX_BUSY_JOBS:
+            untried += 1
         if use_llm and number % 25 == 0:
             print(f"  skills: {number}/{len(jobs)} jobs")
 
-    print(f"Required skills: {by_llm} jobs by the LLM ({config.LLM_PROVIDER}), "
-          f"{len(jobs) - by_llm} by keyword fallback.")
+    fallback = len(jobs) - by_llm - reused
+    earlier = f"{reused} done in an earlier run, " if reused else ""
+    print(f"Required skills: {by_llm} jobs by the LLM ({config.LLM_PROVIDER}), {earlier}"
+          f"{fallback} by keyword fallback.")
     if failures >= MAX_REQUEST_FAILURES:
         print(f"Stopped calling the LLM after {MAX_REQUEST_FAILURES} failed requests in a row.")
+    if untried:
+        print(f"Stopped calling the LLM after it stayed busy for {MAX_BUSY_JOBS} jobs in a row; "
+              f"skipped the remaining {untried} jobs too.")
+    if skipped + untried:
+        print(f"{skipped + untried} jobs were skipped because the LLM was busy; they use keyword skills for now.")
+    if use_llm and fallback:
+        print("Run the same command again later to finish: it asks the LLM only about jobs "
+              "without LLM skills, and keeps the rest.")
     empty = sum(not job.required_skills for job in jobs)
     if empty:
         print(f"{empty} jobs list no recognisable skills; they will not be scored.")
+    return keys
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -132,17 +180,19 @@ def main(argv: list[str] | None = None) -> int:
     args.add_argument("--limit", type=int, help="load at most this many jobs")
     args.add_argument("--append", action="store_true", help="keep jobs already in the index")
     args.add_argument("--no-llm", action="store_true", help="extract skills by keyword only")
+    args.add_argument("--fresh", action="store_true", help="ask the LLM about every job, even ones done before")
     args.add_argument("--delay", type=float, default=0, metavar="SECONDS", help="pause between LLM calls")
     opts = args.parse_args(argv)
 
     try:
         # Read everything before touching the index, so a bad file leaves it intact.
         jobs, skipped = load_jobs(opts.source, parse_mapping(opts.map), opts.limit)
-        add_skills(jobs, use_llm=not opts.no_llm, delay=opts.delay)
         index = retriever.JobIndex()
+        done = {} if opts.fresh or opts.no_llm else index.stored_skills()
+        keys = add_skills(jobs, use_llm=not opts.no_llm, delay=opts.delay, done=done)
         if not opts.append:
             index.reset()
-        added = index.add(jobs)
+        added = index.add(jobs, skills_keys=keys)
     except OSError:
         print(f"Could not read {opts.source} or write the index.")
         return 1

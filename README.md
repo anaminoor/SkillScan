@@ -60,7 +60,7 @@ Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `mock` (default) | nothing | Returns canned JSON; used by the tests and the demo. |
-| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL` | Use a Flash model, such as `gemini-3.8-flash`. Read [Privacy](#privacy) before using the free tier. |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL`; optional `GEMINI_MODEL_FALLBACK` | Use a Flash model, such as `gemini-3.8-flash`, and a Flash-Lite model as the fallback. Read [Privacy](#privacy) before using the free tier. |
 | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
 
 A value in `.env` beats an environment variable of the same name, so an old key set in your
@@ -96,9 +96,19 @@ the sample set). A job the LLM cannot read falls back to keyword matching.
 
 - `--no-llm` uses keyword matching only.
 - `--delay 7` pauses between calls, to stay under a rate limit.
+- `--fresh` asks the LLM about every job again.
 
-Run the seed script again after changing `LLM_PROVIDER`, or after updating from a
-version that did not store skills.
+When Gemini is busy (HTTP 429 or 503, or a timeout), a call is retried up to 4
+times, waiting about 2, 4, 8 and 16 seconds, or longer if Google asks for it. If
+the model is still overloaded or rate-limited, `GEMINI_MODEL_FALLBACK` is tried
+once. A job that still fails is skipped for now and keeps keyword skills; after 3
+such jobs in a row, the rest of the run is skipped too. Errors that waiting cannot
+fix (HTTP 400, 401, 403 or 404: a bad key or model name) are not retried, and
+after 3 in a row the run uses keyword matching only.
+
+A run asks the LLM only about jobs it has not done yet with the same provider and
+model, so run the same command again later to finish the skipped jobs. Changing
+`LLM_PROVIDER` or the model makes the next run ask about every job again.
 
 To load your own postings from a CSV or JSON file (for example a Kaggle dataset),
 map its columns:

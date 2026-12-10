@@ -4,7 +4,7 @@ import json
 import pytest
 
 from backend import config, retriever, skills
-from backend.schemas import Job
+from backend.schemas import Job, RequiredSkill
 from backend.scripts import seed_jobs, try_retriever
 from backend.tests.fakes import fake_embed
 
@@ -86,6 +86,16 @@ def test_re_adding_a_job_replaces_its_passages(index):
     assert index.count() == 1
     assert index._collection.count() == 1
     assert index.search("anything")[0].job.description == "rust systems programming"
+
+
+def test_stored_skills_returns_only_llm_skills_by_request_key(index):
+    python = [RequiredSkill(skill="Python", importance="high")]
+    jobs = [j.model_copy(update={"required_skills": python}) for j in JOBS]
+    assert index.stored_skills() == {}
+    index.add(jobs, skills_keys={"a": "key-a", "b": "key-b"})  # c's skills came from keywords
+    assert index.stored_skills() == {"key-a": python, "key-b": python}
+    index.add([jobs[0]])  # re-added without a key: no longer counts as done
+    assert set(index.stored_skills()) == {"key-b"}
 
 
 def test_empty_index_or_resume_returns_nothing(index):
