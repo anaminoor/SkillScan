@@ -8,14 +8,15 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 ## Status
 
 **The UI is built and currently runs on mock data (`mock_data.json`).**
-The backend (resume parsing, retrieval, LLM analysis) is in progress, so
-nothing you upload is analysed yet. The "Use sample data" button loads the mock results.
+Resume parsing and job retrieval work from the command line, but they are not
+connected to the UI yet and the LLM analysis is still to be built, so nothing you
+upload in the browser is analysed. The "Use sample data" button loads the mock results.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
 - [x] Phase 3: skill radar, resume vs JD diff, bullet rewriter (on mock data)
 - [x] Resume parser, skills taxonomy and skill extraction (`parser.py`, `schemas.py`)
-- [ ] Job seed data and embedding retriever (ChromaDB)
+- [x] Job seed data and embedding retriever (ChromaDB)
 - [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
 - [ ] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [ ] Connect the UI to the real backend
@@ -71,6 +72,26 @@ uvicorn backend.main:app --reload
 Open http://127.0.0.1:8000 and click "Use sample data".
 
 Run the tests with `pytest`. They use the `mock` provider only, so no key or network is needed.
+
+## Job index
+
+The repo ships 46 sample job postings in `backend/data/jobs.json` (all companies
+are fictional). Build the search index, then rank it against a resume file:
+
+```powershell
+python backend/scripts/seed_jobs.py
+python backend/scripts/try_retriever.py path\to\resume.pdf
+```
+
+The first run downloads the embedding model (`all-MiniLM-L6-v2`). Retrieval runs
+on your machine and makes no LLM call.
+
+To load your own postings from a CSV or JSON file (for example a Kaggle dataset),
+map its columns:
+
+```powershell
+python backend/scripts/seed_jobs.py --source postings.csv --map "title=Job Title" --map company=Company --map "description=Job Description" --limit 500
+```
 
 ## Privacy
 

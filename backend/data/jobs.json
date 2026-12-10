@@ -1,0 +1,324 @@
+[
+  {
+    "job_id": "j_001",
+    "title": "ML Engineer Intern",
+    "company": "Acme AI",
+    "location": "Bengaluru",
+    "description": "Help train and evaluate the models behind our visual quality-inspection product. Internship, open to students and recent graduates.\n\nResponsibilities\n- Prepare image datasets and run training experiments\n- Evaluate models and report error patterns\n- Package a model for internal testing\n\nRequirements\n- Strong Python and hands-on PyTorch\n- Model evaluation with scikit-learn\n- Data wrangling with Pandas and SQL\n- Version control with Git\n\nNice to have\n- Docker\n- coursework in computer vision"
+  },
+  {
+    "job_id": "j_002",
+    "title": "Machine Learning Engineer",
+    "company": "Quillstone Health",
+    "location": "Remote",
+    "description": "Build prediction services that help clinics plan appointments and staffing. 4 or more years of relevant experience.\n\nResponsibilities\n- Design features and train models for demand forecasting\n- Deploy models behind REST APIs\n- Monitor drift and retrain on schedule\n\nRequirements\n- Strong Python\n- XGBoost or LightGBM and scikit-learn\n- SQL on large tables\n- Docker and CI/CD\n\nNice to have\n- MLOps tooling\n- healthcare data experience"
+  },
+  {
+    "job_id": "j_003",
+    "title": "Computer Vision Research Intern",
+    "company": "Helix Robotics",
+    "location": "Pune",
+    "description": "Prototype perception models that let warehouse robots find and pick parcels. Internship, open to students and recent graduates.\n\nResponsibilities\n- Reproduce recent detection papers\n- Build image pre-processing pipelines\n- Benchmark inference speed on embedded GPUs\n\nRequirements\n- Python and PyTorch for vision models\n- OpenCV\n- Linear algebra and statistics\n\nNice to have\n- C++, CUDA and ROS"
+  },
+  {
+    "job_id": "j_004",
+    "title": "NLP Engineer",
+    "company": "Parchment Mind",
+    "location": "London",
+    "description": "Turn long insurance documents into structured, searchable data. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Fine-tune transformer models for extraction\n- Build evaluation sets with annotators\n- Serve models through a FastAPI service\n\nRequirements\n- Natural language processing with Hugging Face and PyTorch\n- Python and spaCy\n- Experience measuring precision and recall\n\nNice to have\n- LLMs, retrieval augmented generation and embeddings"
+  },
+  {
+    "job_id": "j_005",
+    "title": "MLOps Engineer",
+    "company": "Nimbus Forge",
+    "location": "Hyderabad",
+    "description": "Give our data scientists a reliable path from notebook to production. 4 or more years of relevant experience.\n\nResponsibilities\n- Build training and deployment pipelines\n- Track experiments and model versions\n- Set up monitoring and rollback\n\nRequirements\n- Python\n- Docker and Kubernetes\n- CI/CD with GitHub Actions\n- AWS\n\nNice to have\n- Airflow, Terraform and Prometheus"
+  },
+  {
+    "job_id": "j_006",
+    "title": "LLM Application Engineer",
+    "company": "Fernway Software",
+    "location": "Remote",
+    "description": "Build assistant features that answer customer questions from product documentation. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Design retrieval augmented generation pipelines\n- Write evaluations that catch wrong answers\n- Ship APIs used by the web team\n\nRequirements\n- Python and FastAPI\n- LLMs and prompt design\n- Vector databases such as ChromaDB\n- Git\n\nNice to have\n- LangChain\n- TypeScript"
+  },
+  {
+    "job_id": "j_007",
+    "title": "Data Scientist",
+    "company": "Marigold Learning",
+    "location": "Chennai",
+    "description": "Study how students learn on our platform and turn findings into product changes. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Run A/B tests and analyse results\n- Build models that predict course completion\n- Present findings to non-technical teams\n\nRequirements\n- Statistics and hypothesis testing\n- Python with Pandas, NumPy and scikit-learn\n- SQL\n\nNice to have\n- Data visualization with Tableau\n- time series"
+  },
+  {
+    "job_id": "j_008",
+    "title": "Data Analyst",
+    "company": "Brightline Retail",
+    "location": "Mumbai",
+    "description": "Turn sales and customer data into decisions for store teams. Entry level, 0 to 2 years of experience.\n\nResponsibilities\n- Clean and analyse weekly sales data\n- Maintain dashboards for regional managers\n- Investigate unusual trends\n\nRequirements\n- SQL\n- Pandas and Python for repeatable analysis\n- Excel\n- Dashboards in Tableau\n\nNice to have\n- A/B testing and statistics"
+  },
+  {
+    "job_id": "j_009",
+    "title": "Business Intelligence Developer",
+    "company": "Copperleaf Logistics",
+    "location": "Gurugram",
+    "description": "Own the reporting that tells our depots how deliveries are performing. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Model data for reporting\n- Build and tune Power BI dashboards\n- Automate scheduled reports\n\nRequirements\n- Power BI\n- Advanced SQL\n- Dimensional data modelling\n- Excel\n\nNice to have\n- Snowflake and dbt"
+  },
+  {
+    "job_id": "j_010",
+    "title": "Product Analyst Intern",
+    "company": "Saffron Pay",
+    "location": "Bengaluru",
+    "description": "Support product managers with numbers about our payments app. Internship, open to students and recent graduates.\n\nResponsibilities\n- Define funnel metrics\n- Write queries and build charts\n- Summarise experiment results\n\nRequirements\n- SQL\n- Excel\n- Basic statistics\n- Clear written communication\n\nNice to have\n- Python\n- Looker\n- A/B testing"
+  },
+  {
+    "job_id": "j_011",
+    "title": "Data Engineer",
+    "company": "Streamline Data",
+    "location": "Hyderabad",
+    "description": "Design the pipelines that feed our analytics warehouse. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build batch and streaming ingestion\n- Schedule and monitor jobs\n- Enforce data quality checks\n\nRequirements\n- Python and SQL for ETL\n- Apache Spark and Airflow\n- Kafka\n- AWS data services\n\nNice to have\n- dbt\n- Linux and Git"
+  },
+  {
+    "job_id": "j_012",
+    "title": "Analytics Engineer",
+    "company": "Bluefin Metrics",
+    "location": "Remote",
+    "description": "Shape raw warehouse tables into trusted models the whole company can query. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Write and test dbt models\n- Document metrics definitions\n- Partner with analysts on performance\n\nRequirements\n- Excellent SQL\n- dbt\n- BigQuery or Snowflake\n- Git workflows\n\nNice to have\n- Python\n- Looker"
+  },
+  {
+    "job_id": "j_013",
+    "title": "Database Administrator",
+    "company": "Harborview Insurance",
+    "location": "Pune",
+    "description": "Keep our policy and claims databases fast, backed up and secure. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Tune slow queries and indexes\n- Manage backups, replication and recovery drills\n- Review schema changes\n\nRequirements\n- PostgreSQL or MySQL administration\n- SQL performance tuning\n- Linux\n- Bash scripting\n\nNice to have\n- Oracle\n- Redis\n- AWS"
+  },
+  {
+    "job_id": "j_014",
+    "title": "Quantitative Research Analyst",
+    "company": "Meridian Quill Capital",
+    "location": "London",
+    "description": "Research signals for a small systematic investment team. 4 or more years of relevant experience.\n\nResponsibilities\n- Build and back-test statistical models\n- Clean market data\n- Write up research with clear assumptions\n\nRequirements\n- Python with NumPy, Pandas and SciPy\n- Statistics, linear algebra and time series\n- SQL\n\nNice to have\n- C++\n- machine learning"
+  },
+  {
+    "job_id": "j_015",
+    "title": "Backend Developer (Python)",
+    "company": "Northwind Labs",
+    "location": "Remote",
+    "description": "Build and maintain the APIs behind our logistics platform. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Design REST endpoints\n- Tune database queries\n- Add tests and review code\n\nRequirements\n- Python and FastAPI\n- PostgreSQL and SQL\n- Docker and CI/CD\n- Git and Linux\n\nNice to have\n- Redis caching"
+  },
+  {
+    "job_id": "j_016",
+    "title": "Django Web Developer",
+    "company": "Marigold Learning",
+    "location": "Chennai",
+    "description": "Extend the web application teachers use to publish courses. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Add features to a Django codebase\n- Write background jobs\n- Improve page load times\n\nRequirements\n- Python and Django\n- PostgreSQL\n- HTML, CSS and JavaScript\n- pytest\n\nNice to have\n- Celery and Redis"
+  },
+  {
+    "job_id": "j_017",
+    "title": "Java Backend Engineer",
+    "company": "Saffron Pay",
+    "location": "Bengaluru",
+    "description": "Work on the services that move money reliably between banks. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build microservices for payments\n- Design for retries and idempotency\n- Take part in on-call\n\nRequirements\n- Java and Spring Boot\n- Microservices and REST APIs\n- SQL with MySQL\n- JUnit\n\nNice to have\n- Kafka\n- Kubernetes"
+  },
+  {
+    "job_id": "j_018",
+    "title": "Go Platform Engineer",
+    "company": "Nimbus Forge",
+    "location": "Berlin",
+    "description": "Write the internal platform that other engineering teams deploy on. 4 or more years of relevant experience.\n\nResponsibilities\n- Develop services and command-line tools in Go\n- Design gRPC interfaces\n- Improve reliability and observability\n\nRequirements\n- Golang\n- gRPC\n- Kubernetes and Docker\n- Linux\n\nNice to have\n- Terraform and Prometheus"
+  },
+  {
+    "job_id": "j_019",
+    "title": "Node.js API Developer",
+    "company": "Fernway Software",
+    "location": "Pune",
+    "description": "Build the APIs that power our customer portal. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop REST and GraphQL endpoints\n- Integrate third-party services\n- Write automated tests\n\nRequirements\n- Node.js and TypeScript\n- Express\n- MongoDB\n- Jest\n\nNice to have\n- Redis\n- AWS Lambda"
+  },
+  {
+    "job_id": "j_020",
+    "title": ".NET Developer",
+    "company": "Harborview Insurance",
+    "location": "Hyderabad",
+    "description": "Modernise the claims system our agents use every day. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Migrate legacy modules to .NET\n- Build web APIs\n- Fix production defects\n\nRequirements\n- C# and ASP.NET\n- SQL\n- Unit testing\n- Git\n\nNice to have\n- Azure\n- Angular"
+  },
+  {
+    "job_id": "j_021",
+    "title": "Ruby on Rails Developer",
+    "company": "Tidepool Commerce",
+    "location": "Remote",
+    "description": "Ship features for an online marketplace used by independent sellers. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build checkout and catalogue features\n- Keep the test suite healthy\n- Optimise queries\n\nRequirements\n- Ruby and Rails\n- PostgreSQL\n- HTML and CSS\n- Git\n\nNice to have\n- Redis\n- React"
+  },
+  {
+    "job_id": "j_022",
+    "title": "PHP Developer",
+    "company": "Banyan Web Works",
+    "location": "Jaipur",
+    "description": "Build and maintain client websites and booking systems. Entry level, 0 to 2 years of experience.\n\nResponsibilities\n- Develop features from client briefs\n- Fix bugs across several sites\n- Deploy updates safely\n\nRequirements\n- PHP\n- MySQL\n- JavaScript and jQuery\n- HTML and CSS\n\nNice to have\n- Linux server basics\n- Nginx"
+  },
+  {
+    "job_id": "j_023",
+    "title": "Full-Stack Developer",
+    "company": "Pixel & Pine",
+    "location": "Remote",
+    "description": "Ship customer-facing features across our web stack. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build interfaces and the APIs behind them\n- Review designs with the product team\n- Write tests\n\nRequirements\n- React and TypeScript with CSS\n- Node.js services exposing GraphQL\n- Jest\n- SQL and Git\n\nNice to have\n- Python scripting"
+  },
+  {
+    "job_id": "j_024",
+    "title": "Frontend Engineer (React)",
+    "company": "Orbit Apps",
+    "location": "Bengaluru",
+    "description": "Make our analytics web app fast, accessible and pleasant to use. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build reusable React components\n- Manage application state\n- Measure and improve performance\n\nRequirements\n- React, JavaScript and TypeScript\n- HTML5 and CSS\n- REST APIs\n- Jest or Cypress\n\nNice to have\n- Next.js\n- Figma"
+  },
+  {
+    "job_id": "j_025",
+    "title": "Angular Developer",
+    "company": "Copperleaf Logistics",
+    "location": "Noida",
+    "description": "Build the dispatch console our operations staff work in all day. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop screens in Angular\n- Integrate live vehicle data\n- Support older browsers used in depots\n\nRequirements\n- Angular and TypeScript\n- HTML, CSS and Bootstrap\n- REST APIs\n- Unit tests\n\nNice to have\n- WebSockets\n- .NET"
+  },
+  {
+    "job_id": "j_026",
+    "title": "Vue Developer Intern",
+    "company": "Banyan Web Works",
+    "location": "Remote",
+    "description": "Learn front-end development by rebuilding client sites with Vue. Internship, open to students and recent graduates.\n\nResponsibilities\n- Turn mock-ups into components\n- Fix styling bugs\n- Document what you build\n\nRequirements\n- JavaScript, HTML and CSS\n- Some Vue or another framework\n- Git\n\nNice to have\n- Tailwind CSS\n- Vite"
+  },
+  {
+    "job_id": "j_027",
+    "title": "UI Engineer, Design Systems",
+    "company": "Quillstone Health",
+    "location": "London",
+    "description": "Own the component library shared by every product team. 4 or more years of relevant experience.\n\nResponsibilities\n- Build accessible components\n- Work closely with designers\n- Publish documentation and releases\n\nRequirements\n- TypeScript and React\n- Deep CSS knowledge\n- Figma\n- Testing\n\nNice to have\n- Svelte\n- Webpack"
+  },
+  {
+    "job_id": "j_028",
+    "title": "iOS Developer",
+    "company": "Orbit Apps",
+    "location": "Pune",
+    "description": "Build and polish our consumer iOS app. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop new screens and flows\n- Persist data for offline use\n- Prepare App Store releases\n\nRequirements\n- Swift and SwiftUI in Xcode\n- REST APIs\n- Core Data\n- Git\n\nNice to have\n- Unit testing\n- Figma"
+  },
+  {
+    "job_id": "j_029",
+    "title": "Android Developer",
+    "company": "Saffron Pay",
+    "location": "Bengaluru",
+    "description": "Build the Android app millions of people could use to pay merchants. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Implement features in Kotlin\n- Improve start-up time and stability\n- Handle flaky networks gracefully\n\nRequirements\n- Kotlin and Android\n- Jetpack Compose\n- REST APIs\n- Unit testing\n\nNice to have\n- Java\n- Gradle"
+  },
+  {
+    "job_id": "j_030",
+    "title": "Flutter Developer",
+    "company": "Tidepool Commerce",
+    "location": "Kochi",
+    "description": "Ship one codebase to both phone platforms for our seller app. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build screens in Flutter\n- Integrate payments and notifications\n- Publish releases\n\nRequirements\n- Flutter and Dart\n- REST APIs\n- State management\n- Git\n\nNice to have\n- Android or iOS native experience"
+  },
+  {
+    "job_id": "j_031",
+    "title": "React Native Developer",
+    "company": "Verdant Grid",
+    "location": "Remote",
+    "description": "Build the field app engineers use to inspect solar installations. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Add offline-first features\n- Integrate camera and location\n- Fix device-specific bugs\n\nRequirements\n- React Native and TypeScript\n- JavaScript\n- REST APIs\n\nNice to have\n- Swift or Kotlin\n- SQLite"
+  },
+  {
+    "job_id": "j_032",
+    "title": "DevOps Engineer",
+    "company": "Cloudhaven",
+    "location": "Hyderabad",
+    "description": "Keep our cloud platform reliable and easy to deploy. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Maintain deployment pipelines\n- Automate infrastructure\n- Improve monitoring and alerting\n\nRequirements\n- Kubernetes and Docker\n- Terraform on AWS\n- CI/CD and Bash scripting\n- Linux and Git\n\nNice to have\n- Prometheus and Grafana"
+  },
+  {
+    "job_id": "j_033",
+    "title": "Site Reliability Engineer",
+    "company": "Fernway Software",
+    "location": "Remote",
+    "description": "Protect the uptime of a service customers depend on around the clock. 4 or more years of relevant experience.\n\nResponsibilities\n- Define service objectives\n- Lead incident reviews\n- Remove repetitive work through automation\n\nRequirements\n- Linux and networking\n- Python or Go\n- Kubernetes\n- Prometheus and Grafana\n\nNice to have\n- Ansible\n- system design"
+  },
+  {
+    "job_id": "j_034",
+    "title": "Junior Cloud Engineer",
+    "company": "Cloudhaven",
+    "location": "Noida",
+    "description": "Start a cloud career supporting client migrations. Entry level, 0 to 2 years of experience.\n\nResponsibilities\n- Provision resources from templates\n- Watch dashboards and escalate issues\n- Write runbooks\n\nRequirements\n- AWS or Azure fundamentals\n- Linux\n- Networking and TCP/IP\n- Bash scripting or PowerShell\n\nNice to have\n- Terraform\n- a cloud certification"
+  },
+  {
+    "job_id": "j_035",
+    "title": "Security Analyst",
+    "company": "Ironbark Cyberworks",
+    "location": "Mumbai",
+    "description": "Detect and respond to attacks on our clients' networks. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Triage alerts and investigate incidents\n- Run vulnerability scans\n- Explain risks to client teams\n\nRequirements\n- Cybersecurity fundamentals\n- Networking and TCP/IP\n- Linux\n- Python scripting\n\nNice to have\n- Cloud security on AWS or Azure"
+  },
+  {
+    "job_id": "j_036",
+    "title": "Network Engineer",
+    "company": "Copperleaf Logistics",
+    "location": "Chennai",
+    "description": "Run the network that connects our warehouses and offices. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Configure switches, routers and firewalls\n- Troubleshoot outages\n- Plan capacity\n\nRequirements\n- Computer networking and TCP/IP\n- Routing and switching\n- Linux\n\nNice to have\n- Python or Ansible for automation"
+  },
+  {
+    "job_id": "j_037",
+    "title": "QA Automation Engineer",
+    "company": "Pixel & Pine",
+    "location": "Pune",
+    "description": "Make releases boring by catching problems before customers do. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Write end-to-end and API tests\n- Keep the CI pipeline green\n- Reproduce and document bugs\n\nRequirements\n- Selenium or Cypress\n- Python with pytest or Java with JUnit\n- Postman\n- CI/CD\n\nNice to have\n- Docker\n- SQL"
+  },
+  {
+    "job_id": "j_038",
+    "title": "Software Test Analyst Intern",
+    "company": "Banyan Web Works",
+    "location": "Jaipur",
+    "description": "Learn software testing on real client projects. Internship, open to students and recent graduates.\n\nResponsibilities\n- Write and run test cases\n- Report bugs clearly\n- Retest fixes\n\nRequirements\n- Attention to detail\n- Basic SQL\n- Familiarity with web applications\n- Jira\n\nNice to have\n- Selenium\n- Python basics"
+  },
+  {
+    "job_id": "j_039",
+    "title": "Embedded Software Engineer",
+    "company": "Kestrel Avionics",
+    "location": "Bengaluru",
+    "description": "Write firmware for flight instruments where timing matters. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop and test C firmware\n- Bring up new boards\n- Review code against safety standards\n\nRequirements\n- C and C++\n- Embedded systems and microcontrollers\n- Debugging with lab equipment\n- Git\n\nNice to have\n- Verilog\n- Arduino or Raspberry Pi prototyping"
+  },
+  {
+    "job_id": "j_040",
+    "title": "C++ Systems Engineer",
+    "company": "Meridian Quill Capital",
+    "location": "Mumbai",
+    "description": "Build low-latency services for market data. 4 or more years of relevant experience.\n\nResponsibilities\n- Profile and optimise hot paths\n- Design concurrent components\n- Maintain Linux deployments\n\nRequirements\n- Modern C++\n- Data structures and algorithms\n- Linux\n- Networking\n\nNice to have\n- Python\n- CUDA"
+  },
+  {
+    "job_id": "j_041",
+    "title": "Robotics Software Engineer",
+    "company": "Helix Robotics",
+    "location": "Pune",
+    "description": "Connect perception, planning and motors on our picking robots. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop ROS nodes\n- Test in simulation and on hardware\n- Diagnose field failures\n\nRequirements\n- ROS\n- C++ and Python\n- Linux\n- Linear algebra\n\nNice to have\n- OpenCV\n- embedded systems"
+  },
+  {
+    "job_id": "j_042",
+    "title": "Unity Game Developer",
+    "company": "Tidewater Games",
+    "location": "Remote",
+    "description": "Make a cooperative puzzle game for phones and desktop. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Implement gameplay and interface code\n- Optimise frame rate\n- Work with artists on tools\n\nRequirements\n- Unity and C#\n- Object-oriented programming\n- Git\n\nNice to have\n- Unreal Engine\n- shader programming"
+  },
+  {
+    "job_id": "j_043",
+    "title": "Blockchain Developer",
+    "company": "Lanternfish Ledger",
+    "location": "Remote",
+    "description": "Write and audit contracts for a supply-chain tracing platform. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Develop smart contracts\n- Write thorough tests\n- Integrate contracts with a web front end\n\nRequirements\n- Solidity and blockchain fundamentals\n- JavaScript or TypeScript\n- Node.js\n\nNice to have\n- Security review experience\n- React"
+  },
+  {
+    "job_id": "j_044",
+    "title": "Salesforce Developer",
+    "company": "Harborview Insurance",
+    "location": "Gurugram",
+    "description": "Customise the CRM our sales and service teams rely on. 2 to 4 years of relevant experience.\n\nResponsibilities\n- Build custom objects and automations\n- Integrate external systems\n- Support users\n\nRequirements\n- Salesforce and Apex\n- REST APIs\n- SQL concepts\n- Agile delivery\n\nNice to have\n- JavaScript\n- Jira"
+  },
+  {
+    "job_id": "j_045",
+    "title": "IT Support Technician",
+    "company": "Copperleaf Logistics",
+    "location": "Kochi",
+    "description": "Keep staff productive across two warehouses. Entry level, 0 to 2 years of experience.\n\nResponsibilities\n- Resolve hardware and software tickets\n- Set up laptops and accounts\n- Document common fixes\n\nRequirements\n- Windows troubleshooting\n- Networking basics\n- Clear communication\n\nNice to have\n- PowerShell\n- Linux"
+  },
+  {
+    "job_id": "j_046",
+    "title": "Software Engineering Intern",
+    "company": "Fernway Software",
+    "location": "Hyderabad",
+    "description": "Join a product team for six months and ship real features. Internship, open to students and recent graduates.\n\nResponsibilities\n- Fix bugs and build small features\n- Write tests\n- Take part in code review\n\nRequirements\n- One of Python, Java or JavaScript\n- Data structures and algorithms\n- Git\n\nNice to have\n- SQL\n- Docker\n- Agile and Scrum"
+  }
+]

@@ -14,6 +14,7 @@ CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 CLAUDE_MODEL_FAST = os.getenv("CLAUDE_MODEL_FAST", "claude-haiku-5-5")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
-CHROMA_PATH = os.getenv("CHROMA_PATH", str(ROOT / "chroma_db"))
+# A relative CHROMA_PATH is relative to the project, not to wherever a script is run from.
+CHROMA_PATH = str(ROOT / os.getenv("CHROMA_PATH", "chroma_db"))
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 FRONTEND_DIR = ROOT / "frontend"

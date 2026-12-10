@@ -1,7 +1,7 @@
 """Pydantic v2 models. The match models mirror the shape of mock_data.json."""
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Importance = Literal["high", "medium", "low"]
 
@@ -32,6 +32,23 @@ class ExtractionResult(BaseModel):
     profile: ResumeProfile
     method: Literal["llm", "taxonomy"]  # "taxonomy" = keyword fallback, no LLM output used
     fallback_reason: str | None = None  # why the LLM was not used; never contains resume text
+
+
+class Job(BaseModel):
+    """A job posting as stored in the index."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    job_id: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    company: str
+    description: str = Field(min_length=1)
+    location: str = ""
+
+
+class RetrievedJob(BaseModel):
+    job: Job
+    similarity: float  # cosine similarity of the best-matching passages, -1 to 1 (not the 0-100 score)
 
 
 class MissingSkill(BaseModel):

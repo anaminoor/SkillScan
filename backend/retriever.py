@@ -1,0 +1,153 @@
+"""Job retrieval: index job descriptions in ChromaDB and rank them against a resume.
+
+Privacy: only job text is stored. Resume text is embedded locally, used as a
+query vector and dropped; it is never added to the index, written or logged.
+
+The embedding model reads only the first 256 tokens of its input and silently
+ignores the rest, so both resumes and job descriptions are split into passages.
+"""
+import os
+from collections.abc import Callable
+from functools import lru_cache
+
+from backend import config
+from backend.schemas import Job, RetrievedJob
+
+COLLECTION = "jobs"
+CHUNK_CHARS = 380  # about 240 tokens for the densest skill lists, under the model's 256
+MAX_RESUME_CHARS = 30_000
+JOBS_PER_BATCH = 100
+
+Embed = Callable[[list[str]], list[list[float]]]
+
+
+class IndexMismatch(RuntimeError):
+    """The index was built with a different embedding model."""
+
+
+def chunk_text(text: str, limit: int = CHUNK_CHARS) -> list[str]:
+    """Split into passages of at most `limit` characters, keeping lines (bullets) whole where possible."""
+    pieces: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        while len(line) > limit:
+            cut = line.rfind(" ", 0, limit + 1)
+            cut = cut if cut > 0 else limit
+            pieces.append(line[:cut].strip())
+            line = line[cut:].strip()
+        if line:
+            pieces.append(line)
+
+    chunks: list[str] = []
+    for piece in pieces:
+        if chunks and len(chunks[-1]) + 1 + len(piece) <= limit:
+            chunks[-1] = f"{chunks[-1]}\n{piece}"
+        else:
+            chunks.append(piece)
+    return chunks
+
+
+@lru_cache(maxsize=1)
+def _load_model(name: str):
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    from sentence_transformers import SentenceTransformer  # heavy (torch): import only when needed
+
+    return SentenceTransformer(name)
+
+
+def embed_texts(texts: list[str]) -> list[list[float]]:
+    """Embed locally with EMBEDDING_MODEL. The first call may download the model."""
+    model = _load_model(config.EMBEDDING_MODEL)
+    return model.encode(texts, normalize_embeddings=True, show_progress_bar=False).tolist()
+
+
+class JobIndex:
+    def __init__(self, path: str | None = None, embed: Embed | None = None, model_name: str | None = None):
+        import chromadb
+        from chromadb.config import Settings
+
+        self._embed = embed or embed_texts
+        self._model_name = model_name or config.EMBEDDING_MODEL
+        self._client = chromadb.PersistentClient(
+            path=path or config.CHROMA_PATH, settings=Settings(anonymized_telemetry=False)
+        )
+        self._collection = self._open()
+
+    def _open(self):
+        # embedding_function=None: vectors are always supplied here, never computed by Chroma.
+        return self._client.get_or_create_collection(
+            COLLECTION,
+            configuration={"hnsw": {"space": "cosine"}},
+            metadata={"embedding_model": self._model_name},
+            embedding_function=None,
+        )
+
+    def _check_model(self) -> None:
+        stored = (self._collection.metadata or {}).get("embedding_model")
+        if stored != self._model_name:
+            raise IndexMismatch(
+                f"The job index was built with {stored!r} but EMBEDDING_MODEL is {self._model_name!r}. "
+                "Rebuild it with backend/scripts/seed_jobs.py."
+            )
+
+    def reset(self) -> None:
+        self._client.delete_collection(COLLECTION)
+        self._collection = self._open()
+
+    def count(self) -> int:
+        """Number of jobs (not passages) in the index."""
+        return len(self._collection.get(where={"chunk": 0}, include=[])["ids"])
+
+    def add(self, jobs: list[Job]) -> int:
+        """Add or replace jobs; returns how many were written."""
+        self._check_model()
+        unique = list({j.job_id: j for j in jobs}.values())
+        for start in range(0, len(unique), JOBS_PER_BATCH):
+            batch = unique[start : start + JOBS_PER_BATCH]
+            ids, documents, inputs, metadatas = [], [], [], []
+            for job in batch:
+                for i, chunk in enumerate(chunk_text(job.description)):
+                    ids.append(f"{job.job_id}::{i}")
+                    documents.append(chunk)
+                    inputs.append(f"{job.title}\n{chunk}")  # every passage carries the role
+                    meta = {"job_id": job.job_id, "chunk": i}
+                    if i == 0:  # the full posting lives on the first passage
+                        meta |= job.model_dump(exclude={"job_id"})
+                    metadatas.append(meta)
+            # Delete first so a shortened description leaves no stale passages behind.
+            self._collection.delete(where={"job_id": {"$in": [j.job_id for j in batch]}})
+            self._collection.add(ids=ids, embeddings=self._embed(inputs), documents=documents, metadatas=metadatas)
+        return len(unique)
+
+    def search(self, resume_text: str, k: int = 8) -> list[RetrievedJob]:
+        """The k jobs closest to the resume, best first.
+
+        A job's similarity is its best (resume passage, job passage) pair.
+        """
+        self._check_model()
+        passages = chunk_text(resume_text[:MAX_RESUME_CHARS])
+        total = self._collection.count()
+        if not passages or not total or k < 1:
+            return []
+        result = self._collection.query(
+            query_embeddings=self._embed(passages),
+            n_results=min(total, max(50, k * 10)),
+            include=["metadatas", "distances"],
+        )
+        best: dict[str, float] = {}
+        for metadatas, distances in zip(result["metadatas"], result["distances"]):
+            for meta, distance in zip(metadatas, distances):
+                job_id = meta["job_id"]
+                best[job_id] = max(1.0 - distance, best.get(job_id, -1.0))
+        top = sorted(best.items(), key=lambda item: (-item[1], item[0]))[:k]
+
+        firsts = self._collection.get(ids=[f"{job_id}::0" for job_id, _ in top], include=["metadatas"])
+        details = {m["job_id"]: m for m in firsts["metadatas"]}
+        return [
+            RetrievedJob(
+                job=Job(**{f: details[job_id][f] for f in Job.model_fields}),
+                similarity=round(similarity, 4),
+            )
+            for job_id, similarity in top
+        ]
