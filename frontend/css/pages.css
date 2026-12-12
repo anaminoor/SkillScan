@@ -334,3 +334,75 @@ a.step-link:hover { border-color: var(--accent); box-shadow: 0 0 14px var(--acce
 @media (prefers-reduced-motion: reduce) {
   .job-card:hover, .job-card:hover .arrow { transform: none; }
 }
+
+/* ==================== jobs ==================== */
+.toolbar { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding: var(--sp-4); }
+.fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field {
+  width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-mono); font-size: var(--fs-small);
+}
+.field:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-tint); }
+.search-wrap { position: relative; }
+.search-wrap .field { padding-right: 36px; }
+.search-wrap .kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
+.jobs-bar { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-2); }
+.jobs-legend { margin: 0 0 var(--sp-4); }
+.jobs-legend .chip { padding: 0 6px; font-size: var(--fs-label); margin-right: 6px; }
+.jobs-legend .dot { display: inline-block; }
+.jobs-grid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-3); }
+.job-tile { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); transition: border-color 0.2s; }
+.job-tile:hover { border-color: var(--text-dim); }
+.job-tile.scanned { border-color: rgba(0, 255, 156, 0.3); }
+.tile-top { display: flex; justify-content: space-between; gap: var(--sp-3); align-items: flex-start; }
+.tile-head { min-width: 0; }
+.tile-title { font-size: var(--fs-body); color: var(--text); }
+.job-tile .co { color: var(--text-label); font-size: var(--fs-small); }
+.tile-meta { display: flex; gap: var(--sp-3); align-items: center; }
+.role-tag { font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--info); border: 1px solid rgba(77, 171, 247, 0.35); border-radius: 3px; padding: 0 6px; }
+.tile-skills { margin: 0; padding: 0; list-style: none; }
+.skill-chip { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; background: transparent; color: var(--text); font-size: var(--fs-label); }
+.skill-chip:hover { border-color: var(--text-label); }
+.skill-chip.picked { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+.chip.miss { color: var(--danger); border-color: rgba(255, 83, 112, 0.35); background: var(--danger-tint); }
+.tile-link { margin-top: auto; font-family: var(--font-mono); font-size: var(--fs-small); color: var(--accent); text-decoration: none; }
+.tile-link:hover { text-decoration: underline; }
+.tile-note { margin-top: auto; font-size: var(--fs-small); color: var(--text-dim); }
+.jobs-empty { grid-column: 1 / -1; }
+.load-error { padding: var(--sp-5); }
+@media (max-width: 860px) { .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .toolbar .grow { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .jobs-grid { grid-template-columns: 1fr; } .toolbar { padding: var(--sp-3); } }
+
+/* ==================== about ==================== */
+.about-sec { margin-top: 56px; }
+.about-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--sp-6); align-items: start; }
+.prose p { margin: 0 0 var(--sp-3); max-width: 64ch; }
+.prose b { color: var(--text); font-family: var(--font-mono); font-weight: 600; }
+.weights { display: flex; gap: var(--sp-3); margin: 0 0 var(--sp-4); padding: 0; list-style: none; }
+.weights li { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.weights b { font-size: 1.25rem; }
+.calc { margin: 0; padding: var(--sp-5); }
+.calc table { width: 100%; border-collapse: collapse; margin-top: var(--sp-3); font-size: var(--fs-small); }
+.calc th { text-align: left; font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-label); font-weight: 400; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.calc td { padding: 8px; border-bottom: 1px solid var(--border); }
+.calc td.num { font-family: var(--font-mono); text-align: right; }
+.calc td.ok { color: var(--accent); } .calc td.warn { color: var(--warn); } .calc td.bad { color: var(--danger); }
+.calc tfoot td { border-bottom: 0; font-family: var(--font-mono); color: var(--text); }
+.calc td.score { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+.calc figcaption { margin-top: var(--sp-2); }
+.rule-cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.rule-cards li { padding: var(--sp-4); }
+.rule-cards h3 { font-size: var(--fs-small); color: var(--accent); margin-bottom: var(--sp-2); }
+.rule-cards p { margin: 0; color: var(--text-dim); font-size: var(--fs-small); }
+.prose-note { margin: var(--sp-4) 0 0; max-width: 80ch; }
+.prose-note b { font-family: var(--font-mono); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; }
+.prose-note .kept { color: var(--text-label); } .prose-note .relevant { color: var(--info); } .prose-note .reworded { color: var(--accent); }
+.stack { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--sp-3) var(--sp-5); margin: 0; padding: var(--sp-5); }
+.stack dt { padding-top: 3px; }
+.stack dd { margin: 0; }
+.eval-slot { padding: var(--sp-5); border: 1px dashed var(--text-dim); border-radius: var(--radius); }
+.eval-slot p { margin: var(--sp-2) 0 0; color: var(--text-dim); }
+.eval-slot .pending { color: var(--warn); }
+@media (max-width: 1100px) { .rule-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .about-grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .calc .imp-col { display: none; } .calc td { white-space: nowrap; } .rule-cards { grid-template-columns: 1fr; } .stack { grid-template-columns: 1fr; gap: 4px; padding: var(--sp-4); } .stack dd { margin-bottom: var(--sp-2); } .calc { padding: var(--sp-3); } }

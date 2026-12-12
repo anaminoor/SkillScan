@@ -1,6 +1,6 @@
 /* Registers the pages with the router and starts it. */
 (function () {
-  const { el, router, label, homePage, scanPage, resultsPage, jobPage, roadmapPage, loadStatus } = window.SS;
+  const { el, router, label, homePage, scanPage, resultsPage, jobPage, roadmapPage, jobsPage, aboutPage, loadStatus } = window.SS;
 
   const notFound = {
     title: "Not found",
@@ -23,6 +23,8 @@
   router.route("/results", resultsPage);
   router.route("/job/:id", jobPage);
   router.route("/roadmap", roadmapPage);
+  router.route("/jobs", jobsPage);
+  router.route("/about", aboutPage);
   loadStatus();
   router.start(notFound);
 })();

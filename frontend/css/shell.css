@@ -76,6 +76,7 @@ body { display: flex; flex-direction: column; }
   padding: var(--sp-6) var(--sp-5) 64px;
 }
 #view:focus { outline: none; }
+#view h1[tabindex="-1"] { width: fit-content; max-width: 100%; }
 #view h1[tabindex="-1"]:focus { outline: none; }
 #view h1[tabindex="-1"]:focus-visible { outline: 2px solid var(--info); outline-offset: 4px; }
 .view-enter { animation: view-in 0.32s var(--ease) both; }

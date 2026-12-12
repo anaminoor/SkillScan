@@ -135,6 +135,22 @@ def create_app() -> FastAPI:
             "embedding_model": config.EMBEDDING_MODEL,
         }
 
+    @app.get("/api/jobs")
+    def jobs():
+        """Every indexed job for browsing: no descriptions, and nothing from any resume."""
+        try:
+            listed = job_index().all_jobs()
+        except retriever.IndexMismatch:
+            log.error("the job index was built with another embedding model: rebuild it with seed_jobs.py")
+            return error(503, "index_unavailable", "The job index is unavailable right now. Try again later.")
+        except Exception as e:
+            log.error("the job index could not be opened (%s)", type(e).__name__)
+            return error(503, "index_unavailable", "The job index is unavailable right now. Try again later.")
+        return {
+            "count": len(listed),
+            "jobs": [job.model_dump(include={"job_id", "title", "company", "location", "required_skills"}) for job in listed],
+        }
+
     @app.get("/api/mock")
     def mock() -> dict:
         """Serve mock_data.json so the UI can run with no key and no job index."""

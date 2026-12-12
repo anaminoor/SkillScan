@@ -98,6 +98,15 @@ def test_stored_skills_returns_only_llm_skills_by_request_key(index):
     assert set(index.stored_skills()) == {"key-b"}
 
 
+def test_all_jobs_lists_each_job_once_with_its_skills(index):
+    python = [RequiredSkill(skill="Python", importance="high")]
+    assert index.all_jobs() == []
+    index.add([j.model_copy(update={"required_skills": python}) for j in reversed(JOBS)])
+    listed = index.all_jobs()
+    assert [j.job_id for j in listed] == ["a", "b", "c"]  # one per job, not per passage, by id
+    assert listed[0].title == "Data Engineer" and listed[0].required_skills == python
+
+
 def test_empty_index_or_resume_returns_nothing(index):
     assert index.search("python") == []
     index.add(JOBS)
