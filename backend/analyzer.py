@@ -150,7 +150,7 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
             bullets=rewriter.relevant_bullets(bullets, _bullet_weights(required, result), headings, similarity),
             missing=[m.skill for m in result.missing],
         ))
-    suggestions, tips = rewriter.advise(contexts)
+    suggestions, tips = rewriter.advise(contexts, headings)
 
     matches = []
     for job, required, result in scored:

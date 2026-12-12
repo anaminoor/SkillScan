@@ -159,9 +159,18 @@ The LLM is asked to reword your own bullets, and every suggestion is then checke
 in code. It is rejected if it adds a number, a skill or any new word beyond small
 connectors and a few equivalent verbs (such as built/developed or cut/reduced), or
 drops a word that limits the claim ("helped", "learning", "student project",
-"not"). A rejected suggestion is asked for once more, then the original is kept.
-The checks cannot catch every change of meaning from reordering words, so compare
-each suggestion with the original before using it.
+"not"). The one exception is a skill named on the heading of the bullet's own
+project or job: under "Sales Data Analysis (Python, Pandas)", a bullet may say it
+used Python and Pandas. A skill from another project or the skills section may
+not be added. It is also rejected if it states as done what the original only
+gives as an aim: "used augmentation to improve accuracy" may not become "improved
+accuracy", unless the original gives the result ("by 40%").
+
+A rejected suggestion is asked for once more, then the original is kept. A
+suggestion that only swaps a verb for its equivalent ("Analyzed" to "Examined") is
+not shown: the bullet is labelled as already relevant. The checks cannot catch
+every change of meaning from reordering words, so compare each suggestion with the
+original before using it.
 
 ## Privacy
 

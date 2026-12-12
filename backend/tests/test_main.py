@@ -91,6 +91,6 @@ def test_mock_bullets_only_reword_original_wording():
     data = client.get("/api/mock").json()
     for m in data["matches"]:
         for b in m["bullets"]:
-            assert b["suggested"] != b["original"]
+            assert (b["suggested"] != b["original"]) == (b["status"] == "reworded")
             added = _words(b["suggested"]) - _words(b["original"]) - _FUNCTION_WORDS
             assert not added, (b["original"], b["suggested"], added)

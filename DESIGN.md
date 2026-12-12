@@ -32,7 +32,8 @@ Dark, techy, mission-control feel.
 3. Diff view: resume vs JD split pane, matched phrases green, missing
    requirements underlined red.
 4. Bullet rewriter: original (dim) vs suggested (bright), copy button,
-   accept/reject, label [ REWORDED FROM YOUR RESUME ].
+   accept/reject, label [ REWORDED FROM YOUR RESUME ]. A bullet left as it is
+   shows once, labelled [ ALREADY RELEVANT ] or [ KEPT AS WRITTEN ].
 
 ## Mock data format (mock_data.json)
 {
@@ -51,7 +52,8 @@ Dark, techy, mission-control feel.
       "bullets": [
         { "original": "Built an image classifier using PyTorch",
           "suggested": "Developed and trained a PyTorch image classifier ...",
-          "reason": "Aligns with the job's emphasis on model training" }
+          "reason": "Aligns with the job's emphasis on model training",
+          "status": "reworded" }
       ]
     }
   ]

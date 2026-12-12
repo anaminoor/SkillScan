@@ -87,6 +87,9 @@ class BulletSuggestion(BaseModel):
     original: str
     suggested: str  # may only reword `original`, never add experience
     reason: str
+    # reworded: `suggested` differs. relevant: nothing to change but a word or two, so it is shown as
+    # it is. kept: no rewording passed the checks, or the LLM was unavailable.
+    status: Literal["reworded", "relevant", "kept"]
 
 
 class DiffPair(BaseModel):

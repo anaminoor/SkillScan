@@ -1,5 +1,6 @@
 /* Bullet rewriter: original (dim) vs suggested (bright), copy, accept/reject.
-   A bullet the analyzer kept unchanged is shown once, with nothing to accept. */
+   A bullet the analyzer kept unchanged is shown once, with nothing to accept: as ALREADY RELEVANT
+   when the only rewording would have swapped a word (status "relevant"), else KEPT AS WRITTEN. */
 (function () {
   const { el } = window.SS;
 
@@ -45,8 +46,9 @@
     }
 
     if (b.suggested === b.original) {
+      const tag = b.status === "relevant" ? "ALREADY RELEVANT" : "KEPT AS WRITTEN";
       card.append(
-        el("div", { class: "label tag" }, ["[ ", el("b", { text: "KEPT AS WRITTEN" }), " ]"]),
+        el("div", { class: "label tag" }, ["[ ", el("b", { text: tag }), " ]"]),
         el("p", { class: "sugg", text: b.original }),
         el("div", { class: "sug", text: b.reason }),
         el("div", { class: "actions" }, [copy])

@@ -1,6 +1,7 @@
 """Scoring math (worked out by hand) and the end-to-end analysis on the mock LLM."""
 import json
 import logging
+import re
 
 import pytest
 
@@ -168,12 +169,39 @@ def test_every_job_gets_its_most_relevant_bullets(index):
     assert chosen["similar"] == ["Analyzed a public sales dataset and presented findings as charts"]  # Python only
 
 
+def test_a_rewrite_may_name_the_skills_on_its_own_projects_heading(index, monkeypatch):
+    sales = "Analyzed a public sales dataset and presented findings as charts"
+    prompts, real = [], llm.generate_json
+
+    def answer(prompt, schema, fast=False):
+        if schema is not Advice:
+            return real(prompt, schema, fast)
+        prompts.append(prompt)
+        i = int(re.search(r"\[(\d+)\] " + sales, prompt).group(1))
+        return Advice.model_validate({"rewrites": [
+            {"job_id": "similar", "bullet_id": i,
+             "suggested": "Analyzed a public sales dataset with Python and presented findings as charts"},
+            # PyTorch is on the classifier's heading, not on this project's
+            {"job_id": "fits", "bullet_id": i,
+             "suggested": "Analyzed a public sales dataset with PyTorch and presented findings as charts"},
+        ], "tips": []})
+
+    monkeypatch.setattr(llm, "generate_json", answer)
+    result = {m.job_id: m for m in analyzer.analyze(HEADED, index=index).matches}
+    assert f"{sales} (its project names Data analysis, Python)" in prompts[0]
+    similar = result["similar"].bullets[0]
+    assert similar.status == "reworded" and similar.suggested.endswith("with Python and presented findings as charts")
+    fits = next(b for b in result["fits"].bullets if b.original == sales)
+    assert fits.status == "kept" and fits.suggested == sales
+
+
 def test_output_has_the_same_shape_as_the_mock_data(index):
     result = analyzer.analyze(RESUME, index=index).model_dump()
     mock = json.loads((config.ROOT / "mock_data.json").read_text(encoding="utf-8"))
     assert set(result) == set(mock)
     assert set(result["matches"][0]) == set(mock["matches"][0])
     assert set(result["matches"][0]["diff"]) == set(mock["matches"][0]["diff"])
+    assert set(result["matches"][0]["bullets"][0]) == set(mock["matches"][0]["bullets"][0])
     for m in result["matches"]:
         for pair in m["diff"]["matched"] + m["diff"]["partial"]:
             assert pair["resume"] in result["resume_text"] and pair["jd"] in m["jd_text"]

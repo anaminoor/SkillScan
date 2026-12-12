@@ -88,10 +88,11 @@ def test_the_prompt_lists_the_same_verbs_the_validator_allows():
         assert "/".join(group) in rewriter._PROMPT
 
 
-def test_the_prompt_examples_pass_the_validator():
-    for before, after in rewriter.EXAMPLES:
-        assert f'"{before}" -> "{after}"' in rewriter._PROMPT
-        assert rewriter.check_rewrite(before, after) == [], after
+def test_the_prompt_examples_pass_the_validator_and_are_more_than_a_swap():
+    for before, tools, after in rewriter.EXAMPLES:
+        assert f'"{before}"' in rewriter._PROMPT and f'-> "{after}"' in rewriter._PROMPT
+        assert rewriter.check_rewrite(before, after, list(tools)) == [], after
+        assert not rewriter.only_swaps(before, after), after
 
 
 def test_mock_data_bullets_pass_the_validator():
@@ -99,6 +100,101 @@ def test_mock_data_bullets_pass_the_validator():
     for m in data["matches"]:
         for b in m["bullets"]:
             assert rewriter.check_rewrite(b["original"], b["suggested"]) == [], b["suggested"]
+            assert rewriter.only_swaps(b["original"], b["suggested"]) == (b["status"] != "reworded"), b["suggested"]
+
+
+# ---------------------------------------------------------------- skills from the bullet's own heading
+
+SALES_LINE = "Analyzed a public sales dataset and presented findings as charts"
+SALES_TOOLS = ["Data analysis", "Python", "Pandas"]  # from "Sales Data Analysis (Python, Pandas)"
+
+
+@pytest.mark.parametrize("suggested", [
+    "Analyzed a public sales dataset with Python and Pandas and presented findings as charts",
+    "Used Python to analyze a public sales dataset and presented findings as charts",
+    "Analyzed a public sales dataset in Pandas, presenting findings as charts",
+])
+def test_a_rewrite_may_name_the_skills_on_its_own_heading(suggested):
+    assert rewriter.check_rewrite(SALES_LINE, suggested, SALES_TOOLS) == []
+    assert "adds skills" in "; ".join(rewriter.check_rewrite(SALES_LINE, suggested))  # not without the heading
+
+
+@pytest.mark.parametrize("suggested, why", [
+    ("Analyzed a public sales dataset with Python and SQL", "adds skills: SQL"),  # SQL is only in the skills list
+    ("Analyzed a public sales dataset with PyTorch", "adds skills: PyTorch"),  # another project's heading
+    ("Python and Pandas analysis of a public sales dataset", "starts with Python"),
+    ("Analyzed a large public sales dataset with Python", "adds words that are not in the original: large"),
+])
+def test_a_heading_lends_its_skills_and_nothing_else(suggested, why):
+    assert why in "; ".join(rewriter.check_rewrite(SALES_LINE, suggested, SALES_TOOLS))
+
+
+def test_a_skills_line_or_a_hedged_heading_lends_no_skills():
+    text = ("Skills: Python, SQL\n- Wrote a billing service for the team\n"
+            "Languages & Tools: Go, Docker\n- Packaged the billing service for the team\n"
+            "Docker practice (learning)\n- Packaged a small web app for the club\n"
+            "Skill Tracker (React)\n- Created a habit tracking page for the club\n")
+    assert rewriter.bullet_headings(text, ResumeProfile(skills=[])) == {
+        "Wrote a billing service for the team": [],
+        "Packaged the billing service for the team": [],
+        "Packaged a small web app for the club": [],  # naming Docker would drop "learning"
+        "Created a habit tracking page for the club": ["React"],  # a project, despite its name
+    }
+
+
+# ---------------------------------------------------------------- an aim is not a result
+
+AIM = "Used data augmentation to improve accuracy on a small dataset"
+
+
+@pytest.mark.parametrize("original, suggested, done", [
+    (AIM, "Improved accuracy on a small dataset using data augmentation", "Improved"),
+    (AIM, "Enhanced accuracy on a small dataset using data augmentation", "Enhanced"),
+    (AIM, "Used data augmentation on a small dataset, improving accuracy", "improving"),
+    ("Built a model to detect fraud", "Detected fraud with a model", "Detected"),
+    ("Wrote a script to help reduce load time", "Helped reduce load time with a script", "reduce"),
+    ("Tuned the model so it would improve recall", "Improved recall by tuning the model", "Improved"),
+    # a number that is not a measured change does not show the aim was met
+    ("Used caching to cut load time for 3 pages", "Cut load time for 3 pages using caching", "Cut"),
+])
+def test_an_aim_may_not_become_a_result(original, suggested, done):
+    problems = "; ".join(rewriter.check_rewrite(original, suggested))
+    assert f'states "{done}" as done' in problems, problems
+
+
+@pytest.mark.parametrize("original, suggested", [
+    # the original gives the result
+    ("Used caching to cut page load time by 40%", "Cut page load time by 40% using caching"),
+    ("Used indexes to reduce query time from 2 s to 0.5 s", "Reduced query time from 2 s to 0.5 s using indexes"),
+    ("Improved accuracy on a small dataset using data augmentation", "Used data augmentation to improve accuracy"),
+    ("Helped reduce load time with caching", "Helped reduce load time using caching"),
+    # the aim stays an aim
+    (AIM, "Used data augmentation on a small dataset to improve accuracy"),
+    (AIM, "Used data augmentation for improving accuracy on a small dataset"),
+    ("Wrote a tool to cut costs", "Wrote a cost-cutting tool"),
+    ("Built a model to detect fraud", "Built a model for fraud detection"),
+    # making and doing verbs are not outcomes: the classifier was built
+    ("Used PyTorch to build a classifier", "Built a classifier using PyTorch"),
+    ("Built a tool in Python to sort photos", "Built a Python tool to sort photos"),
+])
+def test_a_stated_result_or_a_kept_aim_passes(original, suggested):
+    assert rewriter.check_rewrite(original, suggested) == []
+
+
+# ---------------------------------------------------------------- a swap is not a rewording
+
+@pytest.mark.parametrize("original, suggested, swaps", [
+    (SALES_LINE, "Examined a public sales dataset and presented findings as charts", True),
+    (SALES_LINE, "Examined a public sales dataset, presenting findings as charts", True),
+    (SALES_LINE, SALES_LINE, True),
+    ("Cleaned data with Pandas", "Cleaned the data using Pandas", True),
+    ("Reduced build time by 40 percent", "Cut build time by 40%", True),
+    (ORIGINAL, "Built a PyTorch image classifier", False),  # PyTorch moved to the front
+    (SALES_LINE, "Analyzed a public sales dataset with Python and presented findings as charts", False),
+    (SALES_LINE, "Analyzed a sales dataset and presented findings as charts", False),  # shorter
+])
+def test_only_swaps(original, suggested, swaps):
+    assert rewriter.only_swaps(original, suggested) == swaps
 
 
 # ---------------------------------------------------------------- which bullets
@@ -198,6 +294,7 @@ def test_good_rewrite_takes_one_call():
     llm.set_mock_response(Advice, reply(GOOD))
     bullets, tips = rewriter.advise([job()])
     assert bullets["j1"][0].suggested == GOOD and "PyTorch" in bullets["j1"][0].reason
+    assert bullets["j1"][0].status == "reworded"
     assert tips == {"Docker": "Containerize one project."}
     assert llm.mock_call_count(Advice) == 1
 
@@ -248,11 +345,54 @@ def test_an_unchanged_bullet_is_asked_for_once_more(monkeypatch):
     assert rewriter.UNCHANGED in prompts[1]
 
 
-def test_a_bullet_unchanged_twice_is_kept_as_written():
-    llm.set_mock_response(Advice, reply(ORIGINAL))
+SWAP = "Developed an image classifier using PyTorch"
+
+
+@pytest.mark.parametrize("answers", [
+    [reply(ORIGINAL)],  # unchanged twice
+    [reply(SWAP)],  # a swap twice
+    [reply(SWAP), reply(BAD)],  # a swap, then something invented
+    [reply(BAD), reply(ORIGINAL)],
+])
+def test_a_bullet_with_nothing_but_a_swap_to_offer_is_already_relevant(answers):
+    llm.set_mock_response(Advice, answers)
     only = rewriter.advise([job()])[0]["j1"][0]
-    assert only.suggested == ORIGINAL and only.reason == rewriter.KEPT_REASON
+    assert only.suggested == only.original == ORIGINAL
+    assert only.status == "relevant" and only.reason == rewriter.RELEVANT_REASON
     assert llm.mock_call_count(Advice) == 2
+
+
+def test_a_swap_is_asked_for_once_more(monkeypatch):
+    prompts = recorded_prompts(monkeypatch)
+    llm.set_mock_response(Advice, [reply(SWAP), reply(GOOD)])
+    only = rewriter.advise([job()])[0]["j1"][0]
+    assert only.suggested == GOOD and only.status == "reworded"
+    assert "your last rewrite of bullet 1 was rejected: it " + rewriter.UNCHANGED in prompts[1]
+
+
+def test_statuses(monkeypatch):
+    llm.set_mock_response(Advice, reply(GOOD, "Led the sales data cleanup"))
+    good, bad = rewriter.advise([job(bullets=(ORIGINAL, "Cleaned sales data with SQL"))])[0]["j1"]
+    assert (good.status, bad.status) == ("reworded", "kept") and bad.reason == rewriter.KEPT_REASON
+
+
+def test_the_bullets_own_heading_is_offered_and_checked(monkeypatch):
+    prompts = recorded_prompts(monkeypatch)
+    data_job = rewriter.JobContext(job_id="j1", title="Data Analyst", skills=["Python", "Pandas", "JavaScript"],
+                                   bullets=[SALES, WEBSITE], missing=[])
+    llm.set_mock_response(Advice, {"rewrites": [
+        {"job_id": "j1", "bullet_id": 1,
+         "suggested": "Analyzed a public sales dataset with Python and Pandas and presented findings as charts"},
+        # Python is on the sales project's heading, not this one's
+        {"job_id": "j1", "bullet_id": 2, "suggested": "Created a Python task management website for students"},
+    ], "tips": []})
+    sales, website = rewriter.advise([data_job], HEADINGS)[0]["j1"]
+    assert sales.status == "reworded" and "Python, Pandas" in sales.reason
+    assert website.status == "kept" and website.suggested == WEBSITE
+    assert f"[1] {SALES} (its project names Data analysis, Python, Pandas)" in prompts[0]
+    assert ("reword bullets 1 (may say it used Python, Pandas if they did that work), "
+            "2 (may say it used JavaScript if they did that work)") in prompts[0]
+    assert "adds skills: Python" in prompts[1]
 
 
 def test_the_prompt_says_which_skill_a_bullet_can_lead_with(monkeypatch):
@@ -272,7 +412,7 @@ def test_llm_unavailable_keeps_originals_without_retrying(monkeypatch):
     monkeypatch.setattr(llm, "generate_json", fail)
     bullets, tips = rewriter.advise([job()])
     assert bullets["j1"][0].suggested == ORIGINAL and tips == {"Docker": rewriter.default_tip("Docker")}
-    assert bullets["j1"][0].reason == rewriter.UNAVAILABLE_REASON
+    assert bullets["j1"][0].reason == rewriter.UNAVAILABLE_REASON and bullets["j1"][0].status == "kept"
     assert len(calls) == 1
 
 
