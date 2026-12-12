@@ -1,16 +1,5 @@
 /* Phase 3 views: new-scan button, chip legend, radar, resume/JD diff, bullet rewriter. */
 
-/* NEW SCAN: clearly a button (filled tint, solid accent border, glow on hover) */
-.btn.new-scan {
-  margin: 0; padding: var(--sp-2) var(--sp-4);
-  background: var(--accent-tint); color: var(--accent);
-  border: 1px solid var(--accent);
-  box-shadow: 0 0 10px var(--accent-tint);
-  font-weight: 600;
-}
-.btn.new-scan:hover { background: rgba(0, 255, 156, 0.18); box-shadow: 0 0 16px var(--accent-glow); }
-.btn.new-scan:active { transform: translateY(1px); }
-
 /* chip legend */
 .legend {
   display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); margin-top: var(--sp-3);
@@ -140,21 +129,15 @@
 @media (max-width: 480px) {
   .upload h1 { font-size: 1.375rem; }
   .dropzone { padding: var(--sp-5) var(--sp-3); }
-  .dash-bar { flex-wrap: wrap; gap: var(--sp-2); }
-  .overview { padding: var(--sp-4); }
-  .overview .head { gap: var(--sp-4); }
   .ring.lg { width: 96px; height: 96px; }
   .ring.lg .num { font-size: 1.6rem; }
   .stat .n { font-size: 1.375rem; }
   .radar-wrap { height: 300px; }
-  .detail .tabs { overflow-x: auto; }
-  .tab { padding: var(--sp-2) var(--sp-3); }
 }
 
-/* one column: the selected job first, then the top of the job list ("show all" for the rest) */
+/* one column: the job list shows its top 3 until "Show all" */
 .cards-toggle { display: none; }
 @media (max-width: 720px) {
-  .dash .col-overview { order: -1; }
-  .cards.collapsed .card:nth-child(n+4):not([aria-pressed="true"]) { display: none; }
-  .btn.cards-toggle { display: block; width: 100%; margin-top: var(--sp-2); }
+  .job-cards.collapsed > li:nth-child(n+4) { display: none; }
+  .btn.cards-toggle { display: block; width: 100%; margin-top: var(--sp-3); }
 }

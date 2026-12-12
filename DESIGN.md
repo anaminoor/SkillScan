@@ -100,9 +100,10 @@ Disabled controls are the only exception, as WCAG allows.
    720px: score panel, radar, skills, then the rest.
 5. **Roadmap**: missing skills across all analysed jobs, ranked by the sum of
    their importance weights (high 3, medium 2, low 1), then by how many jobs ask.
-   Each card: skill, highest importance, "needed by 5 of 10 jobs", a weight bar,
-   the jobs (links), the suggestion. Above: a "skills you already have" strip
-   with how many jobs each one matches. Computed in the browser from the result.
+   Each card: skill, highest importance, "needed by 5 of 10 jobs" with a bar for
+   that share and the total weight, the jobs (links), the suggestion; a filter by
+   importance. Above: a "skills you already have" strip with how many jobs each
+   one counts for. Computed in the browser from the result.
 6. **Jobs**: every indexed job from `GET /api/jobs`, with a search box (title,
    company, skill), a role filter and a skill filter. With a result in memory,
    each analysed job shows its score and links to its detail page. Skeleton
