@@ -8,9 +8,9 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 ## Status
 
 **The UI is built and currently runs on mock data (`mock_data.json`).**
-Parsing, retrieval and the skill-gap analysis work from the command line, but they
-are not connected to the UI yet, so nothing you upload in the browser is analysed.
-The "Use sample data" button loads the mock results.
+The full analysis runs from the command line and through the API
+(`POST /api/analyze`), but the UI does not call the API yet, so nothing you upload
+in the browser is analysed. The "Use sample data" button loads the mock results.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -19,6 +19,7 @@ The "Use sample data" button loads the mock results.
 - [x] Job seed data and embedding retriever (ChromaDB)
 - [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
 - [x] LLM skill-gap analysis and bullet suggestions (analyzer)
+- [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
 - [ ] Connect the UI to the real backend
 - [ ] Evaluation against labeled resume/JD pairs
 - [ ] Deployment
@@ -126,6 +127,53 @@ python backend/scripts/try_analyzer.py path\to\resume.pdf
 This prints each job's score and its matched, partial and missing skills. It never
 prints the resume text.
 
+## API
+
+Start the server with `uvicorn backend.main:app`, then:
+
+```powershell
+curl.exe -F "resume=@path\to\resume.pdf" http://127.0.0.1:8000/api/analyze
+```
+
+`POST /api/analyze` takes a multipart form:
+
+| Field | |
+|---|---|
+| `resume` | Required. A PDF, DOCX or .txt file, up to 5 MB. |
+| `jd_text` | Optional. A pasted job description (up to 50,000 characters). It is scored against the resume alongside the indexed jobs, as job `pasted`. |
+
+The answer is JSON shaped like `mock_data.json`, plus `notices`: what the user
+should know about how the result was made, each with a `code` and a `message`.
+
+| Notice code | Meaning |
+|---|---|
+| `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. |
+| `rewrites_unavailable` | Bullets are shown as written. |
+| `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 90 by default) and finished without the LLM. |
+| `fallback_model` | Gemini's main model was busy, so `GEMINI_MODEL_FALLBACK` was tried. |
+
+Send `Accept: text/event-stream` to get progress as server-sent events while it
+runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."),
+`notice` events ("Gemini busy, retrying (2/4)..."), then one `result` event with
+the JSON above, or an `error` event.
+
+Errors are JSON, `{"error": "a message for people", "code": "..."}`:
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `resume_required`, `bad_request` | No resume, or an unreadable form. |
+| 413 | `too_large` | A file over 5 MB, or a job description over the limit. |
+| 415 | `unsupported_type`, `bad_request` | Not a PDF, DOCX or .txt file, or not a multipart form. |
+| 422 | `scanned_pdf`, `password_protected`, `empty`, `no_text`, `unreadable` | The file has no readable text. |
+| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` analyses (5 by default) from one IP in a minute. `Retry-After` says when to try again. |
+| 503 | `no_jobs`, `index_unavailable` | No job index to compare against. |
+| 500 | `internal` | Anything else. |
+
+The rate limit is kept per process and keyed by the client's IP address as the
+server sees it. Behind a proxy, every client may share the proxy's address.
+Browser pages from other origins may call the API only if listed in
+`CORS_ORIGINS`.
+
 ### How scoring works
 
 Embedding similarity only picks the 10 jobs to analyse; it is never shown as a
@@ -175,7 +223,10 @@ original before using it.
 ## Privacy
 
 - SkillScan processes resumes in memory. It never stores or logs resume text, and
-  the job index holds job postings only.
+  the job index holds job postings only. Uploads to the API are read into memory
+  and never written to a temporary file. Progress events and error responses never
+  contain resume text. The result does, because it returns your own resume text and
+  bullets to you for the diff view.
 - **With `LLM_PROVIDER=claude` or `gemini`, resume text is sent to that provider**:
   the text (up to 30,000 characters) to extract skills, and selected bullet points
   to reword them. The provider's own data terms apply.

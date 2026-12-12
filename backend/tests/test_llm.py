@@ -121,11 +121,12 @@ def test_transient_failures_are_told_apart(error, transient):
 def gemini(monkeypatch):
     """GeminiProvider against a stand-in SDK (nothing imported, no network). Queue each model's
     outcomes, a JSON reply or an exception, in `outcomes`; the models asked land in `models`."""
-    state = SimpleNamespace(outcomes={}, models=[], http_options=None)
+    state = SimpleNamespace(outcomes={}, models=[], http_options=None, configs=[])
 
     class Models:
         def generate_content(self, model, contents, config):
             state.models.append(model)
+            state.configs.append(config)
             outcome = state.outcomes[model].pop(0)
             if isinstance(outcome, Exception):
                 raise outcome
@@ -278,3 +279,62 @@ def test_only_llm_module_imports_an_sdk():
         if p.name != "llm.py" and "tests" not in p.parts and sdk.search(p.read_text(encoding="utf-8"))
     ]
     assert offenders == []
+
+
+# ---------------------------------------------------------------- progress events and the time budget
+
+@pytest.fixture
+def heard() -> list[llm.Event]:
+    events: list[llm.Event] = []
+    with llm.listening(events.append):
+        yield events
+
+
+def test_retries_and_the_fallback_are_reported(gemini, sleeps, heard, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [busy(503), busy(429), ReadTimeout(), busy(503), busy(503)]
+    gemini.outcomes["gemini-lite"] = [OK]
+    llm.generate_json("p", Skills)
+    assert [(e.kind, e.message) for e in heard] == [
+        ("retry", "Gemini busy, retrying (1/4)..."),
+        ("retry", "Gemini rate-limited, retrying (2/4)..."),
+        ("retry", "Gemini timed out, retrying (3/4)..."),
+        ("retry", "Gemini busy, retrying (4/4)..."),
+        ("fallback", "Gemini still busy, using fallback model gemini-lite..."),
+    ]
+
+
+def test_a_broken_listener_does_not_break_the_request(gemini, sleeps):
+    def broken(event):
+        raise RuntimeError("listener failed")
+
+    gemini.outcomes["gemini-main"] = [busy(503), OK]
+    with llm.listening(broken):
+        assert llm.generate_json("p", Skills).skills == ["SQL"]
+
+
+def test_a_spent_budget_skips_the_request(heard):
+    llm.set_mock_response(Skills, {"skills": ["SQL"], "count": 1})
+    with llm.budget(0), pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills)
+    assert exc.value.transient and llm.mock_call_count(Skills) == 0
+    assert [e.kind for e in heard] == ["out_of_time"]
+    assert llm.time_left() is None  # the budget ends with its block
+
+
+def test_no_retry_waits_past_the_budget(gemini, sleeps, heard, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    gemini.outcomes["gemini-main"] = [busy(503), busy(503), OK]
+    with llm.budget(3), pytest.raises(llm.LLMError, match="after 1 retry; out of time") as exc:
+        llm.generate_json("p", Skills)  # the second wait, about 4 s, would not fit; nor does the fallback run
+    assert len(sleeps) == 1 and gemini.models == ["gemini-main"] * 2 and exc.value.transient
+    assert [e.kind for e in heard] == ["retry", "out_of_time"]
+
+
+def test_within_a_budget_a_request_may_not_outlast_it(gemini):
+    gemini.outcomes["gemini-main"] = [OK, OK]
+    llm.generate_json("p", Skills)
+    assert "http_options" not in gemini.configs[0]  # the client's REQUEST_TIMEOUT applies
+    with llm.budget(30):
+        llm.generate_json("p", Skills)
+    assert 29_000 <= gemini.configs[1]["http_options"]["timeout"] <= 30_000  # milliseconds

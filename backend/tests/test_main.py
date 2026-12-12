@@ -94,3 +94,344 @@ def test_mock_bullets_only_reword_original_wording():
             assert (b["suggested"] != b["original"]) == (b["status"] == "reworded")
             added = _words(b["suggested"]) - _words(b["original"]) - _FUNCTION_WORDS
             assert not added, (b["original"], b["suggested"], added)
+
+
+# ---------------------------------------------------------------- POST /api/analyze
+
+import io  # noqa: E402
+import json  # noqa: E402
+import logging  # noqa: E402
+import re  # noqa: E402
+import tempfile  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+
+import pytest  # noqa: E402
+
+from backend import config, llm, main, parser, pipeline, retriever, uploads  # noqa: E402
+from backend.ratelimit import RateLimiter  # noqa: E402
+from backend.schemas import Advice, Job, RequiredSkill, ResumeProfile  # noqa: E402
+
+SECRET = "quokka4417private"
+RESUME = f"""Sam Sample {SECRET}
+sam.sample@example.com
+
+SKILLS
+Python, PyTorch, SQL
+
+PROJECTS
+Image Classifier (PyTorch)
+- Built an image classifier using PyTorch to sort leaf photos
+- Cleaned sales data with SQL for a class project
+"""
+CLASSIFIER = "Built an image classifier using PyTorch to sort leaf photos"
+REWORDED = "Built a PyTorch image classifier to sort leaf photos"
+JD = "Backend Developer\nWe build APIs with Python, FastAPI and Docker."
+
+
+def need(*pairs: str) -> list[RequiredSkill]:
+    return [RequiredSkill(skill=p.split(":")[0], importance=p.split(":")[1]) for p in pairs]
+
+
+@pytest.fixture(autouse=True)
+def api_settings(monkeypatch):
+    """A generous rate limit and the default deadline, whatever .env says."""
+    limiter, main.app.state.limiter = main.app.state.limiter, RateLimiter(1000)
+    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 90.0)
+    yield
+    main.app.state.limiter = limiter
+
+
+@pytest.fixture
+def index(monkeypatch):
+    idx = retriever.JobIndex()
+    idx.add([
+        Job(job_id="fits", title="Research engineer", company="B", description="Python, PyTorch and Docker.",
+            required_skills=need("Python:high", "PyTorch:high", "Docker:low")),
+        Job(job_id="data", title="Data analyst", company="C", description="SQL and Excel reporting.",
+            required_skills=need("SQL:high", "Excel:medium")),
+    ])
+    monkeypatch.setattr(main, "job_index", lambda: idx)
+    return idx
+
+
+def llm_answers():
+    llm.set_mock_response(ResumeProfile, {"skills": ["Python", "PyTorch", "SQL"]})
+    llm.set_mock_response(Advice, {"rewrites": [{"job_id": "fits", "bullet_id": 1, "suggested": REWORDED}],
+                                   "tips": [{"skill": "Docker", "suggestion": "Containerize one project."}]})
+
+
+def upload(text: str | bytes = RESUME, name: str = "resume.txt", jd: str | None = None) -> dict:
+    files = {"resume": (name, text.encode() if isinstance(text, str) else text, "application/octet-stream")}
+    if jd is not None:
+        files["jd_text"] = (None, jd)
+    return files
+
+
+def analyze(files=None, stream: bool = False, **kwargs):
+    headers = {"Accept": "text/event-stream"} if stream else {}
+    return client.post("/api/analyze", files=files, headers=headers, **kwargs)
+
+
+def events(response) -> list[tuple[str, dict]]:
+    assert response.headers["content-type"].startswith("text/event-stream")
+    found = []
+    for block in response.text.strip().split("\n\n"):
+        kind = re.search(r"^event: (.+)$", block, re.M).group(1)
+        found.append((kind, json.loads(re.search(r"^data: (.+)$", block, re.M).group(1))))
+    return found
+
+
+def codes(result: dict) -> list[str]:
+    return [n["code"] for n in result["notices"]]
+
+
+def test_analyze_returns_json_shaped_like_the_mock_data(index):
+    llm_answers()
+    r = analyze(upload())
+    assert r.status_code == 200
+    result, mock_data = r.json(), client.get("/api/mock").json()
+    assert set(result) == set(mock_data)
+    assert set(result["matches"][0]) == set(mock_data["matches"][0])
+    assert [m["job_id"] for m in result["matches"]] == ["fits", "data"]
+    fits = result["matches"][0]
+    assert fits["score"] == 86 and fits["missing_skills"][0]["suggestion"] == "Containerize one project."
+    assert fits["bullets"][0] == {"original": CLASSIFIER, "suggested": REWORDED, "status": "reworded",
+                                  "reason": "Reworded for a job that asks for PyTorch."}
+    assert result["notices"] == []
+
+
+def test_a_pasted_job_description_is_analysed_alongside_the_indexed_jobs(index):
+    llm_answers()
+    result = analyze(upload(jd=JD)).json()
+    pasted = next(m for m in result["matches"] if m["job_id"] == pipeline.PASTED_JOB_ID)
+    assert pasted["title"] == "Backend Developer" and "Python" in pasted["matched_skills"]
+    assert {"FastAPI", "Docker"} <= {g["skill"] for g in pasted["missing_skills"]}
+    assert {m["job_id"] for m in result["matches"]} == {"pasted", "fits", "data"}
+
+
+def test_with_no_jobs_indexed_a_pasted_job_description_still_works(monkeypatch):
+    monkeypatch.setattr(main, "job_index", lambda: retriever.JobIndex())
+    r = analyze(upload())
+    assert r.status_code == 503 and r.json()["code"] == "no_jobs"
+    result = analyze(upload(jd=JD)).json()
+    assert [m["job_id"] for m in result["matches"]] == ["pasted"]
+
+
+def blank_pdf() -> bytes:
+    """A valid PDF with no text in it, as a scanned resume is."""
+    from pypdf import PdfWriter
+
+    writer, out = PdfWriter(), io.BytesIO()
+    writer.add_blank_page(width=200, height=200)
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("name, data, status, code", [
+    ("photo.png", b"\x89PNG\r\n", 415, "unsupported_type"),
+    ("resume.pdf", b"not a pdf at all", 422, "unreadable"),
+    ("resume.pdf", "scanned", 422, "scanned_pdf"),
+    ("resume.txt", b"", 422, "empty"),
+    ("resume.txt", b"x" * (parser.MAX_BYTES + 1), 413, "too_large"),  # within the body limit: the parser says no
+    ("resume.txt", b"x" * (uploads.MAX_BODY_BYTES + 1), 413, "too_large"),  # stopped while reading
+])
+def test_a_bad_file_gets_a_friendly_error(index, name, data, status, code):
+    r = analyze(upload(blank_pdf() if data == "scanned" else data, name))
+    assert r.status_code == status
+    assert r.json() == {"error": r.json()["error"], "code": code} and r.json()["error"].endswith(".")
+
+
+@pytest.mark.parametrize("kwargs, status, code", [
+    ({"files": {"jd_text": (None, JD)}}, 400, "resume_required"),  # a job description alone
+    ({"data": {"jd_text": JD}}, 415, "bad_request"),  # not multipart
+    ({"json": {"resume": "text"}}, 415, "bad_request"),
+    ({"content": b"--x\r\nbroken", "headers": {"Content-Type": "multipart/form-data"}}, 400, "bad_request"),
+    ({"files": upload(jd="x" * (uploads.MAX_JD_CHARS + 1))}, 413, "too_large"),
+])
+def test_a_bad_request_gets_a_friendly_error(index, kwargs, status, code):
+    r = client.post("/api/analyze", **kwargs)
+    assert r.status_code == status and r.json()["code"] == code and "detail" not in r.json()
+
+
+def test_rate_limit_per_client(index):
+    main.app.state.limiter = RateLimiter(2)
+    assert [analyze(upload(name="a.png")).status_code for _ in range(2)] == [415, 415]  # every request counts
+    r = analyze(upload())
+    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+    assert 1 <= int(r.headers["Retry-After"]) <= 60 and r.headers["Retry-After"] in r.json()["error"]
+
+
+def test_index_problems_are_friendly_errors(monkeypatch):
+    def mismatched():
+        raise retriever.IndexMismatch("built with 'other-model'")
+
+    monkeypatch.setattr(main, "job_index", mismatched)
+    r = analyze(upload())
+    assert r.status_code == 503 and r.json()["code"] == "index_unavailable" and "other-model" not in r.text
+
+
+def test_without_the_llm_scores_still_come_with_notices(index):
+    """No mock responses: every LLM call fails, and the analysis falls back on keywords."""
+    r = analyze(upload())
+    assert r.status_code == 200
+    result = r.json()
+    assert codes(result) == ["skills_by_keyword", "rewrites_unavailable"]
+    assert result["matches"][0]["job_id"] == "fits" and result["matches"][0]["score"] == 86
+    assert all(b["status"] == "kept" for m in result["matches"] for b in m["bullets"])
+
+
+def test_progress_is_streamed_then_the_result(index):
+    llm_answers()
+    found = events(analyze(upload(), stream=True))
+    steps = [data["message"] for kind, data in found if kind == "step"]
+    assert steps == ["parsing resume... OK", "extracting skills... 3 found", "scanning 2 jobs...",
+                     "analyzing top 2...", "rewriting bullets..."]
+    kind, result = found[-1]
+    assert kind == "result" and result["matches"][0]["bullets"][0]["suggested"] == REWORDED
+    assert [k for k, _ in found].count("result") == 1
+
+
+class Busy(Exception):
+    code = 503  # read like google-genai's APIError.code
+
+
+@pytest.fixture
+def busy_gemini(monkeypatch):
+    """A provider whose main model is always overloaded, retried by llm.py's own loop, with a
+    fallback model that answers from the mock responses."""
+
+    class BusyGemini:
+        def complete_json(self, prompt, schema, fast):
+            def call(model):
+                if model == "main-model":
+                    raise Busy()
+                return llm.MockProvider().complete_json(prompt, schema, fast)
+
+            return llm._with_retries("Gemini", call, "main-model", "lite-model", prompt)
+
+    monkeypatch.setitem(llm.PROVIDERS, "busygemini", BusyGemini)
+    monkeypatch.setattr(config, "LLM_PROVIDER", "busygemini")
+
+
+def test_retries_and_the_fallback_model_are_streamed(index, busy_gemini, sleeps):
+    llm_answers()
+    found = events(analyze(upload(), stream=True))
+    notices = [data["message"] for kind, data in found if kind == "notice"]
+    assert notices[:5] == [f"Gemini busy, retrying ({n}/4)..." for n in range(1, 5)] + [
+        "Gemini still busy, using fallback model lite-model..."]
+    calls = llm.mock_call_count(ResumeProfile) + llm.mock_call_count(Advice)  # answered by the fallback
+    assert calls == 3 and len(sleeps) == 4 * calls  # the profile, and the advice asked twice
+    kind, result = found[-1]
+    assert kind == "result" and codes(result) == ["fallback_model"]
+    assert result["matches"][0]["bullets"][0]["status"] == "reworded"
+
+
+def test_a_budget_too_short_to_retry_finishes_without_the_ai(index, busy_gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", pipeline.LLM_RESERVE + 1)  # 1 s for the LLM
+    llm_answers()
+    found = events(analyze(upload(), stream=True))
+    assert sleeps == []  # the first wait (about 2 s) would not fit
+    assert [d["message"] for k, d in found if k == "notice"] == [
+        "Gemini still busy: out of time, finishing without the AI"]
+    assert codes(found[-1][1]) == ["deadline", "skills_by_keyword", "rewrites_unavailable"]
+
+
+@pytest.fixture
+def stuck_llm(monkeypatch):
+    """A provider whose requests hang, ignoring their timeouts, until the test ends."""
+    release = threading.Event()
+
+    class Stuck:
+        def complete_json(self, prompt, schema, fast):
+            release.wait(10)
+            raise llm.LLMError("gave up")
+
+    monkeypatch.setitem(llm.PROVIDERS, "stuck", Stuck)
+    monkeypatch.setattr(config, "LLM_PROVIDER", "stuck")
+    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 0.5)
+    monkeypatch.setattr(pipeline, "LLM_RESERVE", 0.2)
+    yield release
+    release.set()
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_past_the_deadline_scores_come_back_with_keyword_skills(index, stuck_llm, stream):
+    # One event loop for the whole test, as under uvicorn. A TestClient used without `with` runs
+    # each request on a loop of its own, whose shutdown waits for the stuck request's thread.
+    with TestClient(main.app) as app_client:
+        started = time.monotonic()
+        r = app_client.post("/api/analyze", files=upload(), headers={"Accept": "text/event-stream"} if stream else {})
+        elapsed = time.monotonic() - started
+        stuck_llm.set()
+    assert elapsed < 5
+    if stream:
+        found = events(r)
+        assert ("notice", {"message": "time limit reached: finishing without the AI..."}) in found
+        result = found[-1][1]
+    else:
+        result = r.json()
+    assert codes(result) == ["deadline", "skills_by_keyword", "rewrites_unavailable"]
+    assert "bullet rewrites are unavailable right now" in " ".join(n["message"] for n in result["notices"]).lower()
+    fits = result["matches"][0]
+    assert fits["job_id"] == "fits" and fits["score"] == 86
+    assert all(b["suggested"] == b["original"] for b in fits["bullets"])
+
+
+def test_an_unexpected_failure_is_a_friendly_error_that_quotes_nothing(index, monkeypatch, caplog):
+    def broken(text, **kwargs):
+        raise ValueError(f"could not handle {text}")  # an exception message that quotes the resume
+
+    caplog.set_level(logging.DEBUG)
+    monkeypatch.setattr(pipeline.analyzer, "analyze", broken)
+    r = analyze(upload())
+    assert r.status_code == 500 and r.json()["code"] == "internal"
+    assert ("error", pipeline.FAILED) == events(analyze(upload(), stream=True))[-1]
+    assert SECRET not in r.text and SECRET not in caplog.text and "ValueError" in caplog.text
+
+
+def test_no_resume_text_in_logs_progress_or_errors(index, busy_gemini, sleeps, caplog):
+    """Everything a request can send back or log, on the paths that run, minus the result's own
+    copy of the resume (resume_text, bullets and diff phrases, which the diff view shows)."""
+    caplog.set_level(logging.DEBUG)
+    secret_name = f"{SECRET}_resume.txt"
+    llm_answers()
+    outputs = []
+    found = events(analyze(upload(name=secret_name), stream=True))
+    outputs += [json.dumps(data) for kind, data in found if kind != "result"]
+    result = found[-1][1]
+    outputs.append(json.dumps({**result, "resume_text": ""}))
+    outputs.append(json.dumps({**analyze(upload(name=secret_name)).json(), "resume_text": ""}))
+    for files in (upload(blank_pdf(), f"{SECRET}.pdf"), upload(RESUME, f"{SECRET}.png"),
+                  upload(RESUME.encode() * (uploads.MAX_BODY_BYTES // len(RESUME) + 1), secret_name),
+                  {"jd_text": (None, RESUME)}):
+        outputs.append(analyze(files).text)
+    lines = [line for line in RESUME.splitlines() if len(line) > 12]
+    logged = caplog.text
+    assert SECRET not in logged and not [line for line in lines if line in logged]
+    for output in outputs:
+        assert SECRET not in output, output[:200]
+    assert any("Gemini busy" in o for o in outputs)  # the retries did run
+
+
+def test_uploads_never_touch_the_disk(index, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("an upload was written to a temporary file")
+
+    for name in ("TemporaryFile", "NamedTemporaryFile", "mkstemp"):
+        monkeypatch.setattr(tempfile, name, refuse)
+    big = b"word " * (3 * 1024 * 1024 // 5)  # 3 MB: past the 1 MB at which Starlette would spool to disk
+    assert analyze(upload(big, "big.png")).json()["code"] == "unsupported_type"
+    llm_answers()
+    assert analyze(upload()).status_code == 200
+
+
+def test_cors_comes_from_the_settings(monkeypatch):
+    preflight = {"Origin": "https://app.example", "Access-Control-Request-Method": "POST"}
+    assert "access-control-allow-origin" not in client.options("/api/analyze", headers=preflight).headers
+    monkeypatch.setattr(config, "CORS_ORIGINS", ["https://app.example"])
+    allowed = TestClient(main.create_app())
+    r = allowed.options("/api/analyze", headers=preflight)
+    assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "https://app.example"
+    other = allowed.options("/api/analyze", headers={**preflight, "Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in other.headers

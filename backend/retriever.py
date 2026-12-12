@@ -96,6 +96,11 @@ class JobIndex:
         self._client.delete_collection(COLLECTION)
         self._collection = self._open()
 
+    def check(self) -> int:
+        """Number of jobs; raises IndexMismatch if they were embedded with another model."""
+        self._check_model()
+        return self.count()
+
     def count(self) -> int:
         """Number of jobs (not passages) in the index."""
         return len(self._collection.get(where={"chunk": 0}, include=[])["ids"])

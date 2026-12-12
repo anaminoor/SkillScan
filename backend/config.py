@@ -23,3 +23,19 @@ GEMINI_MODEL_FALLBACK = os.getenv("GEMINI_MODEL_FALLBACK", "").strip()
 CHROMA_PATH = str(ROOT / os.getenv("CHROMA_PATH", "chroma_db"))
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
 FRONTEND_DIR = ROOT / "frontend"
+
+
+def _number(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, "") or default)
+    except ValueError:
+        return default
+
+
+# API. Origins allowed to call it from a browser, comma-separated (such as https://app.example.com);
+# empty allows only pages served by this app itself.
+CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+# Analyses one client IP may start per minute; 0 turns the limit off.
+RATE_LIMIT_PER_MINUTE = int(_number("RATE_LIMIT_PER_MINUTE", 5))
+# Seconds one analysis may take before it finishes without the LLM.
+ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 90)

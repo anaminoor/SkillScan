@@ -118,6 +118,14 @@ class JobMatch(BaseModel):
     diff: Diff = Field(default_factory=Diff)
 
 
+class Notice(BaseModel):
+    """Something the user should know about how a result was made, such as "bullet rewrites are
+    unavailable right now". code is for clients; message is for people."""
+
+    code: Literal["skills_by_keyword", "rewrites_unavailable", "fallback_model", "deadline"]
+    message: str
+
+
 class AnalysisResult(BaseModel):
     """Top-level API payload, same as mock_data.json."""
 
@@ -125,6 +133,7 @@ class AnalysisResult(BaseModel):
     learning_skills: list[str] = Field(default_factory=list)  # those of resume_skills that count half
     resume_text: str = ""
     matches: list[JobMatch] = Field(default_factory=list)
+    notices: list[Notice] = Field(default_factory=list)
 
 
 class Rewrite(BaseModel):

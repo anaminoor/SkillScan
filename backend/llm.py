@@ -8,6 +8,10 @@ out) are retried with exponential backoff, then tried once on GEMINI_MODEL_FALLB
 if one is set. Failures that waiting cannot fix (a bad request, key or model name)
 are never retried.
 
+A caller can be told about retries and the fallback as they happen (listening), and
+can give its LLM calls a time budget (budget): once it is spent, calls fail at once
+with a transient LLMError, so callers fall back on their no-LLM paths.
+
 Privacy: prompts contain resume text, so nothing here logs a prompt or a
 response, and LLMError messages never include prompt or response text.
 """
@@ -17,7 +21,10 @@ import logging
 import random
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol, TypeVar
 
@@ -40,6 +47,62 @@ MAX_RETRY_AFTER = 60.0  # a request to wait longer than this (a daily quota, say
 REQUEST_TIMEOUT = 120  # seconds per Gemini request; the SDK's default is to wait forever
 
 _sleep = time.sleep  # tests replace this
+
+
+# ---------------------------------------------------------------- progress and time budget
+
+@dataclass(frozen=True)
+class Event:
+    """Something a waiting user may want to know. The message is fixed text, a provider or model
+    name and counts: never prompt or response text."""
+
+    kind: str  # "retry", "fallback" or "out_of_time"
+    message: str
+
+
+_listener: ContextVar[Callable[[Event], None] | None] = ContextVar("llm_listener", default=None)
+_budget_end: ContextVar[float | None] = ContextVar("llm_budget_end", default=None)  # time.monotonic()
+
+
+@contextmanager
+def listening(callback: Callable[[Event], None]) -> Iterator[None]:
+    """Send this context's retry, fallback and out-of-time events to `callback`."""
+    token = _listener.set(callback)
+    try:
+        yield
+    finally:
+        _listener.reset(token)
+
+
+@contextmanager
+def budget(seconds: float) -> Iterator[None]:
+    """Give this context's LLM calls `seconds` in all. Past that no request starts, no retry
+    waits, and a request in flight is cut off by its timeout."""
+    token = _budget_end.set(time.monotonic() + seconds)
+    try:
+        yield
+    finally:
+        _budget_end.reset(token)
+
+
+def time_left() -> float | None:
+    """Seconds left in this context's budget, or None if it has none."""
+    end = _budget_end.get()
+    return None if end is None else end - time.monotonic()
+
+
+def _report(kind: str, message: str) -> None:
+    callback = _listener.get()
+    if callback is not None:
+        try:
+            callback(Event(kind, message))
+        except Exception:  # a broken listener must not break the request
+            pass
+
+
+def _out_of_time(provider: str) -> "LLMError":
+    _report("out_of_time", f"{provider}: out of time, finishing without the AI")
+    return LLMError(f"{provider} request skipped: out of time", transient=True)
 
 
 class LLMError(RuntimeError):
@@ -165,9 +228,16 @@ def _failure(provider: str, error: Exception, prompt: str, retries: int = 0, not
                     transient=_is_transient(error))
 
 
+def _why(error: Exception) -> str:
+    if _status(error) == 429:
+        return "rate-limited"
+    return "busy" if _status(error) in TRANSIENT_STATUSES else "timed out"
+
+
 def _with_retries(provider: str, call: Callable[[str], str], model: str, fallback: str, prompt: str) -> str:
     """call(model), retrying transient failures up to len(RETRY_DELAYS) times. If the model is still
-    overloaded or rate-limited after that, call(fallback) once. Raises a log-safe LLMError."""
+    overloaded or rate-limited after that, call(fallback) once. Raises a log-safe LLMError.
+    Within a budget, a retry that would wait past its end is not made."""
     retries = 0
     while True:
         try:
@@ -177,10 +247,20 @@ def _with_retries(provider: str, call: Callable[[str], str], model: str, fallbac
         hint = _retry_after(error)
         if not _is_transient(error) or retries == len(RETRY_DELAYS) or (hint or 0.0) > MAX_RETRY_AFTER:
             break
-        _sleep(_delay(retries, hint))
+        wait, left = _delay(retries, hint), time_left()
+        if left is not None and wait >= left:
+            _report("out_of_time", f"{provider} still {_why(error)}: out of time, finishing without the AI")
+            raise _failure(provider, error, prompt, retries, note="; out of time")
+        _report("retry", f"{provider} {_why(error)}, retrying ({retries + 1}/{len(RETRY_DELAYS)})...")
+        _sleep(wait)
         retries += 1
     if not fallback or fallback == model or _status(error) not in FALLBACK_STATUSES:
         raise _failure(provider, error, prompt, retries)
+    left = time_left()
+    if left is not None and left <= 0:
+        _report("out_of_time", f"{provider} still {_why(error)}: out of time, finishing without the AI")
+        raise _failure(provider, error, prompt, retries, note="; out of time")
+    _report("fallback", f"{provider} still {_why(error)}, using fallback model {fallback}...")
     try:
         return call(fallback)
     except Exception as e:
@@ -203,11 +283,13 @@ class ClaudeProvider:
 
             _quiet_sdk_logs("anthropic")
             client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+            left = time_left()
             msg = client.messages.create(
                 model=model,
                 max_tokens=MAX_TOKENS,
                 system=_system_prompt(schema),
                 messages=[{"role": "user", "content": prompt}],
+                **({} if left is None else {"timeout": max(1.0, left)}),
             )
             return "".join(b.text for b in msg.content if b.type == "text")
         except Exception as e:
@@ -228,7 +310,7 @@ class GeminiProvider:
                 api_key=config.GEMINI_API_KEY,
                 http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT * 1000),  # milliseconds
             )
-            request = types.GenerateContentConfig(
+            settings = dict(
                 response_mime_type="application/json",
                 response_schema=schema,
                 system_instruction=_system_prompt(schema),
@@ -238,6 +320,13 @@ class GeminiProvider:
             raise _failure("Gemini", e, prompt) from None
 
         def call(model: str) -> str:
+            left = time_left()
+            if left is not None and left <= 0:
+                raise TimeoutError("budget spent")  # transient: counts like a timed-out request
+            # Within a budget, a request may not outlast it.
+            limit = {} if left is None else {"http_options": types.HttpOptions(
+                timeout=int(max(1.0, min(REQUEST_TIMEOUT, left)) * 1000))}
+            request = types.GenerateContentConfig(**settings, **limit)
             return client.models.generate_content(model=model, contents=prompt, config=request).text or ""
 
         return _with_retries("Gemini", call, config.GEMINI_MODEL, config.GEMINI_MODEL_FALLBACK, prompt)
@@ -316,6 +405,10 @@ def generate_json(prompt: str, schema: type[T], fast: bool = False) -> T:
     """Ask the configured LLM for JSON and return it validated as `schema`.
 
     fast=True selects the cheap model tier (skill extraction); otherwise the analysis model.
+    Within a spent budget it raises a transient LLMError without asking the provider.
     """
+    left = time_left()
+    if left is not None and left <= 0:
+        raise _out_of_time(config.LLM_PROVIDER.capitalize())
     raw = get_provider().complete_json(prompt, schema, fast)
     return _parse(raw, schema)

@@ -1,25 +1,118 @@
-"""FastAPI entrypoint: API routes plus static frontend."""
-import json
+"""FastAPI entrypoint: API routes plus static frontend.
 
-from fastapi import FastAPI
+POST /api/analyze takes a multipart form: `resume`, a PDF, DOCX or .txt file of up to
+5 MB, and optionally `jd_text`, a pasted job description that is analysed alongside the
+indexed jobs. It answers with JSON shaped like mock_data.json. A request that accepts
+text/event-stream gets progress events as the analysis runs, then the result.
+
+Privacy: uploads are read in memory only. Logs, progress events and error responses
+never contain resume text; the result returns the resume's own text and bullets to the
+person who sent them, for the diff view.
+"""
+import json
+import logging
+import math
+from collections.abc import AsyncIterator
+from functools import lru_cache
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.config import FRONTEND_DIR, ROOT
+from backend import config, parser, pipeline, retriever
+from backend.ratelimit import RateLimiter
+from backend.uploads import UploadError, read_form
 
-app = FastAPI(title="SkillScan")
+log = logging.getLogger(__name__)
 
-
-@app.get("/api/health")
-def health() -> dict:
-    return {"status": "ok"}
-
-
-@app.get("/api/mock")
-def mock() -> dict:
-    """Serve mock_data.json so the UI can run before the pipeline exists."""
-    return json.loads((ROOT / "mock_data.json").read_text(encoding="utf-8"))
+PARSE_STATUS = {"unsupported_type": 415, "too_large": 413}  # any other problem with the file is 422
+NO_RESUME = ('Upload your resume (PDF, DOCX or .txt) in the "resume" field. '
+             "A pasted job description is analysed against it.")
 
 
-# Mounted last so /api routes take precedence.
-if FRONTEND_DIR.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+def error(status: int, code: str, message: str, headers: dict | None = None) -> JSONResponse:
+    """A friendly error: {"error": message for people, "code": for clients}."""
+    return JSONResponse({"error": message, "code": code}, status_code=status, headers=headers)
+
+
+@lru_cache(maxsize=1)
+def job_index() -> retriever.JobIndex:
+    return retriever.JobIndex()
+
+
+def _sse(kind: str, data: object) -> str:
+    return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+async def _stream(events: AsyncIterator[pipeline.Event]) -> AsyncIterator[str]:
+    yield _sse("step", {"message": "parsing resume... OK"})
+    async for kind, data in events:
+        yield _sse(kind, data.model_dump(mode="json") if kind == "result" else data)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="SkillScan")
+    if config.CORS_ORIGINS:
+        app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST"],
+                           allow_headers=["Content-Type", "Accept"])
+    app.state.limiter = RateLimiter(config.RATE_LIMIT_PER_MINUTE)
+
+    @app.get("/api/health")
+    def health() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/api/mock")
+    def mock() -> dict:
+        """Serve mock_data.json so the UI can run with no key and no job index."""
+        return json.loads((config.ROOT / "mock_data.json").read_text(encoding="utf-8"))
+
+    @app.post("/api/analyze")
+    async def analyze(request: Request):
+        wait = request.app.state.limiter.check(request.client.host if request.client else "unknown")
+        if wait:
+            seconds = max(1, math.ceil(wait))
+            return error(429, "rate_limited", f"Too many analyses from your address. Try again in {seconds} seconds.",
+                         {"Retry-After": str(seconds)})
+        try:
+            form = await read_form(request)
+            if form.data is None:
+                raise UploadError(NO_RESUME, "resume_required", 400)
+            text = parser.extract_text(form.data, form.filename)
+        except UploadError as e:
+            return error(e.status, e.code, str(e))
+        except parser.ParseError as e:
+            return error(PARSE_STATUS.get(e.code, 422), e.code, str(e))
+
+        try:
+            index = job_index()
+            jobs = index.check()
+        except retriever.IndexMismatch:
+            log.error("the job index was built with another embedding model: rebuild it with seed_jobs.py")
+            return error(503, "index_unavailable", "The job index is unavailable right now. Try again later.")
+        except Exception as e:
+            log.error("the job index could not be opened (%s)", type(e).__name__)
+            return error(503, "index_unavailable", "The job index is unavailable right now. Try again later.")
+        if not jobs and not form.jd_text:
+            return error(503, "no_jobs", "No jobs are indexed yet. Paste a job description to analyse against it.")
+
+        events = pipeline.run(text, form.jd_text, index)
+        if "text/event-stream" in request.headers.get("accept", ""):
+            return StreamingResponse(_stream(events), media_type="text/event-stream",
+                                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+        final: tuple[str, object] = ("error", pipeline.FAILED)
+        async for kind, data in events:  # to the end, so the run tidies up after itself
+            if kind in ("result", "error"):
+                final = (kind, data)
+        kind, data = final
+        if kind == "result":
+            return JSONResponse(data.model_dump(mode="json"))
+        return error(500, data["code"], data["error"])
+
+    # Mounted last so /api routes take precedence.
+    if config.FRONTEND_DIR.exists():
+        app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
+    return app
+
+
+app = create_app()

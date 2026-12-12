@@ -8,6 +8,7 @@ to a related skill, or to one the resume only says is being learned or is basic.
 Privacy: the resume text stays in memory. It is returned to the caller for the
 diff view and is never written or logged.
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from backend import job_skills, parser, proficiency, retriever, rewriter, skills
@@ -19,12 +20,17 @@ from backend.schemas import (
     Job,
     JobMatch,
     MissingSkill,
+    Notice,
     PartialSkill,
     RequiredSkill,
     ResumeProfile,
 )
 
 CANDIDATE_JOBS = 10
+SKILLS_BY_KEYWORD = Notice(code="skills_by_keyword",
+                           message="The AI could not be used, so your skills were found by keyword matching.")
+REWRITES_UNAVAILABLE = Notice(code="rewrites_unavailable",
+                              message="Bullet rewrites are unavailable right now, so your bullets are shown as written.")
 
 
 @dataclass
@@ -115,18 +121,28 @@ def _similarities(index: retriever.JobIndex, bullets: list[str],
             for query in vectors[:len(queries)]]
 
 
-def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS) -> AnalysisResult:
-    """Analyse the k jobs nearest to the resume and rank them by skill score.
+def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS,
+            progress: Callable[[str], None] | None = None, extra_jobs: list[Job] = ()) -> AnalysisResult:
+    """Analyse the k jobs nearest to the resume, plus any `extra_jobs` (such as a pasted job
+    description), and rank them by skill score.
 
     Without a working LLM the scores are unchanged in method; skills come from the
-    keyword fallback and bullets are returned as written.
+    keyword fallback, bullets are returned as written, and notices say so. `progress` is
+    told each step in words that hold counts only, never resume text.
     """
-    profile = parser.extract_profile(resume_text).profile
-    index = index or retriever.JobIndex()
-    jobs = [r.job for r in index.search(resume_text, k=k)]  # similarity is used for nothing else
-    candidates = [(job, required) for job in jobs if (required := _required(job))]
-
+    step = progress or (lambda _message: None)
+    extraction = parser.extract_profile(resume_text)
+    profile = extraction.profile
     have = resume_skills(resume_text, profile)
+    by_keyword = " (by keyword: the AI was unavailable)" if extraction.method == "taxonomy" else ""
+    step(f"extracting skills... {len(have)} found{by_keyword}")
+
+    index = index or retriever.JobIndex()
+    step(f"scanning {index.count()} jobs...")
+    jobs = [*extra_jobs, *(r.job for r in index.search(resume_text, k=k))]  # similarity is used for nothing else
+    candidates = [(job, required) for job in jobs if (required := _required(job))]
+    step(f"analyzing top {len(candidates)}...")
+
     # A job may ask for a skill the taxonomy does not know; look for it in the resume by name.
     have = skills.normalize_skills(have + [
         r.skill for _, required in candidates for r in required
@@ -141,6 +157,8 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
     bullets = list(headings)
     similar = _similarities(index, bullets, [(job, required) for job, required, _ in scored])
     contexts = []
+    if bullets and scored:
+        step("rewriting bullets...")
     for (job, required, result), similarity in zip(scored, similar):
         covered = result.matched + [p.via for p in result.partial]
         contexts.append(rewriter.JobContext(
@@ -172,4 +190,8 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
             jd_text=jd_text,
             diff=_diff(resume_text, jd_text, result),
         ))
-    return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches)
+    notices = [SKILLS_BY_KEYWORD] if extraction.method == "taxonomy" else []
+    if any(b.reason == rewriter.UNAVAILABLE_REASON for m in matches for b in m.bullets):
+        notices.append(REWRITES_UNAVAILABLE)
+    return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches,
+                          notices=notices)

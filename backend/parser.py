@@ -21,7 +21,15 @@ logging.getLogger("pypdf").setLevel(logging.CRITICAL + 1)
 
 
 class ParseError(ValueError):
-    """A user-facing problem with an upload. The message is safe to show and log."""
+    """A user-facing problem with an upload. The message is safe to show and log.
+
+    code says which problem it is, for API clients: unsupported_type, too_large, empty,
+    password_protected, scanned_pdf, no_text or unreadable.
+    """
+
+    def __init__(self, message: str, code: str = "unreadable"):
+        super().__init__(message)
+        self.code = code
 
 
 # ---------------------------------------------------------------- text cleaning
@@ -102,7 +110,8 @@ def _pdf_text(data: bytes) -> str:
         reader = PdfReader(io.BytesIO(data))
         # Many PDFs are "encrypted" with an empty password (permissions only) and open fine.
         if reader.is_encrypted and not reader.decrypt(""):
-            raise ParseError("This PDF is password-protected. Remove the password and upload it again.")
+            raise ParseError("This PDF is password-protected. Remove the password and upload it again.",
+                             "password_protected")
         pages = [page.extract_text() or "" for page in reader.pages]
     except ParseError:
         raise
@@ -151,11 +160,11 @@ def extract_text(data: bytes, filename: str) -> str:
     """Return clean text from an uploaded PDF, DOCX or plain-text resume (all in memory)."""
     ext = _ext(filename)
     if ext not in ALLOWED:
-        raise ParseError("Unsupported file type. Upload a PDF, DOCX or .txt file.")
+        raise ParseError("Unsupported file type. Upload a PDF, DOCX or .txt file.", "unsupported_type")
     if len(data) > MAX_BYTES:
-        raise ParseError(f"File is too large (limit {MAX_BYTES // (1024 * 1024)} MB).")
+        raise ParseError(f"File is too large (limit {MAX_BYTES // (1024 * 1024)} MB).", "too_large")
     if not data:
-        raise ParseError("The file is empty.")
+        raise ParseError("The file is empty.", "empty")
 
     if ext == ".pdf":
         if not data.lstrip().startswith(b"%PDF"):
@@ -164,7 +173,8 @@ def extract_text(data: bytes, filename: str) -> str:
         if not text:
             raise ParseError(
                 "No text could be extracted from this PDF. It may be a scanned image; "
-                "OCR is not supported yet. Upload a text-based PDF, DOCX or .txt file."
+                "OCR is not supported yet. Upload a text-based PDF, DOCX or .txt file.",
+                "scanned_pdf",
             )
         return text
     if ext == ".docx":
@@ -174,7 +184,7 @@ def extract_text(data: bytes, filename: str) -> str:
     else:
         text = clean_text(_plain_text(data))
     if not text:
-        raise ParseError("No text was found in this file.")
+        raise ParseError("No text was found in this file.", "no_text")
     return text
 
 
