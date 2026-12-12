@@ -29,6 +29,9 @@ ORIGINAL = "Built an image classifier using PyTorch"
     ("Wrote unit tests with pytest", "Authored pytest unit tests"),
     ("Cleaned data with Pandas", "Leveraged Pandas, cleaned data"),
     ("Built a small app while learning React", "While learning React, developed a small app"),
+    # a bullet that already led with its tool may keep doing so
+    ("Python scripts that clean survey data", "Python scripts to clean survey data"),
+    ("Helped a team of three plan and track milestones", "Helped plan and track milestones with a team of three"),
 ])
 def test_validator_accepts_rewording(original, suggested):
     assert rewriter.check_rewrite(original, suggested) == []
@@ -68,6 +71,12 @@ def test_validator_accepts_rewording(original, suggested):
     ("Built a small app while learning React", "Developed a small React app while learning",
      "no longer says these are being learned or basic: React"),
     ("Familiar with Terraform and wrote Python scripts", "Wrote Terraform scripts, familiar with Python", "Terraform"),
+    # the person stays the one who acted, still under any limiting verb they led with
+    (ORIGINAL, "PyTorch built an image classifier", "starts with PyTorch, as if it did the work"),
+    (ORIGINAL, "PyTorch image classifier built for a project", "starts with PyTorch"),
+    ("Helped a team of three plan and track milestones", "Planned and tracked milestones, helping a team of three",
+     'no longer starts with "Helped"'),
+    ("Assisted the lead with SQL reports", "SQL reports, assisted by the lead", 'no longer starts with "Assisted"'),
 ])
 def test_validator_rejects_inventions(original, suggested, why):
     problems = rewriter.check_rewrite(original, suggested)
@@ -77,6 +86,12 @@ def test_validator_rejects_inventions(original, suggested, why):
 def test_the_prompt_lists_the_same_verbs_the_validator_allows():
     for group in rewriter.SYNONYMS:
         assert "/".join(group) in rewriter._PROMPT
+
+
+def test_the_prompt_examples_pass_the_validator():
+    for before, after in rewriter.EXAMPLES:
+        assert f'"{before}" -> "{after}"' in rewriter._PROMPT
+        assert rewriter.check_rewrite(before, after) == [], after
 
 
 def test_mock_data_bullets_pass_the_validator():
@@ -102,10 +117,65 @@ def test_bullets_come_from_the_resume_not_the_model():
     ]
 
 
-def test_relevant_bullets_are_those_naming_the_jobs_skills():
-    bullets = ["Wrote documentation for the club", "Queried data with SQL", "Built Python and SQL reports"]
-    assert rewriter.relevant_bullets(bullets, ["Python", "SQL"]) == [bullets[2], bullets[1]]
-    assert rewriter.relevant_bullets(bullets, ["Docker"]) == []
+PROJECTS = """Alex Example
+SKILLS
+Python, C, Java, SQL, Git, Pandas
+PROJECTS
+Image Classifier (PyTorch)
+- Built an image classifier using PyTorch to sort leaf photos
+- Used data augmentation to improve accuracy on a small dataset
+Student Task Tracker (HTML, CSS, JavaScript)
+- Created a task management website for students
+Sales Data Analysis (Python, Pandas)
+- Analyzed a public sales dataset and presented findings as charts
+"""
+HEADINGS = rewriter.bullet_headings(PROJECTS, ResumeProfile(skills=[]))
+CLASSIFIER, AUGMENTATION, WEBSITE, SALES = HEADINGS
+
+
+def test_bullets_carry_the_skills_of_the_heading_they_sit_under():
+    assert HEADINGS == {
+        CLASSIFIER: ["PyTorch"],
+        AUGMENTATION: ["PyTorch"],
+        WEBSITE: ["HTML", "CSS", "JavaScript"],
+        SALES: ["Data analysis", "Python", "Pandas"],
+    }
+    assert rewriter.resume_bullets(PROJECTS, ResumeProfile(skills=[])) == list(HEADINGS)
+
+
+def test_a_skills_list_or_a_paragraph_is_not_a_heading():
+    text = ("Python, SQL, Docker, Kubernetes, Linux\n- Wrote a billing service for the team\n"
+            "I like " + "building small things with Python and Go " * 4 + "\n- Wrote a second service for the team\n"
+            "Web App (React, Node.js, MongoDB, Docker)\n- Shipped the web app to the club\n")
+    assert rewriter.bullet_headings(text, ResumeProfile(skills=[])) == {
+        "Wrote a billing service for the team": [],
+        "Wrote a second service for the team": [],
+        "Shipped the web app to the club": ["React", "Node.js", "MongoDB", "Docker"],
+    }
+
+
+def test_a_skill_the_bullet_names_counts_double_its_heading_once():
+    # CLASSIFIER names PyTorch (3 x 2); SALES sits under Python and Pandas (3 + 2); AUGMENTATION under PyTorch (3)
+    wanted = {"PyTorch": 3, "Python": 3, "Pandas": 2}
+    assert rewriter.relevant_bullets(list(HEADINGS), wanted, HEADINGS) == [CLASSIFIER, SALES, AUGMENTATION]
+    assert rewriter.relevant_bullets(list(HEADINGS), {"JavaScript": 2}, HEADINGS) == [WEBSITE]
+    assert rewriter.relevant_bullets(list(HEADINGS), {"Python": 1, "SQL": 1}, {}) == []  # no headings known
+
+
+def test_at_most_three_bullets_and_ties_go_to_the_most_similar():
+    everything = {"PyTorch": 3, "Python": 3, "Pandas": 2, "JavaScript": 2}
+    assert len(rewriter.relevant_bullets(list(HEADINGS), everything, HEADINGS)) == rewriter.MAX_BULLETS_PER_JOB
+    tie = {"HTML": 1, "Python": 1}  # one point each for WEBSITE and SALES
+    assert rewriter.relevant_bullets(list(HEADINGS), tie, HEADINGS) == [WEBSITE, SALES]  # resume order
+    similarity = {CLASSIFIER: 0.1, AUGMENTATION: 0.2, WEBSITE: 0.1, SALES: 0.8}
+    assert rewriter.relevant_bullets(list(HEADINGS), tie, HEADINGS, similarity) == [SALES, WEBSITE]
+
+
+def test_a_job_no_bullet_relates_to_still_gets_the_most_similar_one():
+    similarity = {CLASSIFIER: 0.1, AUGMENTATION: 0.2, WEBSITE: 0.6, SALES: 0.3}
+    assert rewriter.relevant_bullets(list(HEADINGS), {"Go": 3}, HEADINGS, similarity) == [WEBSITE]
+    assert rewriter.relevant_bullets(list(HEADINGS), {"Go": 3}, HEADINGS) == []  # nothing to rank by
+    assert rewriter.relevant_bullets([], {"Go": 3}, {}, {}) == []
 
 
 # ---------------------------------------------------------------- retry and fallback
@@ -163,6 +233,35 @@ def test_only_the_rejected_bullet_is_asked_again(monkeypatch):
     assert "was rejected" in prompts[1] and "Led" in prompts[1]
 
 
+def recorded_prompts(monkeypatch) -> list[str]:
+    prompts: list[str] = []
+    real = llm.generate_json
+    monkeypatch.setattr(llm, "generate_json", lambda p, s, fast=False: prompts.append(p) or real(p, s, fast))
+    return prompts
+
+
+def test_an_unchanged_bullet_is_asked_for_once_more(monkeypatch):
+    prompts = recorded_prompts(monkeypatch)
+    llm.set_mock_response(Advice, [reply(ORIGINAL), reply(GOOD)])
+    bullets, _ = rewriter.advise([job()])
+    assert bullets["j1"][0].suggested == GOOD and len(prompts) == 2
+    assert rewriter.UNCHANGED in prompts[1]
+
+
+def test_a_bullet_unchanged_twice_is_kept_as_written():
+    llm.set_mock_response(Advice, reply(ORIGINAL))
+    only = rewriter.advise([job()])[0]["j1"][0]
+    assert only.suggested == ORIGINAL and only.reason == rewriter.KEPT_REASON
+    assert llm.mock_call_count(Advice) == 2
+
+
+def test_the_prompt_says_which_skill_a_bullet_can_lead_with(monkeypatch):
+    prompts = recorded_prompts(monkeypatch)
+    llm.set_mock_response(Advice, reply(GOOD, "Cleaned sales data with SQL for a club"))
+    rewriter.advise([job(bullets=(ORIGINAL, "Cleaned sales data with SQL"))])  # the job asks for PyTorch only
+    assert "reword bullets 1 (lead with PyTorch), 2" in prompts[0]
+
+
 def test_llm_unavailable_keeps_originals_without_retrying(monkeypatch):
     calls = []
 
@@ -180,12 +279,12 @@ def test_llm_unavailable_keeps_originals_without_retrying(monkeypatch):
 def test_all_jobs_share_one_call_and_nothing_to_do_means_none():
     llm.set_mock_response(Advice, {"rewrites": [
         {"job_id": "a", "bullet_id": 1, "suggested": GOOD},
-        {"job_id": "b", "bullet_id": 1, "suggested": ORIGINAL},
+        {"job_id": "b", "bullet_id": 1, "suggested": "Developed a PyTorch image classifier"},
         {"job_id": "zzz", "bullet_id": 9, "suggested": "ignored"},
     ], "tips": []})
     bullets, _ = rewriter.advise([job("a"), job("b")])
     assert llm.mock_call_count(Advice) == 1
-    assert bullets["a"][0].suggested == GOOD and bullets["b"][0].reason == rewriter.KEPT_REASON
+    assert bullets["a"][0].suggested == GOOD and bullets["b"][0].suggested.startswith("Developed")
 
     llm.set_mock_response(Advice, reply())
     assert rewriter.advise([job(bullets=(), missing=())]) == ({"j1": []}, {})

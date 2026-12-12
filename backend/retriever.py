@@ -129,6 +129,10 @@ class JobIndex:
             self._collection.add(ids=ids, embeddings=self._embed(inputs), documents=documents, metadatas=metadatas)
         return len(unique)
 
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """Unit vectors for `texts` from this index's model. Runs locally; nothing is stored."""
+        return self._embed(texts)
+
     def stored_skills(self) -> dict[str, list[RequiredSkill]]:
         """Skills the LLM extracted for jobs in the index, by request key. Jobs whose skills came
         from keywords, or from an index built before keys were stored, are left out."""

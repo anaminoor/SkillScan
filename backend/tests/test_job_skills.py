@@ -233,6 +233,17 @@ def test_a_long_busy_spell_skips_the_rest_of_the_run(tmp_path, monkeypatch, caps
     assert len(asked) == 8 and by_llm() == 8
 
 
+def test_progress_lines_count_jobs_processed_not_jobs_with_skills(tmp_path, monkeypatch, capsys):
+    stub_llm(monkeypatch)
+    source = str(write_jobs(tmp_path, 30))
+    assert seed_jobs.main(["--source", source]) == 0
+    out = capsys.readouterr().out
+    assert "  ...25 of 30 jobs processed so far" in out and "30 jobs by the LLM (mock)" in out
+    assert out.index("processed so far") < out.index("Required skills:")
+    assert seed_jobs.main(["--source", source]) == 0  # all done before: no calls, so no progress lines
+    assert "processed so far" not in capsys.readouterr().out
+
+
 def test_no_llm_flag_makes_no_calls(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(llm, "generate_json", lambda *a, **k: pytest.fail("the LLM was called"))
     assert seed_jobs.main(["--source", str(write_jobs(tmp_path, 2)), "--no-llm"]) == 0

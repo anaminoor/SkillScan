@@ -34,6 +34,7 @@ from backend.schemas import Job, RequiredSkill  # noqa: E402
 
 MAX_REQUEST_FAILURES = 3  # in a row, failures waiting cannot fix (a bad key): stop calling the LLM this run
 MAX_BUSY_JOBS = 3  # in a row, jobs skipped because the LLM stayed busy: skip the rest of this run too
+PROGRESS_EVERY = 25  # jobs between progress lines, while the LLM is being asked
 
 DEFAULT_SOURCE = ROOT / "backend" / "data" / "jobs.json"
 FIELDS = ("job_id", "title", "company", "description", "location")
@@ -120,6 +121,8 @@ def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0,
     skipped = untried = 0  # jobs left for the next run: the LLM was busy, or it was not asked
     reported = False
     for number, job in enumerate(jobs, 1):
+        if calls and number > 1 and (number - 1) % PROGRESS_EVERY == 0:
+            print(f"  ...{number - 1} of {len(jobs)} jobs processed so far")
         key = job_skills.request_key(job.title, job.description) if use_llm else None
         if key in done:
             job.required_skills, keys[job.job_id] = done[key], key
@@ -150,8 +153,6 @@ def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0,
                 reported = True
         elif use_llm and busy >= MAX_BUSY_JOBS:
             untried += 1
-        if use_llm and number % 25 == 0:
-            print(f"  skills: {number}/{len(jobs)} jobs")
 
     fallback = len(jobs) - by_llm - reused
     earlier = f"{reused} done in an earlier run, " if reused else ""

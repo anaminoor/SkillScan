@@ -148,6 +148,26 @@ def test_llm_rewrites_and_tips_are_used(index):
     assert fits.missing_skills[0].suggestion == "Containerize your classifier."
 
 
+HEADED = """Alex Example
+
+PROJECTS
+Image Classifier (PyTorch)
+- Built an image classifier using PyTorch to sort leaf photos
+- Used data augmentation on a small dataset
+Sales Data Analysis (Python)
+- Analyzed a public sales dataset and presented findings as charts
+"""
+
+
+def test_every_job_gets_its_most_relevant_bullets(index):
+    """Skills named only on a project's heading count for its bullets, so no job is left without any."""
+    result = analyzer.analyze(HEADED, index=index)
+    chosen = {m.job_id: [b.original for b in m.bullets] for m in result.matches}
+    assert chosen["fits"][0] == "Built an image classifier using PyTorch to sort leaf photos"  # names PyTorch itself
+    assert len(chosen["fits"]) == 3
+    assert chosen["similar"] == ["Analyzed a public sales dataset and presented findings as charts"]  # Python only
+
+
 def test_output_has_the_same_shape_as_the_mock_data(index):
     result = analyzer.analyze(RESUME, index=index).model_dump()
     mock = json.loads((config.ROOT / "mock_data.json").read_text(encoding="utf-8"))

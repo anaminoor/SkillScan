@@ -93,6 +93,28 @@ def _required(job: Job) -> list[RequiredSkill]:
     return job.required_skills or job_skills.from_keywords(job.title, job.description)
 
 
+def _bullet_weights(required: list[RequiredSkill], result: SkillScore) -> dict[str, int]:
+    """The job's skills a bullet can show, by importance: those the resume has, and for a
+    half-credit skill both it and the resume skill that earns the credit."""
+    importance = {r.skill: WEIGHTS[r.importance] for r in required}
+    weights = {s: importance[s] for s in result.matched}
+    for p in result.partial:
+        for name in (p.skill, p.via):
+            weights[name] = max(weights.get(name, 0), WEIGHTS[p.importance])
+    return weights
+
+
+def _similarities(index: retriever.JobIndex, bullets: list[str],
+                  jobs: list[tuple[Job, list[RequiredSkill]]]) -> list[dict[str, float]]:
+    """For each job, the cosine similarity of each bullet to its title and required skills."""
+    if not bullets or not jobs:
+        return [{} for _ in jobs]
+    queries = [f"{job.title}: {', '.join(r.skill for r in required)}" for job, required in jobs]
+    vectors = index.embed(queries + bullets)  # unit vectors, made locally
+    return [{b: sum(x * y for x, y in zip(query, vector)) for b, vector in zip(bullets, vectors[len(queries):])}
+            for query in vectors[:len(queries)]]
+
+
 def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS) -> AnalysisResult:
     """Analyse the k jobs nearest to the resume and rank them by skill score.
 
@@ -115,16 +137,17 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
     scored = [(job, required, score_skills(required, have, learning)) for job, required in candidates]
     scored.sort(key=lambda item: -item[2].score)  # stable: ties keep the retrieval order
 
-    bullets = rewriter.resume_bullets(resume_text, profile)
+    headings = rewriter.bullet_headings(resume_text, profile)
+    bullets = list(headings)
+    similar = _similarities(index, bullets, [(job, required) for job, required, _ in scored])
     contexts = []
-    for job, _, result in scored:
+    for (job, required, result), similarity in zip(scored, similar):
         covered = result.matched + [p.via for p in result.partial]
-        wanted = list(dict.fromkeys(covered + [p.skill for p in result.partial]))
         contexts.append(rewriter.JobContext(
             job_id=job.job_id,
             title=job.title,
             skills=list(dict.fromkeys(covered)),
-            bullets=rewriter.relevant_bullets(bullets, wanted),
+            bullets=rewriter.relevant_bullets(bullets, _bullet_weights(required, result), headings, similarity),
             missing=[m.skill for m in result.missing],
         ))
     suggestions, tips = rewriter.advise(contexts)
