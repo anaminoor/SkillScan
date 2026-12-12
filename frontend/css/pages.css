@@ -24,6 +24,7 @@
 .scope-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 .scope {
   position: relative; width: min(100%, 440px); aspect-ratio: 1; border-radius: 50%;
+  overflow: hidden; /* the turning sweep's corners would otherwise widen the page on phones */
   border: 1px solid rgba(0, 255, 156, 0.35);
   background: radial-gradient(circle, rgba(0, 255, 156, 0.06) 0%, rgba(0, 255, 156, 0.02) 55%, transparent 70%);
   box-shadow: 0 0 40px rgba(0, 255, 156, 0.06) inset;
@@ -211,7 +212,7 @@ a.tile:hover { border-color: var(--accent); box-shadow: 0 0 18px var(--accent-ti
 .pager { display: flex; align-items: center; gap: var(--sp-2); }
 .pager .pos { font-family: var(--font-mono); font-size: var(--fs-label); color: var(--text-label); letter-spacing: var(--ls-label); min-width: 4.5em; text-align: center; }
 a.mini { text-decoration: none; display: inline-block; }
-.mini.off { opacity: 0.45; cursor: default; }
+.mini.off { color: var(--text-dim); border-color: var(--border); border-style: dashed; cursor: default; }
 
 .job-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .job-main { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
@@ -338,13 +339,13 @@ a.step-link:hover { border-color: var(--accent); box-shadow: 0 0 14px var(--acce
 /* ==================== jobs ==================== */
 .toolbar { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: var(--sp-3); padding: var(--sp-4); }
 .fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.field {
+.ctl {
   width: 100%; padding: 8px 10px; background: var(--bg); color: var(--text);
   border: 1px solid var(--border); border-radius: var(--radius); font-family: var(--font-mono); font-size: var(--fs-small);
 }
-.field:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-tint); }
+.ctl:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px var(--accent-tint); }
 .search-wrap { position: relative; }
-.search-wrap .field { padding-right: 36px; }
+.search-wrap .ctl { padding-right: 36px; }
 .search-wrap .kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); }
 .jobs-bar { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0 var(--sp-2); }
 .jobs-legend { margin: 0 0 var(--sp-4); }

@@ -7,10 +7,11 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 
 ## Status
 
-**The UI runs the real analysis.** Upload a resume (and, optionally, paste one job
-to target) and the page streams the server's progress, then shows the ranked
-results. The "Use sample data" button loads the mock results (`mock_data.json`)
-and needs no API key; the header badge says LIVE or MOCK DATA.
+**A multi-page site on the real analysis.** Upload a resume (and, optionally, paste
+one job to target) on the Scan page; it streams the server's progress, then opens
+the ranked results, each job's detail page and a skill roadmap across all of them.
+"Try sample data" loads the mock results (`mock_data.json`) and needs no API key;
+the navbar badge says LIVE or MOCK DATA.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -21,10 +22,31 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
 - [x] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
 - [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
+- [x] Multi-page UI: home, scan, results, job detail, roadmap, job browser and about pages on a hash router
 - [ ] Evaluation against labeled resume/JD pairs
 - [ ] Deployment
 
 ## Features
+
+The site has seven pages, on one HTML page with a small hash router (no framework,
+no build step):
+
+| Page | Address | What it shows |
+|---|---|---|
+| Home | `#/` | The animated radar, how it works, the features, privacy. |
+| Scan | `#/scan` | Upload, an optional job to target, and the live progress log. |
+| Results | `#/results` | Best match, average score, top gaps, and the ranked job cards. |
+| Job detail | `#/job/<id>` | Score ring, radar, matched / half-credit / missing skills, bullet rewriter, diff, previous / next job. |
+| Roadmap | `#/roadmap` | Missing skills across all analysed jobs, ranked by how many need them, weighted by importance; the skills you already have. |
+| Jobs | `#/jobs` | Every indexed job, with search and role and skill filters; your score on the ones a scan ranked. |
+| About | `#/about` | How scoring works, the never-invent rule, privacy, the stack. |
+
+Results live in the open tab's memory, shared by its pages; a page that needs them
+before a scan says "Run a scan first". A navbar (with a menu on phones), a footer
+status bar (backend, jobs indexed, AI provider and models, version) and keyboard
+shortcuts are on every page: `/` searches the jobs, `n` starts a new scan, `Esc`
+closes the menu. Motion stops when the system asks for reduced motion, and all
+text meets WCAG AA contrast.
 
 - **Live progress log**: the server's real steps ("extracting skills... 16 found"), its retries and
   fallbacks, and a clock that keeps moving while the AI thinks. Errors show in the same log with
@@ -33,8 +55,10 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
   first and labelled [ YOUR JOB ].
 - **Notices**: a small banner says when a result was made without the AI (skills by keyword,
   bullets as written, time limit reached) or with the fallback model.
-- **Phone-sized screens**: the selected job's overview and radar come first, and the job list
-  shows its top 3 until you tap "Show all".
+- **Phone-sized screens**: summaries come before lists, a job's score panel and radar before its
+  skills, and the results list shows its top 3 until you tap "Show all".
+- **Skill roadmap**: each missing skill as a card ("needed by 5 of 11 jobs"), with its jobs and
+  a next step, filterable by importance; computed in the browser from the result.
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
@@ -49,7 +73,7 @@ on your resume. They never invent experience.
 - Python, FastAPI
 - sentence-transformers (embeddings) and ChromaDB (vector store)
 - An LLM for skill extraction and bullet suggestions: Claude API or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key
-- Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
+- Plain HTML/CSS/JS with a small hash router and Chart.js (vendored in `frontend/vendor/`); no framework, no build step
 
 ## Setup (Windows)
 
@@ -171,7 +195,7 @@ skills (if any), at the same time on the fast model, then the bullet rewrites on
 main model (asked once more for any that came back unchanged). In testing,
 `gemini-3.5-flash-lite` read skills in about 2-6 seconds, where `gemini-3.8-flash`
 took 30 seconds or more at busy times; a whole analysis with a pasted job took
-about 18 seconds. A run that reaches the time limit still returns, with its notices.
+18 to 30 seconds. A run that reaches the time limit still returns, with its notices.
 
 On Gemini's free tier, `gemini-3.8-flash` allowed 20 requests a day (the limit
 Google reported in December 2026). Once they are used, rewrites come from
@@ -198,6 +222,13 @@ The rate limit is kept per process and keyed by the client's IP address as the
 server sees it. Behind a proxy, every client may share the proxy's address.
 Browser pages from other origins may call the API only if listed in
 `CORS_ORIGINS`.
+
+Two small endpoints feed the pages. Neither carries resume data or keys:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/status` | `status`, `version`, `jobs_indexed`, `index` (`ok`, `needs_rebuild` or `unavailable`), `provider`, `models` (names by role: `main`, `fast`, `fallback`), `embedding_model`. |
+| `GET /api/jobs` | `count` and `jobs`: each job's `job_id`, `title`, `company`, `location` and `required_skills` (no descriptions). 503 `index_unavailable` if the index cannot be read. |
 
 ### How scoring works
 
@@ -254,7 +285,8 @@ original before using it.
   bullets to you for the diff view.
 - The analysis result, including your resume text, is returned only to you, the
   uploader, and is never stored: not on the server, and not in your browser beyond
-  the open page.
+  the open tab's memory (never in cookies, local or session storage, or the URL).
+  A reload forgets it.
 - **With `LLM_PROVIDER=claude` or `gemini`, resume text is sent to that provider**:
   the text (up to 30,000 characters) to extract skills, and selected bullet points
   to reword them. The provider's own data terms apply.
@@ -268,15 +300,31 @@ original before using it.
 
 ## Screenshots
 
-A live analysis of a fictional resume with Gemini, with a pasted job pinned first
-as [ YOUR JOB ]. The banner says the rewrites came from the fallback model that day.
+A live analysis of a fictional resume with Gemini, with a pasted job pinned first as
+[ YOUR JOB ]. The banner says an AI model was busy that day, so the fallback model
+was tried.
 
-![Desktop results: ranked jobs with the pasted job first, the selected job's score, skills and radar, and its skill gaps](docs/screenshots/desktop-results.png)
+The home page:
 
-The live progress log, with a pasted job description to target:
+![Home: the hero with the logo, the tagline "Find the gap. Close it.", the Start scan and Try sample data buttons, and the radar with skill blips](docs/screenshots/home.png)
 
-![Desktop upload screen: the resume loaded, a pasted job description and the progress log mid-run](docs/screenshots/desktop-progress.png)
+The live progress log on the Scan page, with a pasted job description to target:
 
-On a phone, the selected job comes first and the job list shows its top 3:
+![Scan page: the resume loaded, a pasted job description and the progress log mid-run](docs/screenshots/desktop-progress.png)
 
-<img src="docs/screenshots/mobile-results.png" width="320" alt="Phone results: the fallback notice, then the selected job's score, stats and skills">
+Results: the best match, average score, top gaps across jobs, and the ranked jobs:
+
+![Results: summary tiles and ranked job cards, the pasted job first](docs/screenshots/desktop-results.png)
+
+A job's detail page: score, skill radar, missing and matched skills, and a reworded bullet:
+
+![Job detail: score ring, stats, radar, missing skills with suggestions, matched skills and a reworded bullet](docs/screenshots/job-detail.png)
+
+The roadmap: the skills to close the gap across all analysed jobs:
+
+![Roadmap: skills you already have, then gap cards ranked by importance weight, each with its jobs and a next step](docs/screenshots/roadmap.png)
+
+On a phone, summaries and the job's score come before the lists:
+
+<img src="docs/screenshots/mobile-results.png" width="300" alt="Phone results: the fallback notice, best match, average score, jobs ranked and top gaps">
+<img src="docs/screenshots/mobile-job.png" width="300" alt="Phone job detail: the pasted job's score panel and skill radar">

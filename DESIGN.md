@@ -105,7 +105,8 @@ Disabled controls are the only exception, as WCAG allows.
    importance. Above: a "skills you already have" strip with how many jobs each
    one counts for. Computed in the browser from the result.
 6. **Jobs**: every indexed job from `GET /api/jobs`, with a search box (title,
-   company, skill), a role filter and a skill filter. With a result in memory,
+   company, skill), a role filter (role families read off the title), a skill
+   filter (or click a skill chip) and a sort. With a result in memory,
    each analysed job shows its score and links to its detail page. Skeleton
    cards while loading.
 7. **About**: how scoring works, the never-invent rule for bullets, privacy, the

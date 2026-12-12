@@ -54,14 +54,14 @@
     if (state.role && !roleCount.has(state.role)) state.role = "";
 
     const search = el("input", {
-      id: "job-search", type: "search", class: "field", value: state.q, autocomplete: "off",
+      id: "job-search", type: "search", class: "ctl", value: state.q, autocomplete: "off",
       placeholder: "Search title, company or skill", "aria-describedby": "search-key",
     });
-    const roleSel = el("select", { id: "role-filter", class: "field" },
+    const roleSel = el("select", { id: "role-filter", class: "ctl" },
       [option("", `All roles (${jobs.length})`, !state.role), ...roles.map((r) => option(r, `${r} (${roleCount.get(r)})`, state.role === r))]);
-    const skillSel = el("select", { id: "skill-filter", class: "field" },
+    const skillSel = el("select", { id: "skill-filter", class: "ctl" },
       [option("", "Any skill", !state.skill), ...skillsByUse.map(([s, n]) => option(s, `${s} (${n})`, state.skill === s))]);
-    const sortSel = el("select", { id: "sort", class: "field" }, [
+    const sortSel = el("select", { id: "sort", class: "ctl" }, [
       scanned ? option("score", "Your score", state.sort === "score") : null,
       option("title", "Title", state.sort === "title"),
       option("company", "Company", state.sort === "company"),
