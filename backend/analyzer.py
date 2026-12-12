@@ -8,7 +8,7 @@ to a related skill, or to one the resume only says is being learned or is basic.
 Privacy: the resume text stays in memory. It is returned to the caller for the
 diff view and is never written or logged.
 """
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from backend import job_skills, parser, proficiency, retriever, rewriter, skills
@@ -122,9 +122,10 @@ def _similarities(index: retriever.JobIndex, bullets: list[str],
 
 
 def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS,
-            progress: Callable[[str], None] | None = None, extra_jobs: list[Job] = ()) -> AnalysisResult:
+            progress: Callable[[str], None] | None = None, extra_jobs: Iterable[Job] = ()) -> AnalysisResult:
     """Analyse the k jobs nearest to the resume, plus any `extra_jobs` (such as a pasted job
-    description), and rank them by skill score.
+    description), and rank them by skill score. `extra_jobs` is read only once the resume's
+    skills are known, so it may be a generator still waiting for a job's skills.
 
     Without a working LLM the scores are unchanged in method; skills come from the
     keyword fallback, bullets are returned as written, and notices say so. `progress` is

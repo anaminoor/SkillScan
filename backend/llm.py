@@ -229,9 +229,10 @@ def _failure(provider: str, error: Exception, prompt: str, retries: int = 0, not
 
 
 def _why(error: Exception) -> str:
-    if _status(error) == 429:
+    status = _status(error)
+    if status == 429:
         return "rate-limited"
-    return "busy" if _status(error) in TRANSIENT_STATUSES else "timed out"
+    return "busy" if status in TRANSIENT_STATUSES - {408, 504} else "timed out"
 
 
 def _with_retries(provider: str, call: Callable[[str], str], model: str, fallback: str, prompt: str) -> str:

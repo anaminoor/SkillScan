@@ -111,6 +111,7 @@ import pytest  # noqa: E402
 from backend import config, llm, main, parser, pipeline, retriever, uploads  # noqa: E402
 from backend.ratelimit import RateLimiter  # noqa: E402
 from backend.schemas import Advice, Job, RequiredSkill, ResumeProfile  # noqa: E402
+from backend.tests.fakes import fake_embed  # noqa: E402
 
 SECRET = "quokka4417private"
 RESUME = f"""Sam Sample {SECRET}
@@ -208,6 +209,36 @@ def test_a_pasted_job_description_is_analysed_alongside_the_indexed_jobs(index):
     assert pasted["title"] == "Backend Developer" and "Python" in pasted["matched_skills"]
     assert {"FastAPI", "Docker"} <= {g["skill"] for g in pasted["missing_skills"]}
     assert {m["job_id"] for m in result["matches"]} == {"pasted", "fits", "data"}
+
+
+def test_the_pasted_jobs_skills_are_read_while_the_resumes_are(index, monkeypatch):
+    # Each of the two first calls waits for the other to start: run one after the other, they never meet.
+    both = threading.Barrier(2, timeout=5)
+    first = {"ResumeProfile", "JobSkills"}
+    met, budgets = [], []
+
+    class Meeting:
+        def complete_json(self, prompt, schema, fast):
+            name = schema.__name__
+            budgets.append(llm.time_left() is not None)
+            if name in first:
+                first.discard(name)
+                try:
+                    both.wait()
+                    met.append(name)
+                except threading.BrokenBarrierError:
+                    pass
+            return llm.MockProvider().complete_json(prompt, schema, fast)
+
+    monkeypatch.setitem(llm.PROVIDERS, "meeting", Meeting)
+    monkeypatch.setattr(config, "LLM_PROVIDER", "meeting")
+    llm_answers()
+    found = events(analyze(upload(jd=JD), stream=True))
+    assert sorted(met) == ["JobSkills", "ResumeProfile"]
+    assert budgets and all(budgets)  # the pasted job's thread runs within the same budget
+    steps = [d["message"] for k, d in found if k == "step"]
+    assert any(m.startswith("reading the pasted job description...") for m in steps)
+    assert found[-1][0] == "result" and found[-1][1]["matches"][0]["job_id"] in {"pasted", "fits", "data"}
 
 
 def test_with_no_jobs_indexed_a_pasted_job_description_still_works(monkeypatch):
@@ -435,3 +466,35 @@ def test_cors_comes_from_the_settings(monkeypatch):
     assert r.status_code == 200 and r.headers["access-control-allow-origin"] == "https://app.example"
     other = allowed.options("/api/analyze", headers={**preflight, "Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in other.headers
+
+
+# ---------------------------------------------------------------- startup
+
+def test_startup_loads_the_model_and_the_index_and_says_how_long_it_took(index, monkeypatch, caplog):
+    embedded = []
+    monkeypatch.setattr(retriever, "embed_texts", lambda texts: embedded.append(texts) or fake_embed(texts))
+    monkeypatch.setattr(index, "_embed", retriever.embed_texts)
+    caplog.set_level(logging.INFO)
+    with TestClient(main.create_app()):
+        assert embedded  # before any request
+    assert re.search(r"startup took \d+\.\ds: loaded the embedding model and a job index of 2 jobs", caplog.text)
+
+
+def test_startup_loads_the_model_even_with_no_jobs_indexed(monkeypatch, caplog):
+    embedded = []
+    empty = retriever.JobIndex(embed=lambda texts: embedded.append(texts) or fake_embed(texts))
+    monkeypatch.setattr(main, "job_index", lambda: empty)
+    caplog.set_level(logging.INFO)
+    with TestClient(main.create_app()):
+        assert embedded
+    assert "loaded the embedding model and a job index of 0 jobs" in caplog.text
+
+
+def test_a_failed_warm_up_does_not_stop_the_server(monkeypatch, caplog):
+    def broken():
+        raise RuntimeError("no disk")
+
+    monkeypatch.setattr(main, "job_index", broken)
+    with TestClient(main.create_app()) as started:
+        assert started.get("/api/health").json() == {"status": "ok"}
+    assert "warming up failed (RuntimeError)" in caplog.text

@@ -1,6 +1,7 @@
 /* Bullet rewriter: original (dim) vs suggested (bright), copy, accept/reject.
-   A bullet the analyzer kept unchanged is shown once, with nothing to accept: as ALREADY RELEVANT
-   when the only rewording would have swapped a word (status "relevant"), else KEPT AS WRITTEN. */
+   Each bullet carries its status: REWORDED; or, shown once with nothing to accept, ALREADY RELEVANT
+   (the only rewording would have swapped a word) or KEPT AS WRITTEN (none passed the checks, or the
+   AI was unavailable). */
 (function () {
   const { el } = window.SS;
 
@@ -46,9 +47,11 @@
     }
 
     if (b.suggested === b.original) {
-      const tag = b.status === "relevant" ? "ALREADY RELEVANT" : "KEPT AS WRITTEN";
+      const relevant = b.status === "relevant";
+      card.classList.add(relevant ? "relevant" : "kept");
       card.append(
-        el("div", { class: "label tag" }, ["[ ", el("b", { text: tag }), " ]"]),
+        el("div", { class: `label tag ${relevant ? "relevant" : "kept"}` },
+          ["[ ", el("b", { text: relevant ? "ALREADY RELEVANT" : "KEPT AS WRITTEN" }), " ]"]),
         el("p", { class: "sugg", text: b.original }),
         el("div", { class: "sug", text: b.reason }),
         el("div", { class: "actions" }, [copy])
@@ -58,7 +61,7 @@
     card.append(
       el("div", { class: "label" }, ["ORIGINAL"]),
       el("div", { class: "orig", text: b.original }),
-      el("div", { class: "label tag" }, ["[ ", el("b", { text: "REWORDED FROM YOUR RESUME" }), " ]"]),
+      el("div", { class: "label tag" }, ["[ ", el("b", { text: "REWORDED" }), " ] from your resume"]),
       el("p", { class: "sugg", text: b.suggested }),
       el("div", { class: "sug", text: b.reason }),
       el("div", { class: "actions" }, [copy, el("span", { class: "spacer" }), accept, reject])

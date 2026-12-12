@@ -7,10 +7,10 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 
 ## Status
 
-**The UI is built and currently runs on mock data (`mock_data.json`).**
-The full analysis runs from the command line and through the API
-(`POST /api/analyze`), but the UI does not call the API yet, so nothing you upload
-in the browser is analysed. The "Use sample data" button loads the mock results.
+**The UI runs the real analysis.** Upload a resume (and, optionally, paste one job
+to target) and the page streams the server's progress, then shows the ranked
+results. The "Use sample data" button loads the mock results (`mock_data.json`)
+and needs no API key; the header badge says LIVE or MOCK DATA.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -20,20 +20,24 @@ in the browser is analysed. The "Use sample data" button loads the mock results.
 - [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
 - [x] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
-- [ ] Connect the UI to the real backend
+- [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
 - [ ] Evaluation against labeled resume/JD pairs
 - [ ] Deployment
 
-## Planned features
+## Features
 
-Shown in the UI today (with mock data):
-
+- **Live progress log**: the server's real steps ("extracting skills... 16 found"), its retries and
+  fallbacks, and a clock that keeps moving while the AI thinks. Errors show in the same log with
+  what to do next (choose another file, try again, or use the sample data).
+- **Target a specific job**: paste a job description and it is scored as its own match, pinned
+  first and labelled [ YOUR JOB ].
+- **Notices**: a small banner says when a result was made without the AI (skills by keyword,
+  bullets as written, time limit reached) or with the fallback model.
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
-- **Bullet rewriter**: original vs suggested bullet, with copy and accept/reject.
-
-Still to come: wiring all of the above to real data from the backend.
+- **Bullet rewriter**: original vs suggested bullet, with copy and accept/reject. Each bullet is
+  labelled REWORDED, ALREADY RELEVANT (only a word swap was possible) or KEPT AS WRITTEN.
 
 **Rule for suggestions:** suggested bullets only reword content that is already
 on your resume. They never invent experience.
@@ -74,7 +78,12 @@ Then start the server:
 uvicorn backend.main:app --reload
 ```
 
-Open http://127.0.0.1:8000 and click "Use sample data".
+Open http://127.0.0.1:8000 and upload a resume, or click "Use sample data" (no key needed).
+
+At startup the server opens the job index and loads the embedding model, so the
+first analysis does not wait for them. It logs how long that took, for example
+`startup took 37.0s: loaded the embedding model and a job index of 46 jobs`
+(most of it reading the model from disk the first time).
 
 Run the tests with `pytest`. They use the `mock` provider only, so no key or network is needed.
 
@@ -150,7 +159,12 @@ should know about how the result was made, each with a `code` and a `message`.
 | `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. |
 | `rewrites_unavailable` | Bullets are shown as written. |
 | `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 90 by default) and finished without the LLM. |
-| `fallback_model` | Gemini's main model was busy, so `GEMINI_MODEL_FALLBACK` was tried. |
+| `fallback_model` | Gemini's main model was busy or rate-limited, so `GEMINI_MODEL_FALLBACK` was tried. |
+
+An analysis makes two or three LLM calls: the resume's skills, the pasted job's
+skills (if any, at the same time), then the bullet rewrites. At busy times one
+Gemini call can take 15-60 seconds, so a run may reach the time limit before the
+rewrites; it then returns with its notices rather than failing.
 
 Send `Accept: text/event-stream` to get progress as server-sent events while it
 runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."),
@@ -227,6 +241,9 @@ original before using it.
   and never written to a temporary file. Progress events and error responses never
   contain resume text. The result does, because it returns your own resume text and
   bullets to you for the diff view.
+- The analysis result, including your resume text, is returned only to you, the
+  uploader, and is never stored: not on the server, and not in your browser beyond
+  the open page.
 - **With `LLM_PROVIDER=claude` or `gemini`, resume text is sent to that provider**:
   the text (up to 30,000 characters) to extract skills, and selected bullet points
   to reword them. The provider's own data terms apply.

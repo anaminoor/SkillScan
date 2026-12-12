@@ -5,14 +5,20 @@ POST /api/analyze takes a multipart form: `resume`, a PDF, DOCX or .txt file of 
 indexed jobs. It answers with JSON shaped like mock_data.json. A request that accepts
 text/event-stream gets progress events as the analysis runs, then the result.
 
+At startup the job index is opened and the embedding model loaded, so the first
+analysis does not wait for them.
+
 Privacy: uploads are read in memory only. Logs, progress events and error responses
 never contain resume text; the result returns the resume's own text and bullets to the
 person who sent them, for the diff view.
 """
+import asyncio
 import json
 import logging
 import math
+import time
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from functools import lru_cache
 
 from fastapi import FastAPI, Request
@@ -41,6 +47,43 @@ def job_index() -> retriever.JobIndex:
     return retriever.JobIndex()
 
 
+def _warm_up() -> str:
+    """Open the job index and load the embedding model; say what was loaded."""
+    index = job_index()
+    index.embed(["warm up"])  # loads the embedding model, whatever state the index is in
+    try:
+        jobs = index.check()
+    except retriever.IndexMismatch:
+        log.error("the job index was built with another embedding model: rebuild it with seed_jobs.py")
+        return "embedding model; the job index needs rebuilding"
+    if jobs:
+        index.search("warm up", k=1)  # and the index's search structures
+    return f"embedding model and a job index of {jobs} jobs"
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    started = time.monotonic()
+    try:
+        loaded = await asyncio.to_thread(_warm_up)
+        log.info("startup took %.1fs: loaded the %s", time.monotonic() - started, loaded)
+    except Exception as e:
+        log.warning("startup took %.1fs, but warming up failed (%s): the first analysis will load what it needs",
+                    time.monotonic() - started, type(e).__name__)
+    yield
+
+
+def _log_to_console() -> None:
+    """Under uvicorn, show this app's own log lines next to uvicorn's. Elsewhere (tests, other
+    servers) logging is left as it was set up."""
+    logger = logging.getLogger("backend")
+    if logging.getLogger("uvicorn").handlers and not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+
+
 def _sse(kind: str, data: object) -> str:
     return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -52,7 +95,8 @@ async def _stream(events: AsyncIterator[pipeline.Event]) -> AsyncIterator[str]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="SkillScan")
+    _log_to_console()
+    app = FastAPI(title="SkillScan", lifespan=_lifespan)
     if config.CORS_ORIGINS:
         app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST"],
                            allow_headers=["Content-Type", "Accept"])

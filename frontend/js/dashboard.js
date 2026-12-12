@@ -1,9 +1,35 @@
-/* Results dashboard: ranked cards | overview | GAPS / MATCHED / BULLETS tabs. */
+/* Results dashboard: notices | ranked cards | overview | GAPS / MATCHED / BULLETS tabs | diff. */
 (function () {
-  const { el, clear, ring, buildRadar, buildDiff, buildBullets } = window.SS;
+  const { el, clear, ring, buildRadar, buildDiff, buildBullets, PASTED_JOB_ID } = window.SS;
   let activeRadar = null;
 
   const TABS = ["gaps", "matched", "bullets"];
+  // Labels for the API's notice codes, and for the page's own "jd_unscored".
+  const NOTICE_LABELS = {
+    skills_by_keyword: "KEYWORD SKILLS",
+    rewrites_unavailable: "REWRITES UNAVAILABLE",
+    fallback_model: "FALLBACK MODEL",
+    deadline: "TIME LIMIT",
+    jd_unscored: "YOUR JOB",
+  };
+  const JD_UNSCORED = {
+    code: "jd_unscored",
+    message: "Your job description names no skill SkillScan recognises, so it could not be scored. " +
+      "The jobs below come from the job index.",
+  };
+
+  function isYours(m) { return m.job_id === PASTED_JOB_ID; }
+
+  /** How the result was made, when the user should know: a small banner over the results. */
+  function banner(notices) {
+    if (!notices.length) return document.createDocumentFragment(); // append() would print a null
+    return el("div", { class: "notices fade-in", role: "status" }, notices.map((n) =>
+      el("div", { class: `notice-item ${n.code}` }, [
+        el("span", { class: "label" }, ["[ ", el("b", { text: NOTICE_LABELS[n.code] || "NOTE" }), " ]"]),
+        el("span", { class: "msg", text: n.message }),
+      ])
+    ));
+  }
 
   function verdict(score) {
     if (score >= 80) return "Strong match";
@@ -12,7 +38,9 @@
     return "Weak match";
   }
 
-  function build(root, data, onBack) {
+  /** how: { live, jdSent }. data.matches is ordered: your pasted job first, then by score. */
+  function build(root, data, onBack, how) {
+    how = how || { live: true, jdSent: false };
     clear(root);
     if (activeRadar) activeRadar.destroy();
     let selected = 0;
@@ -24,7 +52,11 @@
     const detail = el("div", { class: "detail panel" });
 
     function buildCards() {
+      let rank = 0;
       data.matches.forEach((m, i) => {
+        const place = isYours(m)
+          ? el("div", { class: "rank yours" }, ["[ ", el("b", { text: "YOUR JOB" }), " ]"])
+          : el("div", { class: "rank", text: `#${String(++rank).padStart(2, "0")}` });
         const card = el("button", {
           class: "card fade-in", style: `animation-delay:${i * 50}ms`,
           "aria-pressed": String(i === selected),
@@ -32,7 +64,7 @@
         }, [
           ring(m.score),
           el("div", {}, [
-            el("div", { class: "rank", text: `#${String(i + 1).padStart(2, "0")}` }),
+            place,
             el("div", { class: "title", text: m.title }),
             el("div", { class: "co", text: m.company }),
             el("div", { class: "meta" }, [
@@ -55,7 +87,7 @@
       const vias = new Set(m.partial_skills.map((p) => p.via));
       const tone = (s) => (m.matched_skills.includes(s) ? "ok" : vias.has(s) ? "warn" : "dim");
       clear(overview).append(
-        el("div", { class: "label" }, ["[ ", el("b", { text: "TARGET" }), " ]"]),
+        el("div", { class: "label" }, ["[ ", el("b", { text: isYours(m) ? "YOUR JOB" : "TARGET" }), " ]"]),
         el("div", { class: "head fade-in", style: "margin-top:12px" }, [
           ring(m.score, true),
           el("div", {}, [
@@ -151,11 +183,17 @@
       renderDiff();
     }
 
+    const yours = data.matches.some(isYours);
+    const ranked = data.matches.length - (yours ? 1 : 0);
+    const notices = [...(data.notices || [])];
+    if (how.jdSent && !yours) notices.unshift(JD_UNSCORED);
     root.append(
       el("div", { class: "dash-bar" }, [
-        el("div", { class: "label" }, ["[ ", el("b", { text: "RESULTS" }), ` ] ${data.matches.length} jobs ranked`]),
+        el("div", { class: "label" }, ["[ ", el("b", { text: "RESULTS" }), " ] ",
+          `${yours ? "your job + " : ""}${ranked} ${ranked === 1 ? "job" : "jobs"} ranked`]),
         el("button", { class: "btn new-scan", type: "button", text: "+ New scan", onclick: onBack }),
       ]),
+      banner(notices),
       el("div", { class: "dash" }, [
         el("div", {}, [el("div", { class: "col-head label", text: "[ RANKED MATCHES ]" }), cards]),
         el("div", {}, [el("div", { class: "col-head label", text: "[ OVERVIEW ]" }), overview, radarPanel]),

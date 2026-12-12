@@ -304,6 +304,13 @@ def test_retries_and_the_fallback_are_reported(gemini, sleeps, heard, monkeypatc
     ]
 
 
+def test_a_gateway_timeout_is_reported_as_a_timeout_not_as_busy(gemini, sleeps, heard):
+    # Google answers 504 when a request runs past the timeout the SDK sent with it.
+    gemini.outcomes["gemini-main"] = [busy(504), busy(408), OK]
+    llm.generate_json("p", Skills)
+    assert [e.message for e in heard] == ["Gemini timed out, retrying (1/4)...", "Gemini timed out, retrying (2/4)..."]
+
+
 def test_a_broken_listener_does_not_break_the_request(gemini, sleeps):
     def broken(event):
         raise RuntimeError("listener failed")

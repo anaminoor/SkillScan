@@ -9,9 +9,11 @@ Progress messages are fixed text, counts, and provider or model names: none hold
 text. Errors are logged by exception type only, since a message could quote the resume.
 """
 import asyncio
+import contextvars
 import logging
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
 
 from backend import analyzer, config, job_skills, llm, retriever
 from backend.schemas import AnalysisResult, Job, Notice
@@ -40,15 +42,26 @@ def pasted_job(jd_text: str) -> Job:
                required_skills=found.skills)
 
 
+def _read_pasted(jd_text: str, step: Callable[[str], None]) -> Job:
+    job = pasted_job(jd_text)
+    step(f"reading the pasted job description... {len(job.required_skills)} skills found")
+    return job
+
+
+def _when_read(reading: Future) -> Iterator[Job]:
+    yield reading.result()
+
+
 def _analyze(resume_text: str, jd_text: str, index: retriever.JobIndex, seconds: float,
              step: Callable[[str], None], on_llm: Callable[[llm.Event], None]) -> AnalysisResult:
     with llm.listening(on_llm), llm.budget(seconds):
-        extra = []
-        if jd_text:
-            job = pasted_job(jd_text)
-            step(f"reading the pasted job description... {len(job.required_skills)} skills found")
-            extra = [job]
-        return analyzer.analyze(resume_text, index=index, progress=step, extra_jobs=extra)
+        if not jd_text:
+            return analyzer.analyze(resume_text, index=index, progress=step)
+        # The pasted job's skills are read while the resume's are: two LLM calls at once rather
+        # than one after the other. The copied context carries the same budget and listener.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            reading = pool.submit(contextvars.copy_context().run, _read_pasted, jd_text, step)
+            return analyzer.analyze(resume_text, index=index, progress=step, extra_jobs=_when_read(reading))
 
 
 def _quietly(future: asyncio.Future) -> None:

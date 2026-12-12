@@ -25,15 +25,20 @@ Dark, techy, mission-control feel.
 - Purposeful animation (typing log, ring fill); respect prefers-reduced-motion
 
 ## Screens
-1. Upload: terminal-style drop zone + "paste job description" tab. After
-   upload, stream real pipeline steps as a log.
+1. Upload: terminal-style drop zone for the resume (required), and an optional
+   "Target a specific job" box for a pasted job description. After upload,
+   stream real pipeline steps and notices as a log; errors show in the same log
+   with what to do next. "Use sample data" loads the mock results.
 2. Results dashboard: left = ranked job cards with match ring (0-100);
    center = skill radar chart (Chart.js); right = tabs GAPS / MATCHED / BULLETS.
 3. Diff view: resume vs JD split pane, matched phrases green, missing
    requirements underlined red.
 4. Bullet rewriter: original (dim) vs suggested (bright), copy button,
-   accept/reject, label [ REWORDED FROM YOUR RESUME ]. A bullet left as it is
+   accept/reject, label [ REWORDED ] from your resume. A bullet left as it is
    shows once, labelled [ ALREADY RELEVANT ] or [ KEPT AS WRITTEN ].
+5. Header badge: LIVE (green) for real analyses, MOCK DATA (amber) for the
+   sample results. A pasted job is pinned first, labelled [ YOUR JOB ]. Notices
+   about how a result was made show as a small amber banner over the results.
 
 ## Mock data format (mock_data.json)
 {

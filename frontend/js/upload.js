@@ -1,91 +1,298 @@
-/* Upload screen. In Phase 2 nothing is read or sent: the pipeline log is simulated. */
+/* Upload screen: the resume (required) and, optionally, one job to target. While the analysis runs,
+   the log shows the server's real steps and notices; errors land in the same log, with what to do. */
 (function () {
-  const { el, clear, reducedMotion } = window.SS;
+  const { el, clear, reducedMotion, analyze, loadMock, checkFile, ApiError, MAX_JD_CHARS } = window.SS;
 
-  const STEPS = [
-    "parsing resume",
-    "extracting skills",
-    "embedding resume vector",
-    "querying job index",
-    "ranking matches",
-    "analysing skill gaps",
-  ];
+  // A next step for each error code (the API's, and the page's own), shown under the server's message.
+  const HINTS = {
+    unsupported_type: "Choose a PDF, DOCX or .txt file.",
+    too_large: "Choose a smaller file, or shorten the job description.",
+    empty: "Choose another file.",
+    no_text: "Choose another file.",
+    scanned_pdf: "Export your resume from your editor as a PDF with real text, or as a DOCX file.",
+    password_protected: "Save a copy without the password and upload that.",
+    unreadable: "Export the file again, or try another format.",
+    resume_required: "Choose your resume file.",
+    bad_request: "Reload the page, then try again.",
+    rate_limited: "Wait a moment before the next scan.",
+    no_jobs: "Use the sample data, or try again later.",
+    index_unavailable: "Use the sample data, or try again later.",
+    internal: "Try again. If it keeps happening, use the sample data.",
+    network: "Check your connection, then try again.",
+    timeout: "The AI may be busy. Try again in a few minutes.",
+    incomplete: "Try again.",
+    no_matches: "Target a specific job by pasting its description, or use the sample data.",
+  };
+  const FILE_CODES = new Set(["unsupported_type", "too_large", "empty", "no_text", "scanned_pdf",
+    "password_protected", "unreadable", "resume_required"]);
+  const SAMPLE_CODES = new Set(["no_jobs", "index_unavailable", "internal", "no_matches"]);
+  const QUIET_AFTER_S = 15; // with no news for this long, say the wait is normal
+
+  function size(bytes) {
+    return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+  }
+  function pause() {
+    return new Promise((r) => setTimeout(r, reducedMotion() ? 0 : 350));
+  }
+
+  /** The terminal log: step lines, notices, errors, and a last line that keeps time while waiting. */
+  function makeLog(panel) {
+    const lines = el("div", { class: "lines", role: "log", "aria-live": "polite" });
+    const clock = el("span", { class: "clock" });
+    const working = el("div", { class: "line working", "aria-hidden": "true" }, [el("span", { class: "spin" }), clock]);
+    let lastStep = null;
+    let started = 0;
+    let lastNews = 0;
+    let ticker = null;
+
+    function tick() {
+      const now = Date.now();
+      const total = Math.floor((now - started) / 1000);
+      clock.textContent = (now - lastNews) / 1000 >= QUIET_AFTER_S
+        ? `still working · ${total}s · the AI can take a minute`
+        : `working · ${total}s`;
+    }
+    function add(cls, parts) {
+      const line = el("div", { class: `line ${cls}` }, parts);
+      lines.append(line);
+      panel.scrollTop = panel.scrollHeight;
+      return line;
+    }
+    function closeStep() {
+      if (!lastStep) return;
+      lastStep.classList.add("done");
+      if (lastStep.dataset.open) lastStep.append(" ", el("span", { class: "ok", text: "ok" }));
+      lastStep = null;
+    }
+    function stop() {
+      clearInterval(ticker);
+      ticker = null;
+      working.remove();
+    }
+    /** An empty log, shown. */
+    function open() {
+      stop();
+      lastStep = null;
+      clear(lines);
+      clear(panel).classList.remove("hidden");
+      panel.append(lines);
+    }
+    return {
+      open,
+      start() {
+        open();
+        panel.append(working);
+        started = lastNews = Date.now();
+        tick();
+        ticker = setInterval(tick, 1000);
+      },
+      step(message) {
+        lastNews = Date.now();
+        closeStep();
+        if (message.endsWith("...")) {
+          lastStep = add("step", [`$ ${message}`]);
+          lastStep.dataset.open = "1"; // running until the next step: then it gets its "ok"
+        } else {
+          add("step done", [`$ ${message}`]); // arrives finished, with its count or "OK"
+        }
+        tick();
+      },
+      notice(message) {
+        lastNews = Date.now();
+        add("notice", [`! ${message}`]);
+        tick();
+      },
+      done(message) {
+        closeStep();
+        stop();
+        add("step done", [`$ ${message} `, el("span", { class: "ok", text: "ok" })]);
+      },
+      fail(error, actions) {
+        if (!lines.isConnected) open();
+        lastStep = null; // a step still running is where it failed: it gets no "ok"
+        stop();
+        add("err", [`✗ ${error.message}`]);
+        const hint = HINTS[error.code];
+        if (hint) add("hint", [`→ ${hint}`]);
+        add("actions", actions);
+      },
+      stop,
+    };
+  }
 
   function build(root, onDone) {
-    let mode = "resume";
-    let picked = false;
+    let file = null;
+    let running = false;
 
     const title = el("h1", { id: "up-title", text: "Scan your resume against real jobs" });
-    const lede = el("p", { class: "lede", text: "Drop a resume to rank job matches and see the skill gaps. Demo mode uses mock data and reads nothing." });
+    const lede = el("p", {
+      class: "lede",
+      text: "Upload your resume to rank it against job postings and see your skill gaps. " +
+        "Your resume is processed in memory and never stored.",
+    });
 
-    const tabResume = el("button", { class: "tab", role: "tab", "aria-selected": "true", text: "Resume" });
-    const tabJd = el("button", { class: "tab", role: "tab", "aria-selected": "false", text: "Paste job description" });
-    const tabs = el("div", { class: "tabs", role: "tablist" }, [tabResume, tabJd]);
-
-    const prompt = el("div", { class: "prompt", text: "> drop resume.pdf here or click to browse" });
-    const hint = el("div", { class: "hint", text: "PDF or DOCX · processed in memory only" });
-    const input = el("input", { type: "file", accept: ".pdf,.docx,.txt" });
+    const prompt = el("div", { class: "prompt", text: "> drop your resume here or click to browse" });
+    const hint = el("div", { class: "hint", text: "PDF, DOCX or .txt · up to 5 MB" });
+    const input = el("input", { type: "file", accept: ".pdf,.docx,.txt", "aria-label": "Resume file" });
     const zone = el("label", { class: "dropzone", tabindex: "0" }, [prompt, hint, input]);
 
-    const jd = el("textarea", { class: "jd hidden", placeholder: "Paste a job description...", "aria-label": "Job description" });
+    const jd = el("textarea", {
+      class: "jd", id: "jd-text", "aria-label": "Job description to target",
+      placeholder: "Paste the job description: its title on the first line, then the requirements.",
+    });
+    const counter = el("span", { class: "counter", "aria-live": "polite" });
+    const jdBox = el("div", { class: "jd-box hidden", id: "jd-box" }, [
+      jd,
+      el("div", { class: "jd-foot" }, [
+        el("span", { class: "hint", text: "It shows as its own match, at the top of the results." }), counter,
+      ]),
+    ]);
+    const jdToggle = el("button", {
+      class: "jd-toggle", type: "button", "aria-expanded": "false", "aria-controls": "jd-box",
+    }, ["+ Target a specific job ", el("span", { class: "opt", text: "optional" })]);
 
-    const run = el("button", { class: "btn", text: "Run scan" });
-    const demo = el("button", { class: "btn ghost", text: "Use sample data", style: "margin-left:8px" });
-    const log = el("div", { class: "log panel hidden", "aria-live": "polite" });
+    const run = el("button", { class: "btn", type: "button", text: "Run scan" });
+    const sample = el("button", { class: "btn ghost", type: "button", text: "Use sample data" });
+    const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
+    const logPanel = el("div", { class: "log panel hidden" });
+    const log = makeLog(logPanel);
 
+    function jdText() {
+      return jdBox.classList.contains("hidden") ? "" : jd.value.trim();
+    }
+    function jdTooLong() {
+      return jdText().length > MAX_JD_CHARS;
+    }
     function refresh() {
-      run.disabled = mode === "resume" ? !picked : !jd.value.trim();
+      const n = jd.value.trim().length;
+      counter.textContent = `${n.toLocaleString("en-US")} / ${MAX_JD_CHARS.toLocaleString("en-US")}`;
+      counter.classList.toggle("over", n > MAX_JD_CHARS);
+      run.disabled = running || !file || jdTooLong();
+      sample.disabled = running;
+      input.disabled = jd.disabled = jdToggle.disabled = running;
+      zone.classList.toggle("disabled", running);
+      zone.setAttribute("aria-disabled", String(running));
     }
-    function setMode(m) {
-      mode = m;
-      tabResume.setAttribute("aria-selected", String(m === "resume"));
-      tabJd.setAttribute("aria-selected", String(m === "jd"));
-      zone.classList.toggle("hidden", m !== "resume");
-      jd.classList.toggle("hidden", m !== "jd");
-      refresh();
-    }
-    tabResume.addEventListener("click", () => setMode("resume"));
-    tabJd.addEventListener("click", () => setMode("jd"));
-    jd.addEventListener("input", refresh);
 
-    function pick(file) {
-      picked = !!file;
-      prompt.textContent = file ? "> file loaded" : "> drop resume.pdf here or click to browse";
-      refresh();
+    function button(text, action, cls) {
+      return el("button", { class: `mini ${cls || ""}`, type: "button", text, onclick: action });
     }
-    input.addEventListener("change", () => pick(input.files[0]));
-    zone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
-    ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("over"); }));
-    ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("over"); }));
-    zone.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+    function showError(error) {
+      const code = error.code || "internal";
+      const actions = [];
+      if (FILE_CODES.has(code)) {
+        actions.push(button("Choose another file", () => input.click(), "primary"));
+      } else {
+        const again = button("Try again", () => start(), "primary");
+        actions.push(again);
+        if (code === "rate_limited" && error.retryAfter > 0) countdown(again, error.retryAfter);
+      }
+      if (SAMPLE_CODES.has(code)) actions.push(button("Use sample data", useSample));
+      log.fail(error, actions);
+      actions[0].focus();
+    }
+    function countdown(btn, seconds) {
+      let left = Math.ceil(seconds);
+      btn.disabled = true;
+      const show = () => { btn.textContent = left > 0 ? `Try again in ${left}s` : "Try again"; };
+      show();
+      const timer = setInterval(() => {
+        left -= 1;
+        show();
+        if (left <= 0) { clearInterval(timer); btn.disabled = false; }
+      }, 1000);
+    }
+
+    function pick(chosen) {
+      if (!chosen || running) return;
+      const problem = checkFile(chosen);
+      if (problem) {
+        file = null;
+        prompt.textContent = "> drop your resume here or click to browse";
+        refresh();
+        log.open();
+        showError(problem);
+        return;
+      }
+      file = chosen;
+      prompt.textContent = `> ${chosen.name} · ${size(chosen.size)} loaded`;
+      logPanel.classList.add("hidden");
+      refresh();
+      run.focus();
+    }
 
     async function start() {
-      run.disabled = demo.disabled = true;
-      clear(log).classList.remove("hidden");
-      const delay = reducedMotion() ? 0 : 420;
-      for (const step of STEPS) {
-        const line = el("div", { class: "line", text: `$ ${step}...` });
-        log.append(line);
-        await new Promise((r) => setTimeout(r, delay));
-        line.className = "line done";
-        line.replaceChildren(`$ ${step}... `, el("span", { class: "ok", text: "ok" }));
+      if (running || !file) return;
+      const sent = jdText();
+      running = true;
+      refresh();
+      log.start();
+      log.step(`uploading resume (${size(file.size)})...`);
+      try {
+        const result = await analyze(file, sent, { step: log.step, notice: log.notice });
+        if (!result.matches.length) {
+          throw new ApiError("No job could be scored: none of them lists a skill found on your resume.", "no_matches");
+        }
+        log.done(`done: ${result.matches.length} ${result.matches.length === 1 ? "job" : "jobs"} ranked`);
+        await pause();
+        onDone(result, { live: true, jdSent: Boolean(sent) });
+      } catch (e) {
+        running = false;
+        refresh();
+        showError(e instanceof ApiError ? e : new ApiError("Something went wrong in the page. Try again.", "internal"));
       }
-      await new Promise((r) => setTimeout(r, delay));
-      onDone();
     }
+
+    async function useSample() {
+      if (running) return;
+      running = true;
+      refresh();
+      log.start();
+      log.step("loading sample data...");
+      try {
+        const data = await loadMock();
+        log.done("done: sample results");
+        await pause();
+        onDone(data, { live: false, jdSent: false });
+      } catch (e) {
+        running = false;
+        refresh();
+        showError(e instanceof ApiError ? e : new ApiError("Could not load the sample data. Try again.", "internal"));
+      }
+    }
+
+    input.addEventListener("change", () => { pick(input.files[0]); input.value = ""; });
+    zone.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !running) { e.preventDefault(); input.click(); }
+    });
+    ["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => {
+      e.preventDefault();
+      if (!running) zone.classList.add("over");
+    }));
+    ["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("over"); }));
+    zone.addEventListener("drop", (e) => pick(e.dataTransfer.files[0]));
+    jdToggle.addEventListener("click", () => {
+      const open = jdBox.classList.toggle("hidden") === false;
+      jdToggle.setAttribute("aria-expanded", String(open));
+      jdToggle.firstChild.textContent = open ? "− Target a specific job " : "+ Target a specific job ";
+      if (open) jd.focus();
+      refresh();
+    });
+    jd.addEventListener("input", refresh);
     run.addEventListener("click", start);
-    demo.addEventListener("click", start);
+    sample.addEventListener("click", useSample);
 
     root.append(
       el("div", { class: "label" }, ["[ ", el("b", { text: "INPUT" }), " ]"]),
-      title, lede, tabs, zone, jd, el("div", {}, [run, demo]), log
+      title, lede,
+      el("div", { class: "label field" }, ["[ ", el("b", { text: "RESUME" }), " ] required"]),
+      zone,
+      jdToggle, jdBox,
+      el("div", { class: "buttons" }, [run, sample, sampleHint]),
+      logPanel
     );
-    setMode("resume");
+    refresh();
   }
 
-  function reset(root) {
-    clear(root);
-  }
-
-  window.SS = Object.assign(window.SS || {}, { buildUpload: build, resetUpload: reset });
+  window.SS = Object.assign(window.SS || {}, { buildUpload: build });
 })();
