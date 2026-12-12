@@ -138,7 +138,8 @@ def gemini(monkeypatch):
 
     genai = ModuleType("google.genai")
     genai.Client = client
-    genai.types = SimpleNamespace(GenerateContentConfig=lambda **kw: kw, HttpOptions=lambda **kw: kw)
+    genai.types = SimpleNamespace(GenerateContentConfig=lambda **kw: kw, HttpOptions=lambda **kw: kw,
+                                  ThinkingConfig=lambda **kw: kw)
     google = ModuleType("google")
     google.genai = genai
     monkeypatch.setitem(sys.modules, "google", google)
@@ -159,9 +160,54 @@ def test_gemini_error_message_reaches_the_caller_without_the_key(gemini):
     key = config.GEMINI_API_KEY
     gemini.outcomes["gemini-main"] = [GoogleError(400, f"API key not valid. Please pass a valid API key. ({key})")]
     with pytest.raises(llm.LLMError) as exc:
-        llm.generate_json("TITLE: Data Analyst", Skills, fast=True)
+        llm.generate_json("TITLE: Data Analyst", Skills)
     assert str(exc.value) == "Gemini request failed (GoogleError, HTTP 400)"
     assert exc.value.provider_message == "API key not valid. Please pass a valid API key. (<key>)"
+
+
+def test_gemini_extracts_skills_with_the_fast_model_thinking_little(gemini):
+    gemini.outcomes["gemini-fast"] = [OK]
+    gemini.outcomes["gemini-main"] = [OK]
+    llm.generate_json("p", Skills, fast=True)
+    llm.generate_json("p", Skills)  # bullet rewrites: the main model, at its own thinking level
+    assert gemini.models == ["gemini-fast", "gemini-main"]
+    assert gemini.configs[0]["thinking_config"] == {"thinking_level": "MINIMAL"}
+    assert "thinking_config" not in gemini.configs[1]
+
+
+def test_a_busy_fast_model_falls_back_to_the_main_model_thinking_low(gemini, sleeps, heard, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")  # for rewrites only
+    gemini.outcomes["gemini-fast"] = [busy(503) for _ in range(5)]
+    gemini.outcomes["gemini-main"] = [OK]
+    llm.generate_json("p", Skills, fast=True)
+    assert gemini.models == ["gemini-fast"] * 5 + ["gemini-main"]
+    assert gemini.configs[-1]["thinking_config"] == {"thinking_level": llm.FALLBACK_THINKING.upper()}
+    assert heard[-1].message == "Gemini still busy, using fallback model gemini-main..."
+
+
+def test_with_no_thinking_level_set_the_fast_model_keeps_its_default(gemini, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_THINKING_FAST", "")
+    gemini.outcomes["gemini-fast"] = [OK]
+    llm.generate_json("p", Skills, fast=True)
+    assert "thinking_config" not in gemini.configs[0]
+
+
+def test_a_fast_model_that_is_the_main_model_has_no_fallback_and_its_own_level(gemini, sleeps, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_MODEL_FAST", "gemini-main")
+    monkeypatch.setattr(config, "GEMINI_THINKING_FAST", "low")
+    gemini.outcomes["gemini-main"] = [busy(503) for _ in range(5)]
+    with pytest.raises(llm.LLMError):
+        llm.generate_json("p", Skills, fast=True)
+    assert gemini.models == ["gemini-main"] * 5
+    assert {c["thinking_config"]["thinking_level"] for c in gemini.configs} == {"LOW"}
+
+
+def test_an_unknown_thinking_level_is_refused_before_any_request(gemini, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_THINKING_FAST", "lowest")
+    with pytest.raises(llm.LLMError) as exc:
+        llm.generate_json("p", Skills, fast=True)
+    assert "GEMINI_THINKING_FAST" in str(exc.value) and not exc.value.transient
+    assert gemini.models == []
 
 
 def test_gemini_requests_have_a_timeout(gemini):
@@ -260,7 +306,8 @@ def test_other_transient_errors_are_retried_but_not_sent_to_the_fallback(gemini,
 def test_model_id_names_the_provider_and_model(monkeypatch):
     assert llm.model_id(fast=True) == "mock"
     monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
-    assert llm.model_id(fast=True) == "gemini:gemini-main"
+    assert llm.model_id(fast=True) == "gemini:gemini-fast"
+    assert llm.model_id() == "gemini:gemini-main"
     monkeypatch.setattr(config, "LLM_PROVIDER", "claude")
     monkeypatch.setattr(config, "CLAUDE_MODEL_FAST", "claude-fast")
     assert llm.model_id(fast=True) == "claude:claude-fast"

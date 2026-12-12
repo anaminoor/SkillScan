@@ -85,7 +85,9 @@ def test_request_key_changes_with_the_posting_provider_and_model(monkeypatch):
     assert key != job_skills.request_key("Dev", POSTING + "- Go\n")
     monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
     gemini = job_skills.request_key("Dev", POSTING)
-    monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-other")
+    monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-other")  # rewrites bullets: not the key's model
+    assert job_skills.request_key("Dev", POSTING) == gemini
+    monkeypatch.setattr(config, "GEMINI_MODEL_FAST", "gemini-other-lite")  # extracts the skills
     assert len({key, gemini, job_skills.request_key("Dev", POSTING)}) == 3
 
 

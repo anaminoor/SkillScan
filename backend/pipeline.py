@@ -27,7 +27,7 @@ MAX_TITLE_CHARS = 80
 
 DEADLINE = Notice(code="deadline", message="The AI took too long to answer, so the analysis finished without it. "
                                            "Try again in a few minutes.")
-FALLBACK_MODEL = Notice(code="fallback_model", message="The main AI model was busy, so a lighter one was tried.")
+FALLBACK_MODEL = Notice(code="fallback_model", message="An AI model was busy, so a fallback model was tried.")
 FAILED = {"code": "internal", "error": "Something went wrong during the analysis. Try again."}
 
 Event = tuple[str, object]  # ("step" | "notice", {"message": str}), ("result", AnalysisResult) or ("error", dict)

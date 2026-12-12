@@ -16,7 +16,13 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 CLAUDE_MODEL_FAST = os.getenv("CLAUDE_MODEL_FAST", "claude-haiku-5-5")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+# Gemini: GEMINI_MODEL rewrites bullets; GEMINI_MODEL_FAST, a Flash-Lite model, extracts skills
+# from resumes and job postings, falling back to GEMINI_MODEL if it stays busy.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL_FAST = os.getenv("GEMINI_MODEL_FAST", "").strip() or "gemini-3.5-flash-lite"
+# How much GEMINI_MODEL_FAST thinks: minimal, low, medium or high, as that model supports
+# (gemini-3.8-flash has no "minimal"); empty leaves the model's own default.
+GEMINI_THINKING_FAST = os.getenv("GEMINI_THINKING_FAST", "minimal").strip().lower()
 # Optional: tried once when GEMINI_MODEL stays overloaded or rate-limited after retries.
 GEMINI_MODEL_FALLBACK = os.getenv("GEMINI_MODEL_FALLBACK", "").strip()
 # A relative CHROMA_PATH is relative to the project, not to wherever a script is run from.
@@ -38,4 +44,4 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o
 # Analyses one client IP may start per minute; 0 turns the limit off.
 RATE_LIMIT_PER_MINUTE = int(_number("RATE_LIMIT_PER_MINUTE", 5))
 # Seconds one analysis may take before it finishes without the LLM.
-ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 90)
+ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 120)

@@ -3,10 +3,14 @@
 parser.py and analyzer.py call generate_json() and never touch a provider SDK.
 The provider is chosen by LLM_PROVIDER in .env: "claude", "gemini" or "mock".
 
+Fast requests (skill extraction) go to CLAUDE_MODEL_FAST or GEMINI_MODEL_FAST, the
+others (bullet rewrites) to CLAUDE_MODEL or GEMINI_MODEL. Gemini's fast model thinks
+as little as GEMINI_THINKING_FAST says.
+
 Gemini requests that fail for a passing reason (overloaded, rate-limited, timed
-out) are retried with exponential backoff, then tried once on GEMINI_MODEL_FALLBACK
-if one is set. Failures that waiting cannot fix (a bad request, key or model name)
-are never retried.
+out) are retried with exponential backoff, then tried once on a fallback model:
+GEMINI_MODEL for fast requests, GEMINI_MODEL_FALLBACK (if set) for the others.
+Failures that waiting cannot fix (a bad request, key or model name) are never retried.
 
 A caller can be told about retries and the fallback as they happen (listening), and
 can give its LLM calls a time budget (budget): once it is spent, calls fail at once
@@ -297,11 +301,31 @@ class ClaudeProvider:
             raise _failure("Claude", e, prompt) from None
 
 
+# Gemini's thinking levels (the API's thinking_level). The docs list "low" for every Gemini 3
+# model, so it is the level for GEMINI_MODEL when it stands in for the fast model.
+THINKING_LEVELS = ("minimal", "low", "medium", "high", "xhigh")
+FALLBACK_THINKING = "low"
+
+
+def _gemini_route(fast: bool) -> tuple[str, str, dict[str, str]]:
+    """(model, fallback model, thinking level by model) for a request. A model missing from the
+    levels keeps its own default."""
+    if not fast:
+        return config.GEMINI_MODEL, config.GEMINI_MODEL_FALLBACK, {}
+    level = config.GEMINI_THINKING_FAST
+    if level and level not in THINKING_LEVELS:
+        raise LLMError(f"GEMINI_THINKING_FAST must be empty or one of: {', '.join(THINKING_LEVELS)}")
+    levels = {config.GEMINI_MODEL_FAST: level} if level else {}
+    if config.GEMINI_MODEL != config.GEMINI_MODEL_FAST:
+        levels[config.GEMINI_MODEL] = FALLBACK_THINKING
+    return config.GEMINI_MODEL_FAST, config.GEMINI_MODEL, levels
+
+
 class GeminiProvider:
     def complete_json(self, prompt: str, schema: type[BaseModel], fast: bool) -> str:
-        # `fast` is ignored: GEMINI_MODEL is already a Flash model.
         if not config.GEMINI_API_KEY:
             raise LLMError("GEMINI_API_KEY is not set")
+        model, fallback, levels = _gemini_route(fast)
         try:
             from google import genai
             from google.genai import types
@@ -327,10 +351,12 @@ class GeminiProvider:
             # Within a budget, a request may not outlast it.
             limit = {} if left is None else {"http_options": types.HttpOptions(
                 timeout=int(max(1.0, min(REQUEST_TIMEOUT, left)) * 1000))}
-            request = types.GenerateContentConfig(**settings, **limit)
+            level = levels.get(model)
+            thinking = {"thinking_config": types.ThinkingConfig(thinking_level=level.upper())} if level else {}
+            request = types.GenerateContentConfig(**settings, **limit, **thinking)
             return client.models.generate_content(model=model, contents=prompt, config=request).text or ""
 
-        return _with_retries("Gemini", call, config.GEMINI_MODEL, config.GEMINI_MODEL_FALLBACK, prompt)
+        return _with_retries("Gemini", call, model, fallback, prompt)
 
 
 # Canned responses for the mock provider, keyed by pydantic schema class name.
@@ -377,7 +403,7 @@ def model_id(fast: bool = False) -> str:
     if name == "claude":
         return f"claude:{config.CLAUDE_MODEL_FAST if fast else config.CLAUDE_MODEL}"
     if name == "gemini":
-        return f"gemini:{config.GEMINI_MODEL}"
+        return f"gemini:{config.GEMINI_MODEL_FAST if fast else config.GEMINI_MODEL}"
     return name
 
 

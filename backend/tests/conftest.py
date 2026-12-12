@@ -15,6 +15,8 @@ def mock_llm(monkeypatch):
     monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "")
     monkeypatch.setattr(config, "GEMINI_API_KEY", "")
     monkeypatch.setattr(config, "GEMINI_MODEL", "gemini-main")
+    monkeypatch.setattr(config, "GEMINI_MODEL_FAST", "gemini-fast")
+    monkeypatch.setattr(config, "GEMINI_THINKING_FAST", "minimal")
     monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "")
     monkeypatch.setattr(llm, "_sleep", refuse)
     llm.clear_mock_responses()

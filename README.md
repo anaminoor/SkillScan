@@ -33,6 +33,8 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
   first and labelled [ YOUR JOB ].
 - **Notices**: a small banner says when a result was made without the AI (skills by keyword,
   bullets as written, time limit reached) or with the fallback model.
+- **Phone-sized screens**: the selected job's overview and radar come first, and the job list
+  shows its top 3 until you tap "Show all".
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
@@ -65,7 +67,7 @@ Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
 | `mock` (default) | nothing | Returns canned JSON; used by the tests and the demo. |
-| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL`; optional `GEMINI_MODEL_FALLBACK` | Use a Flash model, such as `gemini-3.8-flash`, and a Flash-Lite model as the fallback. Read [Privacy](#privacy) before using the free tier. |
+| `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL`; optional `GEMINI_MODEL_FAST`, `GEMINI_THINKING_FAST`, `GEMINI_MODEL_FALLBACK` | A Flash model (`GEMINI_MODEL`, such as `gemini-3.8-flash`) rewrites bullets. A Flash-Lite model (`GEMINI_MODEL_FAST`, `gemini-3.5-flash-lite` by default) extracts skills, thinking as little as `GEMINI_THINKING_FAST` says (`minimal` by default). Read [Privacy](#privacy) before using the free tier. |
 | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
 
 A value in `.env` beats an environment variable of the same name, so an old key set in your
@@ -102,7 +104,10 @@ on your machine and makes no LLM call.
 
 Seeding also extracts each job's required skills, with an importance of high,
 medium or low, and stores them with the job. That is one LLM call per job (46 for
-the sample set). A job the LLM cannot read falls back to keyword matching.
+the sample set), to the fast model (`CLAUDE_MODEL_FAST` or `GEMINI_MODEL_FAST`), the
+same one that reads a resume or a pasted job. A job the LLM cannot read falls back
+to keyword matching. Stored skills are keyed by model, so after a change of fast
+model a new run asks again rather than reuse the old model's answers.
 
 - `--no-llm` uses keyword matching only.
 - `--delay 7` pauses between calls, to stay under a rate limit.
@@ -110,8 +115,8 @@ the sample set). A job the LLM cannot read falls back to keyword matching.
 
 When Gemini is busy (HTTP 429 or 503, or a timeout), a call is retried up to 4
 times, waiting about 2, 4, 8 and 16 seconds, or longer if Google asks for it. If
-the model is still overloaded or rate-limited, `GEMINI_MODEL_FALLBACK` is tried
-once. A job that still fails is skipped for now and keeps keyword skills; after 3
+the model is still overloaded or rate-limited, its fallback is tried once:
+`GEMINI_MODEL` for skill extraction, `GEMINI_MODEL_FALLBACK` (if set) for rewrites. A job that still fails is skipped for now and keeps keyword skills; after 3
 such jobs in a row, the rest of the run is skipped too. Errors that waiting cannot
 fix (HTTP 400, 401, 403 or 404: a bad key or model name) are not retried, and
 after 3 in a row the run uses keyword matching only.
@@ -158,13 +163,19 @@ should know about how the result was made, each with a `code` and a `message`.
 |---|---|
 | `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. |
 | `rewrites_unavailable` | Bullets are shown as written. |
-| `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 90 by default) and finished without the LLM. |
-| `fallback_model` | Gemini's main model was busy or rate-limited, so `GEMINI_MODEL_FALLBACK` was tried. |
+| `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 120 by default) and finished without the LLM. |
+| `fallback_model` | A Gemini model stayed busy or rate-limited, so its fallback was tried (`GEMINI_MODEL` for skill extraction, `GEMINI_MODEL_FALLBACK` for rewrites). |
 
-An analysis makes two or three LLM calls: the resume's skills, the pasted job's
-skills (if any, at the same time), then the bullet rewrites. At busy times one
-Gemini call can take 15-60 seconds, so a run may reach the time limit before the
-rewrites; it then returns with its notices rather than failing.
+An analysis makes two to four LLM calls: the resume's skills and the pasted job's
+skills (if any), at the same time on the fast model, then the bullet rewrites on the
+main model (asked once more for any that came back unchanged). In testing,
+`gemini-3.5-flash-lite` read skills in about 2-6 seconds, where `gemini-3.8-flash`
+took 30 seconds or more at busy times; a whole analysis with a pasted job took
+about 18 seconds. A run that reaches the time limit still returns, with its notices.
+
+On Gemini's free tier, `gemini-3.8-flash` allowed 20 requests a day (the limit
+Google reported in December 2026). Once they are used, rewrites come from
+`GEMINI_MODEL_FALLBACK` until the quota resets, and the result says so.
 
 Send `Accept: text/event-stream` to get progress as server-sent events while it
 runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."),
@@ -257,4 +268,15 @@ original before using it.
 
 ## Screenshots
 
-_Coming soon. Images will go in `docs/screenshots/`._
+A live analysis of a fictional resume with Gemini, with a pasted job pinned first
+as [ YOUR JOB ]. The banner says the rewrites came from the fallback model that day.
+
+![Desktop results: ranked jobs with the pasted job first, the selected job's score, skills and radar, and its skill gaps](docs/screenshots/desktop-results.png)
+
+The live progress log, with a pasted job description to target:
+
+![Desktop upload screen: the resume loaded, a pasted job description and the progress log mid-run](docs/screenshots/desktop-progress.png)
+
+On a phone, the selected job comes first and the job list shows its top 3:
+
+<img src="docs/screenshots/mobile-results.png" width="320" alt="Phone results: the fallback notice, then the selected job's score, stats and skills">

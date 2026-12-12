@@ -27,7 +27,9 @@ and tailored bullet suggestions.
   google-genai); only llm.py does (a test enforces this).
 - Provider and models come from .env: LLM_PROVIDER (claude | gemini | mock).
   Claude: CLAUDE_MODEL for analysis, CLAUDE_MODEL_FAST (Haiku) for skill
-  extraction. Gemini: GEMINI_MODEL (a Flash model) for both.
+  extraction. Gemini: GEMINI_MODEL (a Flash model) for bullet rewrites,
+  GEMINI_MODEL_FAST (a Flash-Lite model, thinking GEMINI_THINKING_FAST) for skill
+  extraction.
 - Tests use the mock provider only: no API key, no network.
 - llm.py must never log prompts or responses, and its errors must not contain
   prompt or response text (prompts hold resume text).

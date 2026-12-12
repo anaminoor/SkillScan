@@ -31,6 +31,9 @@ Dark, techy, mission-control feel.
    with what to do next. "Use sample data" loads the mock results.
 2. Results dashboard: left = ranked job cards with match ring (0-100);
    center = skill radar chart (Chart.js); right = tabs GAPS / MATCHED / BULLETS.
+   In one column (720px and narrower) the selected job's overview and radar
+   come first, then the job list showing its top 3 with a "Show all" toggle;
+   picking a job scrolls back up to its overview.
 3. Diff view: resume vs JD split pane, matched phrases green, missing
    requirements underlined red.
 4. Bullet rewriter: original (dim) vs suggested (bright), copy button,

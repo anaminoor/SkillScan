@@ -28,6 +28,20 @@ def gemini_key_seen(project: Path, ambient: str) -> str:
     return run.stdout.strip()
 
 
+def test_defaults_when_nothing_is_set(tmp_path):
+    package = tmp_path / "backend"
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    shutil.copy(Path(config.__file__), package / "config.py")
+    names = ("ANALYZE_DEADLINE_SECONDS", "GEMINI_MODEL", "GEMINI_MODEL_FAST", "GEMINI_THINKING_FAST")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" and k not in names}
+    run = subprocess.run(
+        [sys.executable, "-c", f"from backend import config; print([getattr(config, n) for n in {names!r}])"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, check=True,
+    )
+    assert run.stdout.strip() == str([120.0, "gemini-3.8-flash", "gemini-3.5-flash-lite", "minimal"])
+
+
 def test_env_file_beats_an_ambient_variable(tmp_path):
     (tmp_path / ".env").write_text("GEMINI_API_KEY=from-env-file\n", encoding="utf-8")
     assert gemini_key_seen(tmp_path, ambient="from-environment") == "from-env-file"

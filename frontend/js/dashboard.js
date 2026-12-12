@@ -1,7 +1,12 @@
 /* Results dashboard: notices | ranked cards | overview | GAPS / MATCHED / BULLETS tabs | diff. */
 (function () {
-  const { el, clear, ring, buildRadar, buildDiff, buildBullets, PASTED_JOB_ID } = window.SS;
+  const { el, clear, ring, buildRadar, buildDiff, buildBullets, reducedMotion, PASTED_JOB_ID } = window.SS;
   let activeRadar = null;
+
+  // One column (as in app.css): the selected job's overview and radar come first, and the job
+  // list shows its top LIST_TOP until "show all".
+  const NARROW = window.matchMedia("(max-width: 720px)");
+  const LIST_TOP = 3;
 
   const TABS = ["gaps", "matched", "bullets"];
   // Labels for the API's notice codes, and for the page's own "jd_unscored".
@@ -47,7 +52,17 @@
     let tab = "gaps";
     const decisions = {};
 
-    const cards = el("div", { class: "cards" });
+    const cards = el("div", { class: "cards", id: "cards" });
+    const more = data.matches.length - LIST_TOP;
+    const listToggle = more > 0 ? el("button", {
+      class: "btn ghost cards-toggle", type: "button", "aria-controls": "cards",
+      onclick: () => showAll(cards.classList.contains("collapsed")),
+    }) : null;
+    function showAll(all) {
+      cards.classList.toggle("collapsed", !all);
+      listToggle.setAttribute("aria-expanded", String(all));
+      listToggle.textContent = all ? `Show top ${LIST_TOP}` : `Show all ${data.matches.length} jobs`;
+    }
     const overview = el("div", { class: "overview panel" });
     const detail = el("div", { class: "detail panel" });
 
@@ -60,7 +75,11 @@
         const card = el("button", {
           class: "card fade-in", style: `animation-delay:${i * 50}ms`,
           "aria-pressed": String(i === selected),
-          onclick: () => { selected = i; render(); },
+          onclick: () => {
+            selected = i;
+            render();
+            if (NARROW.matches) overviewCol.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+          },
         }, [
           ring(m.score),
           el("div", {}, [
@@ -183,6 +202,9 @@
       renderDiff();
     }
 
+    const overviewCol = el("div", { class: "col-overview" }, [
+      el("div", { class: "col-head label", text: "[ OVERVIEW ]" }), overview, radarPanel,
+    ]);
     const yours = data.matches.some(isYours);
     const ranked = data.matches.length - (yours ? 1 : 0);
     const notices = [...(data.notices || [])];
@@ -195,13 +217,14 @@
       ]),
       banner(notices),
       el("div", { class: "dash" }, [
-        el("div", {}, [el("div", { class: "col-head label", text: "[ RANKED MATCHES ]" }), cards]),
-        el("div", {}, [el("div", { class: "col-head label", text: "[ OVERVIEW ]" }), overview, radarPanel]),
+        el("div", { class: "col-cards" }, [el("div", { class: "col-head label", text: "[ RANKED MATCHES ]" }), cards, listToggle]),
+        overviewCol,
         el("div", { class: "col-detail" }, [el("div", { class: "col-head label", text: "[ ANALYSIS ]" }), detail]),
       ]),
       diffSlot
     );
     buildCards();
+    if (listToggle) showAll(false);
     render();
   }
 
