@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+import backend
 from backend.main import app
 
 client = TestClient(app)
@@ -36,8 +37,17 @@ def test_frontend_assets_are_served():
 
     html = client.get("/").text
     assert "SKILLSCAN" in html.upper()
-    for path in re.findall(r'(?:src|href)="((?:js|css|vendor)/[^"]+)"', html):
+    paths = re.findall(r'(?:src|href)="((?:js|css|vendor|assets)/[^"]+)"', html)
+    assert "assets/favicon.svg" in paths and "assets/logo-full.svg" in paths
+    for path in paths:
         assert client.get("/" + path).status_code == 200, path
+
+
+def test_logos_are_served_as_svg_images():
+    """An <img> shows an SVG only when it is served as image/svg+xml."""
+    for name in ("logo-full", "logo-mark", "favicon"):
+        r = client.get(f"/assets/{name}.svg")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("image/svg+xml"), name
 
 
 def test_mock_diff_phrases_exist_in_texts():
@@ -498,3 +508,42 @@ def test_a_failed_warm_up_does_not_stop_the_server(monkeypatch, caplog):
     with TestClient(main.create_app()) as started:
         assert started.get("/api/health").json() == {"status": "ok"}
     assert "warming up failed (RuntimeError)" in caplog.text
+
+
+# ---------------------------------------------------------------- status
+
+def test_status_reports_the_backend_without_secrets(index, monkeypatch):
+    monkeypatch.setattr(config, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "sentinel-gemini-secret")
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sentinel-claude-secret")
+    monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "gemini-lite")
+    r = client.get("/api/status")
+    assert r.status_code == 200
+    assert r.json() == {
+        "status": "ok", "version": backend.__version__, "jobs_indexed": 2, "index": "ok", "provider": "gemini",
+        "models": {"main": "gemini-main", "fast": "gemini-fast", "fallback": "gemini-lite"},
+        "embedding_model": config.EMBEDDING_MODEL,
+    }
+    assert "sentinel" not in r.text and "secret" not in r.text and "key" not in r.text.lower()
+
+
+def test_status_names_no_models_for_the_mock_provider(index):
+    assert client.get("/api/status").json()["models"] == {}
+
+
+def test_status_still_answers_when_the_index_cannot_be_opened(monkeypatch):
+    def broken():
+        raise RuntimeError("no disk")
+
+    monkeypatch.setattr(main, "job_index", broken)
+    r = client.get("/api/status")
+    assert r.status_code == 200 and r.json()["index"] == "unavailable" and r.json()["jobs_indexed"] == 0
+
+
+def test_status_holds_no_resume_data_after_an_analysis(index):
+    llm_answers()
+    assert analyze(upload()).status_code == 200
+    text = client.get("/api/status").text
+    for line in RESUME.splitlines():
+        if len(line.strip()) > 8:
+            assert line.strip() not in text

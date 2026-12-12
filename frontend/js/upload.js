@@ -120,7 +120,9 @@
     };
   }
 
-  function build(root, onDone) {
+  /** hooks.busy(running), if given, hears when a scan starts and stops. */
+  function build(root, onDone, hooks) {
+    hooks = hooks || {};
     let file = null;
     let running = false;
 
@@ -172,6 +174,7 @@
       input.disabled = jd.disabled = jdToggle.disabled = running;
       zone.classList.toggle("disabled", running);
       zone.setAttribute("aria-disabled", String(running));
+      if (hooks.busy) hooks.busy(running);
     }
 
     function button(text, action, cls) {

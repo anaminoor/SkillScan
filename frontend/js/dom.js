@@ -47,5 +47,5 @@
     return wrap;
   }
 
-  window.SS = Object.assign(window.SS || {}, { el, clear, ring, reducedMotion });
+  window.SS = Object.assign(window.SS || {}, { el, clear, ring, svg, reducedMotion });
 })();

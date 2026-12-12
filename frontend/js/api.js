@@ -132,7 +132,24 @@
     }
   }
 
+  /** GET a small JSON resource (no resume data in it), as a promise shared by every page that asks. */
+  const shared = {};
+  function getJSON(path) {
+    if (!shared[path]) {
+      shared[path] = fetch(path).then((res) => {
+        if (!res.ok) throw new ApiError(`The server answered ${res.status}.`, "http_" + res.status, res.status);
+        return res.json();
+      }).catch((e) => {
+        delete shared[path]; // the next visit asks again
+        throw e instanceof ApiError ? e : new ApiError("Could not reach the server.", "network");
+      });
+    }
+    return shared[path];
+  }
+  const getStatus = () => getJSON("/api/status");
+  const getJobs = () => getJSON("/api/jobs");
+
   window.SS = Object.assign(window.SS || {}, {
-    analyze, loadMock, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
+    analyze, loadMock, getStatus, getJobs, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
   });
 })();

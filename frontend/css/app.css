@@ -50,15 +50,7 @@ button { font: inherit; color: inherit; }
 .chip.ok { color: var(--accent); border-color: rgba(0, 255, 156, 0.35); background: var(--accent-tint); }
 .chip.dim { color: var(--text-dim); }
 
-/* ---------- top bar ---------- */
-.top {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: var(--sp-3) var(--sp-5);
-  border-bottom: 1px solid var(--border);
-  background: rgba(10, 14, 20, 0.85);
-}
-.brand { font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.12em; }
-.brand span { color: var(--accent); text-shadow: 0 0 10px var(--accent-glow); }
+/* ---------- badge (LIVE / MOCK DATA) ---------- */
 .status {
   display: flex; align-items: center; gap: var(--sp-2);
   font-family: var(--font-mono); font-size: var(--fs-label);
@@ -71,10 +63,8 @@ button { font: inherit; color: inherit; }
 }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-#app { padding: var(--sp-5); max-width: 1500px; margin: 0 auto; }
-
 /* ---------- upload ---------- */
-.upload { max-width: 760px; margin: var(--sp-6) auto; }
+.upload { max-width: 760px; margin: 0 auto; }
 .upload h1 { font-size: var(--fs-h1); margin: var(--sp-2) 0 var(--sp-2); }
 .upload .lede { color: var(--text-dim); margin: 0 0 var(--sp-5); }
 
@@ -113,6 +103,7 @@ textarea.jd {
   padding: var(--sp-3); font-family: var(--font-mono); font-size: var(--fs-small);
 }
 textarea.jd:focus { border-color: var(--accent); outline: none; }
+::placeholder { color: var(--text-dim); opacity: 1; }
 
 .btn {
   margin-top: var(--sp-4); padding: var(--sp-2) var(--sp-5); cursor: pointer;

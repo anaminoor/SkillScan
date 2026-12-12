@@ -8,6 +8,9 @@ text/event-stream gets progress events as the analysis runs, then the result.
 At startup the job index is opened and the embedding model loaded, so the first
 analysis does not wait for them.
 
+GET /api/status and GET /api/jobs describe the backend and the indexed jobs; they hold
+no resume data and no keys.
+
 Privacy: uploads are read in memory only. Logs, progress events and error responses
 never contain resume text; the result returns the resume's own text and bullets to the
 person who sent them, for the diff view.
@@ -16,6 +19,7 @@ import asyncio
 import json
 import logging
 import math
+import mimetypes
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -26,11 +30,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import config, parser, pipeline, retriever
+from backend import __version__, config, llm, parser, pipeline, retriever
 from backend.ratelimit import RateLimiter
 from backend.uploads import UploadError, read_form
 
 log = logging.getLogger(__name__)
+
+# Windows takes MIME types from the registry, which can be wrong: an <img> shows an SVG only as image/svg+xml.
+mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("text/javascript", ".js")
 
 PARSE_STATUS = {"unsupported_type": 415, "too_large": 413}  # any other problem with the file is 422
 NO_RESUME = ('Upload your resume (PDF, DOCX or .txt) in the "resume" field. '
@@ -96,7 +104,7 @@ async def _stream(events: AsyncIterator[pipeline.Event]) -> AsyncIterator[str]:
 
 def create_app() -> FastAPI:
     _log_to_console()
-    app = FastAPI(title="SkillScan", lifespan=_lifespan)
+    app = FastAPI(title="SkillScan", version=__version__, lifespan=_lifespan)
     if config.CORS_ORIGINS:
         app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST"],
                            allow_headers=["Content-Type", "Accept"])
@@ -105,6 +113,27 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/api/status")
+    def status() -> dict:
+        """What the UI's status bar shows. Model names only: never a key, never resume data."""
+        jobs, index = 0, "ok"
+        try:
+            jobs = job_index().check()
+        except retriever.IndexMismatch:
+            index = "needs_rebuild"
+        except Exception as e:
+            log.warning("the job index could not be opened (%s)", type(e).__name__)
+            index = "unavailable"
+        return {
+            "status": "ok",
+            "version": __version__,
+            "jobs_indexed": jobs,
+            "index": index,
+            "provider": config.LLM_PROVIDER,
+            "models": llm.model_names(),
+            "embedding_model": config.EMBEDDING_MODEL,
+        }
 
     @app.get("/api/mock")
     def mock() -> dict:

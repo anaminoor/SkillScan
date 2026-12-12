@@ -396,6 +396,17 @@ class MockProvider:
 PROVIDERS: dict[str, type] = {"claude": ClaudeProvider, "gemini": GeminiProvider, "mock": MockProvider}
 
 
+def model_names() -> dict[str, str]:
+    """The provider's models by role ("main", "fast", "fallback"), for display. Names only."""
+    name = config.LLM_PROVIDER
+    if name == "claude":
+        return {"main": config.CLAUDE_MODEL, "fast": config.CLAUDE_MODEL_FAST}
+    if name == "gemini":
+        roles = {"main": config.GEMINI_MODEL, "fast": config.GEMINI_MODEL_FAST, "fallback": config.GEMINI_MODEL_FALLBACK}
+        return {role: model for role, model in roles.items() if model}
+    return {}
+
+
 def model_id(fast: bool = False) -> str:
     """The provider and main model generate_json would use, such as "gemini:gemini-3.8-flash",
     for keying stored results. A fallback model's answer counts as this model's."""
