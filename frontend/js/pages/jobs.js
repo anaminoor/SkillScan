@@ -1,7 +1,7 @@
 /* Jobs (#/jobs): every indexed job from GET /api/jobs, with search and role and skill filters.
    With a result in memory, the jobs it ranked show their score and link to their detail page. */
 (function () {
-  const { el, ring, store, label, getJobs, jobHref, byImportance } = window.SS;
+  const { el, ring, store, label, getJobs, jobHref, byImportance, motion } = window.SS;
 
   // Role families, read off the title. First match wins, so the order matters.
   const ROLES = [
@@ -177,6 +177,7 @@
         return;
       }
       build(root, data.jobs.map((j) => ({ ...j })));
+      motion.reveal(root); // the first tiles appear in turn; filtering later redraws at once
     }).catch(() => {
       root.removeAttribute("aria-busy");
       root.replaceChildren(el("div", { class: "load-error panel" }, [

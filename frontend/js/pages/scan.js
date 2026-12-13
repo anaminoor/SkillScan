@@ -27,6 +27,7 @@
       busy(now) {
         running = now;
         setBusy(now);
+        form.classList.toggle("running", now); // the scanning beam
       },
     });
     root.append(form);

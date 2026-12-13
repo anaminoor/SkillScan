@@ -32,13 +32,13 @@
       ]),
       el("div", { class: "tile panel" }, [
         label("AVERAGE SCORE"),
-        el("div", { class: "big" }, [String(avg), el("span", { class: "of", text: "/100" })]),
+        el("div", { class: "big" }, [el("span", { "data-count": String(avg), text: String(avg) }), el("span", { class: "of", text: "/100" })]),
         el("div", { class: "meter", "aria-hidden": "true" }, [el("i", { style: `width:${avg}%` })]),
         el("div", { class: "sub", text: `across ${plural(ms.length, "job")}` }),
       ]),
       el("div", { class: "tile panel" }, [
         label("JOBS RANKED"),
-        el("div", { class: "big", text: String(ms.length) }),
+        el("div", { class: "big" }, [el("span", { "data-count": String(ms.length), text: String(ms.length) })]),
         el("div", { class: "sub bands" }, [
           el("span", { class: "hi", text: `${strong} strong` }), " · ",
           el("span", { class: "mid", text: `${mid} partial` }), " · ",
@@ -59,11 +59,11 @@
     ]);
   }
 
-  function card(m, rank, i) {
+  function card(m, rank) {
     const missing = [...m.missing_skills].sort(byImportance);
     return el("li", {}, [
       el("a", {
-        class: `card job-card ${isYours(m) ? "yours" : ""}`, href: jobHref(m), style: `animation-delay:${Math.min(i, 12) * 40}ms`,
+        class: `card job-card ${isYours(m) ? "yours" : ""}`, href: jobHref(m),
         "aria-label": `${isYours(m) ? "Your job" : `Rank ${rank}`}: ${m.title} at ${m.company}, score ${m.score}`,
       }, [
         ring(m.score),
@@ -88,7 +88,7 @@
   function list(result) {
     const rankOf = ranks(result);
     const cards = el("ol", { class: "job-cards", id: "job-cards" },
-      result.matches.map((m, i) => card(m, rankOf.get(m.job_id), i)));
+      result.matches.map((m) => card(m, rankOf.get(m.job_id))));
     const n = result.matches.length;
     if (n <= LIST_TOP) return [cards];
     const toggle = el("button", { class: "btn ghost cards-toggle", type: "button", "aria-controls": "job-cards" });

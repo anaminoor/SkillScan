@@ -153,7 +153,7 @@
       class: "jd-toggle", type: "button", "aria-expanded": "false", "aria-controls": "jd-box",
     }, ["+ Target a specific job ", el("span", { class: "opt", text: "optional" })]);
 
-    const run = el("button", { class: "btn", type: "button", text: "Run scan" });
+    const run = el("button", { class: "btn primary", type: "button", text: "Run scan" });
     const sample = el("button", { class: "btn ghost", type: "button", text: "Use sample data" });
     const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
     const logPanel = el("div", { class: "log panel hidden" });

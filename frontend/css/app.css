@@ -1,21 +1,41 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { margin: 0; }
+html { scrollbar-color: #2b3544 var(--bg); }
 
 body {
   min-height: 100vh;
   background-color: var(--bg);
-  /* faint grid + scanlines */
-  background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
-    linear-gradient(rgba(0, 255, 156, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 156, 0.035) 1px, transparent 1px);
-  background-size: auto, 40px 40px, 40px 40px;
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--fs-body);
-  line-height: 1.5;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+/* Fixed backdrop: a faint grid and scanlines, strongest at the top and fading out,
+   and a soft accent glow behind the navbar. */
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px),
+    linear-gradient(rgba(0, 255, 156, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 156, 0.045) 1px, transparent 1px);
+  background-size: auto, 40px 40px, 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 140% 90% at 50% 0%, #000 25%, rgba(0, 0, 0, 0.35) 70%, transparent 100%);
+  mask-image: radial-gradient(ellipse 140% 90% at 50% 0%, #000 25%, rgba(0, 0, 0, 0.35) 70%, transparent 100%);
+}
+body::after {
+  background:
+    radial-gradient(900px 420px at 78% -8%, rgba(0, 255, 156, 0.07), transparent 70%),
+    radial-gradient(700px 380px at 8% -12%, rgba(77, 171, 247, 0.045), transparent 70%);
+}
+
+::selection { background: rgba(0, 255, 156, 0.28); color: #fff; }
+.log, .diff-text { scrollbar-width: thin; }
+/* Numbers that count or change keep their width */
+.ring .num, .big, .stat .n, [data-count], .counter, .pos, .statusbar { font-variant-numeric: tabular-nums; }
 
 h1, h2, h3 { font-family: var(--font-mono); font-weight: 600; margin: 0; }
 button { font: inherit; color: inherit; }
@@ -34,9 +54,10 @@ button { font: inherit; color: inherit; }
 .label b { color: var(--accent); font-weight: 600; }
 
 .panel {
-  background: var(--surface);
+  background: var(--sheen), var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
 }
 
 .chip {
@@ -123,7 +144,8 @@ textarea.jd:focus { border-color: var(--accent); outline: none; }
   display: grid; grid-template-columns: 56px 1fr; gap: var(--sp-3); align-items: center;
   width: 100%; text-align: left; cursor: pointer;
   padding: var(--sp-3);
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--sheen), var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .card:hover { border-color: var(--text-dim); }
@@ -140,14 +162,12 @@ textarea.jd:focus { border-color: var(--accent); outline: none; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 5; }
 .ring .track { stroke: var(--border); }
+/* Drawn full; motion.css fills it as it comes into view. */
 .ring .fill {
   stroke: var(--ring-color, var(--accent)); stroke-linecap: round;
-  stroke-dasharray: var(--circ); stroke-dashoffset: var(--circ);
+  stroke-dasharray: var(--circ); stroke-dashoffset: var(--offset);
   filter: drop-shadow(0 0 3px var(--ring-color, var(--accent)));
 }
-.ring.animate .fill { animation: ring-fill var(--dur-ring) var(--ease) forwards; }
-.ring.static .fill { stroke-dashoffset: var(--offset); }
-@keyframes ring-fill { to { stroke-dashoffset: var(--offset); } }
 .ring .num {
   position: absolute; inset: 0; display: grid; place-items: center;
   font-family: var(--font-mono); font-weight: 700; font-size: 1rem; color: var(--text);
@@ -179,9 +199,6 @@ textarea.jd:focus { border-color: var(--accent); outline: none; }
 .bullet .sugg { color: var(--text); margin: 0 0 var(--sp-2); }
 .empty { color: var(--text-dim); font-family: var(--font-mono); font-size: var(--fs-small); padding: var(--sp-3); }
 
-/* entrance */
-.fade-in { animation: fade-in 0.35s var(--ease) both; }
-@keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

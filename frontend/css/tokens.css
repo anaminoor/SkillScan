@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;  /* native scrollbars, selects and date pickers in the dark */
+
   /* Palette (DESIGN.md) */
   --bg: #0a0e14;
   --surface: #11161f;
@@ -18,6 +20,10 @@
   --accent-tint: rgba(0, 255, 156, 0.08);
   --danger-tint: rgba(255, 83, 112, 0.08);
   --warn-tint: rgba(255, 180, 84, 0.08);
+
+  /* Depth: a faint top sheen and a soft, low shadow on panels (never heavy) */
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0, rgba(255, 255, 255, 0) 140px);
+  --shadow-1: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 12px 32px -16px rgba(0, 0, 0, 0.7);
 
   /* Typography */
   --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, Consolas, monospace;
@@ -44,7 +50,8 @@
   --page-max: 1320px;
   --hud-size: 14px;   /* corner bracket arm */
 
-  /* Motion */
+  /* Motion (DESIGN.md "Motion") */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-ring: 1.1s;
 }

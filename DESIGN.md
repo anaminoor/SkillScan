@@ -26,15 +26,54 @@ Disabled controls are the only exception, as WCAG allows.
 - Section headers carry a number: `[ 02 / HOW IT WORKS ]`
 
 ## Style rules
-- 1px borders, no heavy shadows; 4px radius
-- Faint grid and scanline background at very low opacity
+- 1px borders, 4px radius. Depth comes from a faint top sheen on panels and a soft,
+  low drop shadow; never heavy shadows
+- Background: a faint grid and scanlines, strongest at the top of the screen and
+  fading out, with a soft accent glow behind the navbar; fixed, so it never scrolls
 - HUD corner brackets (like the logo's viewfinder) on key panels only: the hero
-  radar, the scan console, the best-match summary, a job's score panel
+  radar, the scan console, the best-match summary, a job's score panel, the
+  privacy panel, the worked example, empty states
 - Glow only on active or important elements
-- Purposeful motion: radar sweep, ring fill, page fade/slide, typing log
-- `prefers-reduced-motion`: the radar stands still with its blips shown, rings
-  are drawn filled, pages swap without transitions, nothing scrolls smoothly
+- One filled accent button (dark text) per area for the main action ("Start scan",
+  "Run scan"); every other button is outlined
+- Native parts match the theme: `color-scheme: dark`, slim dark scrollbars, accent
+  text selection, tabular figures for every number that changes
 - Visible focus: 2px --info outline on every focusable element
+
+## Motion
+Motion shows what changed or leads the eye to one thing. Only the radar, the live
+dot, the two terminal cursors (home, status bar) and the scan beam loop.
+
+Tokens: `--ease-out` cubic-bezier(0.16, 1, 0.3, 1); 150 ms for hovers, 300 ms for
+page changes, 600 ms for reveals, 900 ms for count-ups; groups stagger by 60 ms,
+at most 8 steps (480 ms).
+
+- **Page change**: a thin accent bar sweeps under the navbar, and the new page
+  fades in, rising 8px.
+- **Reveal on scroll**: sections, panels and the items of a grid fade in and rise
+  16px when they enter the screen, once, staggered within what appears together.
+- **HUD lock-on**: a HUD panel's corner brackets close in from 10px out as it
+  appears, like a viewfinder focusing.
+- **Count-up**: scores, ring numbers and big figures count up from 0 as they
+  appear, in step with the ring filling; bars (the average meter, a roadmap
+  card's share bar) grow from the left. A section header's rule draws itself.
+- **Navbar**: the active-page underline slides to the new link; once the page
+  scrolls, the bar gains a shadow and an accent hairline.
+- **Hover** (mouse only): cards lift 2px and a faint accent spotlight follows the
+  pointer; buttons lift 1px and press down on click; light sweeps across the
+  filled button.
+- **Home**: the headline's two lines rise in turn, then the copy and the buttons;
+  the terminal line under the buttons types itself out; the radar's blips light
+  as the sweep first passes, then ping on each turn; the figures count up.
+- **Scan**: while a scan runs, a scanning beam passes down the console; new log
+  lines slide in.
+- **Job detail**: the skill radar grows from its centre when it comes into view.
+  Accepting a bullet pops the button.
+- **Toasts** slide in from the right, with a thin bar that runs down until the toast closes.
+- **Reduced motion** (`prefers-reduced-motion`): none of the above. Everything is
+  visible at once, numbers show their final value, rings are drawn filled, bars
+  are full, the radar stands still with its blips shown, pages swap without a
+  transition, nothing scrolls smoothly. Printing shows everything too.
 
 ## Brand
 - `frontend/assets/logo-full.svg` (mark + wordmark) in the navbar
@@ -80,8 +119,9 @@ Disabled controls are the only exception, as WCAG allows.
 ## Pages
 1. **Home**: hero with the logo mark, the tagline "Find the gap. Close it.",
    buttons "Start scan" and "Try sample data", and a large radar: CSS rings and
-   crosshair, a rotating sweep, blips lighting up as it passes (green = skill
-   found, red = gap). Then `[ 01 / HOW IT WORKS ]` (upload, scan, close the gap),
+   crosshair, a bezel of degree ticks, a rotating sweep, blips lighting up as it
+   passes (green = skill found, red = gap). Then the stats band,
+   `[ 01 / HOW IT WORKS ]` (upload, scan, close the gap),
    `[ 02 / FEATURES ]` (match score, skill radar, resume vs JD diff, honest
    bullet rewrites) and `[ 03 / PRIVACY ]` ("processed in memory, never stored").
 2. **Scan**: drop zone for the resume (required), "+ Target a specific job"
@@ -114,7 +154,11 @@ Disabled controls are the only exception, as WCAG allows.
 
 ## Components
 - **HUD panel** (`.panel.hud`): surface panel with four accent corner brackets.
-- **Section header** (`.section-head`): `[ 02 / FEATURES ]` label plus an h2.
+- **Section header** (`.section-head`): `[ 02 / FEATURES ]` label and a hairline
+  rule fading to the right, plus an h2.
+- **Stats band** (home): four figures in one panel, split by hairlines: jobs
+  indexed, closest jobs scored per scan, rewrite checks, resumes stored (0).
+- **Route bar**: a 2px accent bar under the navbar that sweeps once per page change.
 - **Match ring**: 0-100, green 70+, amber 45-69, red below; animated fill.
 - **Job card**: ring, rank, title, company, counts; hover lifts the border to
   --text-dim; the current one glows.

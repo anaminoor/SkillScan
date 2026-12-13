@@ -1,8 +1,9 @@
 /* The layout around every page: navbar (current link, LIVE / MOCK DATA badge, mobile menu),
    the footer status bar, keyboard shortcuts, toasts, and small builders the pages share. */
 (function () {
-  const { el, clear, store, router, getStatus, loadMock, ApiError } = window.SS;
+  const { el, clear, store, router, getStatus, loadMock, ApiError, motion } = window.SS;
 
+  const nav = document.querySelector(".nav");
   const links = document.getElementById("nav-links");
   const burger = document.querySelector(".burger");
   const mode = document.getElementById("mode");
@@ -22,10 +23,13 @@
     ]);
   }
 
-  /** [ 02 / FEATURES ] and an h2. */
+  /** [ 02 / FEATURES ] ——— and an h2. */
   function sectionHead(num, tag, title, text, id) {
     return el("div", { class: "section-head" }, [
-      el("div", { class: "label" }, ["[ ", el("b", { text: String(num).padStart(2, "0") }), ` / ${tag} ]`]),
+      el("div", { class: "label sh-label" }, [
+        el("span", {}, ["[ ", el("b", { text: String(num).padStart(2, "0") }), ` / ${tag} ]`]),
+        el("span", { class: "rule", "aria-hidden": "true" }),
+      ]),
       el("h2", { text: title, id }), text ? el("p", { text }) : null,
     ]);
   }
@@ -52,7 +56,9 @@
       opts.href ? el("a", { href: opts.href, text: opts.link || "Open", onclick: close }) : null,
       el("button", { class: "x", type: "button", "aria-label": "Dismiss", text: "×", onclick: close }),
     ]);
-    const timer = setTimeout(close, opts.timeout || 10000);
+    const life = opts.timeout || 10000;
+    node.style.setProperty("--life", `${life}ms`); // the bar that runs down until it closes
+    const timer = setTimeout(close, life);
     box.append(node);
   }
 
@@ -98,12 +104,46 @@
     target.focus();
   });
 
-  router.onRender((nav) => {
+  // The active-page underline slides from link to link (wide screens; the menu marks it otherwise).
+  const navInner = links.parentElement;
+  const ind = navInner.querySelector(".nav-ind");
+  navInner.classList.add("has-ind");
+  function placeIndicator() {
+    const a = links.querySelector("a[aria-current='page']");
+    if (!a || getComputedStyle(ind).display === "none") { ind.style.opacity = "0"; return; }
+    const box = navInner.getBoundingClientRect();
+    const r = a.getBoundingClientRect();
+    ind.style.width = `${r.width}px`;
+    ind.style.transform = `translate(${r.left - box.left}px, ${r.bottom - box.top - 2}px)`;
+    ind.style.opacity = "1";
+    if (!ind.classList.contains("ready")) requestAnimationFrame(() => ind.classList.add("ready"));
+  }
+  window.addEventListener("resize", placeIndicator);
+  if (document.fonts) document.fonts.ready.then(placeIndicator);
+
+  // Once the page scrolls, the navbar gains a shadow.
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { nav.classList.toggle("scrolled", window.scrollY > 8); ticking = false; });
+  }, { passive: true });
+
+  const routeBar = nav.querySelector(".route-bar");
+  let renders = 0;
+  router.onRender((current) => {
     setMenu(false);
     links.querySelectorAll("a[data-route]").forEach((a) => {
-      if (a.dataset.route === nav) a.setAttribute("aria-current", "page");
+      if (a.dataset.route === current) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    placeIndicator();
+    if (renders++ > 0) { // a page change, not the first load: the accent bar sweeps once
+      routeBar.classList.remove("go");
+      void routeBar.offsetWidth;
+      routeBar.classList.add("go");
+    }
+    motion.reveal(document.getElementById("view"));
   });
 
   store.subscribe((s) => {
@@ -131,7 +171,7 @@
     const models = s.models || {};
     const names = [...new Set([models.main, models.fast].filter(Boolean))].join(" / ");
     parts.push(sep(), el("span", {}, ["llm ", el("b", { text: s.provider }), names ? ` ${names}` : s.provider === "mock" ? " (sample answers)" : null]));
-    parts.push(sep(), el("span", { text: `v${s.version}` }));
+    parts.push(sep(), el("span", { text: `v${s.version}` }), el("span", { class: "cursor", "aria-hidden": "true" }));
     return parts;
   }
 

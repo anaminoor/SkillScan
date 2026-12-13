@@ -1,6 +1,9 @@
-/* Home (#/): hero with the radar, how it works, features, privacy. */
+/* Home (#/): hero with the radar, the stats band, how it works, features, privacy. */
 (function () {
-  const { el, ring, svg, sectionHead, getStatus, useSample, newScan } = window.SS;
+  const { el, ring, svg, sectionHead, getStatus, useSample, newScan, motion } = window.SS;
+
+  const CANDIDATES = 10; // the closest jobs a scan scores (backend/analyzer.py CANDIDATE_JOBS)
+  const REWRITE_CHECKS = 4; // the never-invent checks on every rewrite (About page)
 
   const SWEEP_S = 6; // one turn of the radar, as in pages.css
   // Blips: angle clockwise from the top, distance from the centre (0-1). ok = on the resume, gap = missing.
@@ -28,7 +31,7 @@
       el("div", {
         class: "scope", role: "img",
         "aria-label": "Radar sweep: green blips are skills found on a resume, red blips are skills a job still needs.",
-      }, [el("div", { class: "scope-grid" }), el("div", { class: "scope-sweep" }), ...blips, el("div", { class: "scope-core" })]),
+      }, [el("div", { class: "scope-grid" }), el("div", { class: "scope-ticks" }), el("div", { class: "scope-sweep" }), ...blips, el("div", { class: "scope-core" })]),
       el("div", { class: "scope-legend", "aria-hidden": "true" }, [
         el("span", {}, [el("i", { class: "ok" }), "skill found"]),
         el("span", {}, [el("i", { class: "gap" }), "gap to close"]),
@@ -36,18 +39,29 @@
     ]);
   }
 
+  /** The terminal line under the buttons: typed out once the job count is known (or after a second). */
+  function heroMeta() {
+    const base = "PDF, DOCX or .txt · no sign-up · nothing stored";
+    const said = el("span", { class: "visually-hidden" });
+    const shown = el("span", { "aria-hidden": "true" });
+    const write = (text) => {
+      said.textContent = text;
+      motion.typeOut(shown, `> ${text}`, 650);
+    };
+    const timeout = new Promise((r) => setTimeout(r, 1000));
+    Promise.race([getStatus().catch(() => null), timeout]).then((s) => {
+      write(s && s.index === "ok" && s.jobs_indexed ? `${s.jobs_indexed} jobs indexed · ${base}` : base);
+    });
+    return el("p", { class: "hero-meta" }, [said, shown]);
+  }
+
   function hero() {
-    const meta = el("p", { class: "hero-meta" }, ["> PDF, DOCX or .txt · no sign-up · nothing stored"]);
-    getStatus().then((s) => {
-      if (s.index === "ok" && s.jobs_indexed) {
-        meta.replaceChildren(`> ${s.jobs_indexed} jobs indexed · PDF, DOCX or .txt · no sign-up · nothing stored`);
-      }
-    }).catch(() => {});
+    const meta = heroMeta();
     return el("section", { class: "hero", "aria-labelledby": "hero-title" }, [
       el("div", { class: "hero-copy" }, [
         el("img", { class: "hero-mark", src: "assets/logo-mark.svg", alt: "", width: "128", height: "128" }),
         el("div", { class: "label" }, ["[ ", el("b", { text: "SKILL GAP RADAR" }), " ]"]),
-        el("h1", { id: "hero-title" }, ["Find the gap. ", el("span", { class: "accent", text: "Close it." })]),
+        el("h1", { id: "hero-title" }, [el("span", { text: "Find the gap. " }), el("span", { class: "accent", text: "Close it." })]),
         el("p", {
           class: "hero-lede",
           text: "SkillScan reads your resume, ranks it against real job postings, shows the skills each job " +
@@ -63,6 +77,26 @@
         el("div", { class: "scope-head label" }, [el("span", {}, ["[ ", el("b", { text: "SWEEP" }), " ]"]), el("span", { text: "contacts 7" })]),
         radarScope(),
       ]),
+    ]);
+  }
+
+  /** Four figures: jobs indexed (from the server), closest jobs scored, checks per rewrite, resumes stored. */
+  function statsBand() {
+    const jobs = el("span", { class: "band-num", text: "—" });
+    getStatus().then((s) => {
+      if (s.index !== "ok" || !s.jobs_indexed) return;
+      jobs.dataset.count = String(s.jobs_indexed);
+      jobs.textContent = String(s.jobs_indexed);
+      const item = jobs.closest(".band-item");
+      if (item && item.classList.contains("in")) motion.count(jobs); // already on screen: count now
+    }).catch(() => {});
+    const item = (num, tag, text) => el("div", { class: "band-item" }, [num, el("div", { class: "label" }, ["[ ", el("b", { text: tag }), " ]"]), el("p", { text })]);
+    const fixed = (n, cls) => el("span", { class: `band-num ${cls || ""}`, "data-count": String(n), text: String(n) });
+    return el("section", { class: "stats-band panel", "aria-label": "SkillScan in numbers" }, [
+      item(jobs, "JOBS INDEXED", "Job postings to rank against, each listing the skills it asks for."),
+      item(fixed(CANDIDATES), "SCORED PER SCAN", "The postings closest to your resume, plus one you paste."),
+      item(fixed(REWRITE_CHECKS), "REWRITE CHECKS", "No new numbers, skills or words, and you stay the subject."),
+      item(fixed(0, "zero"), "RESUMES STORED", "Read in memory for one analysis, then dropped."),
     ]);
   }
 
@@ -160,7 +194,7 @@
     title: "",
     nav: "home",
     render() {
-      return el("div", { class: "home" }, [hero(), howItWorks(), features(), privacy()]);
+      return el("div", { class: "home" }, [hero(), statsBand(), howItWorks(), features(), privacy()]);
     },
   };
 

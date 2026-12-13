@@ -44,7 +44,7 @@
             ]))),
             el("tfoot", {}, [el("tr", {}, [
               el("td", { text: "Total" }), el("td", { class: "imp-col" }), el("td", { class: "num", text: String(total) }),
-              el("td", { text: `${got} / ${total} × 100` }), el("td", { class: "num score", text: String(score) }),
+              el("td", { text: `${got} / ${total} × 100` }), el("td", { class: "num score", "data-count": String(score), text: String(score) }),
             ])]),
           ]),
           el("figcaption", { class: "sub", text: "Halves round up: 6 of 11 is 54.5, scored 55." }),

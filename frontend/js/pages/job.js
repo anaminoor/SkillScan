@@ -7,7 +7,7 @@
   let radar = null;
 
   function stat(n, text, tone) {
-    return el("div", { class: `stat ${tone}` }, [el("div", { class: "n", text: String(n) }), el("div", { class: "label", text })]);
+    return el("div", { class: `stat ${tone}` }, [el("div", { class: "n", "data-count": String(n), text: String(n) }), el("div", { class: "label", text })]);
   }
 
   function step(m, rank, dir) {

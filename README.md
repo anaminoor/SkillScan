@@ -45,8 +45,9 @@ Results live in the open tab's memory, shared by its pages; a page that needs th
 before a scan says "Run a scan first". A navbar (with a menu on phones), a footer
 status bar (backend, jobs indexed, AI provider and models, version) and keyboard
 shortcuts are on every page: `/` searches the jobs, `n` starts a new scan, `Esc`
-closes the menu. Motion stops when the system asks for reduced motion, and all
-text meets WCAG AA contrast.
+closes the menu. Sections and cards rise into view as you scroll, scores count up
+as their rings fill, and the active page's underline slides along the navbar; all
+of it stops when the system asks for reduced motion. All text meets WCAG AA contrast.
 
 - **Live progress log**: the server's real steps ("extracting skills... 16 found"), its retries and
   fallbacks, and a clock that keeps moving while the AI thinks. Errors show in the same log with

@@ -2,7 +2,7 @@
    weighted by importance (high 3, medium 2, low 1), with the skills you already have above them.
    Computed here, in the browser, from the result in memory. */
 (function () {
-  const { el, store, label, pageHead, emptyState, gapsAcross, strengths } = window.SS;
+  const { el, store, label, pageHead, emptyState, gapsAcross, strengths, motion } = window.SS;
 
   const JOBS_SHOWN = 4;
   const FILTERS = [
@@ -40,7 +40,7 @@
       el("a", { href: j.href, text: j.title }), el("span", { class: "co", text: ` · ${j.company}` }),
       el("span", { class: "visually-hidden", text: ` (${j.importance} importance)` }),
     ]);
-    return el("li", { class: `gap-card panel imp-${g.importance}`, style: `animation-delay:${Math.min(i, 12) * 40}ms` }, [
+    return el("li", { class: `gap-card panel imp-${g.importance}` }, [
       el("div", { class: "gap-top" }, [
         el("span", { class: "gap-rank", text: String(i + 1).padStart(2, "0") }),
         el("h3", { class: "gap-name", text: g.skill }),
@@ -78,6 +78,7 @@
       listBox.replaceChildren(shown.length
         ? el("ol", { class: "gap-cards" }, shown.map((g) => gapCard(g, all.indexOf(g), n)))
         : el("p", { class: "empty", text: all.length ? "No gaps of this importance." : "No missing skills in any job. Nice." }));
+      motion.reveal(listBox); // a new filter's cards appear in turn
     }
     paint();
 
