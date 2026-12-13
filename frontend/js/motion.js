@@ -5,6 +5,8 @@
   const { reducedMotion } = window.SS;
   const html = document.documentElement;
   const CAN = "IntersectionObserver" in window;
+  // Pictures follow the scroll in CSS where scroll-driven animations exist; elsewhere they pop once.
+  const SCROLL_LINKED = window.CSS && CSS.supports && CSS.supports("animation-timeline: view()");
   const STAGGER_MS = 60;
   const MAX_STEPS = 8;
   const COUNT_MS = 900;
@@ -18,12 +20,14 @@
   const GROUPS = [
     ".summary > *", ".job-cards > li", ".gap-cards > li", ".features > *", ".steps > li",
     ".jobs-grid > li", ".rule-cards > li", ".stats > *", ".stats-band > *", ".bullet-list > *",
-    ".group .items > *", ".checks > li", ".calc tbody tr",
+    ".group .items > *", ".checks > li", ".calc tbody tr", ".who-cards > li", ".faq-list > *",
+    ".scan-aside > *", ".insights > *", ".pipeline > li", ".next-cards > *",
   ];
   const SINGLES = [
     ".section-head", ".privacy", ".score-panel", ".radar-panel", ".skills-panel", ".have", ".gaps-bar",
     ".toolbar", ".jobs-bar", ".diff", ".about-grid > *", ".stack", ".eval-slot", ".job-steps",
     ".empty-state", ".notices", ".list-head", ".prose-note", ".load-error",
+    ".tour-copy", ".ticker-sec", ".cta", ".pop-once", ...(SCROLL_LINKED ? [] : [".pop"]),
   ];
   const SELECTOR = [...GROUPS, ...SINGLES].join(", ");
 
@@ -67,7 +71,9 @@
     shown.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
     shown.forEach((node, i) => {
       io.unobserve(node);
-      const delay = Math.min(i, MAX_STEPS) * STAGGER_MS;
+      // A group may ask for a slower beat (data-stagger, ms), as the pipeline diagram does.
+      const beat = Number((node.parentElement && node.parentElement.dataset.stagger) || STAGGER_MS);
+      const delay = Math.min(i, MAX_STEPS) * beat;
       node.style.setProperty("--rd", `${delay}ms`);
       node.classList.add("in");
       play(node, delay);

@@ -1,7 +1,8 @@
 /* Results (#/results): summary (best match, average score, jobs ranked, top gaps) and the ranked job
    cards, each linking to its detail page. Under 720px the list shows its top 3 until "Show all". */
 (function () {
-  const { el, ring, store, label, emptyState, banner, noticesFor, ranks, rankTag, jobHref, verdict, isYours, gapsAcross, byImportance } = window.SS;
+  const { el, ring, store, label, emptyState, banner, noticesFor, ranks, rankTag, jobHref, verdict, isYours, gapsAcross, byImportance,
+    icon, newScan } = window.SS;
 
   const NARROW = window.matchMedia("(max-width: 720px)");
   const LIST_TOP = 3;
@@ -102,6 +103,27 @@
     return [cards, toggle];
   }
 
+  /** Where to go from here: the best match, the roadmap, a targeted scan. */
+  function nextSteps(result) {
+    const best = result.matches.reduce((a, b) => (b.score > a.score ? b : a));
+    const gaps = gapsAcross(result).length;
+    const card = (href, ico, title, text, onclick) => el("a", { class: "next-card panel", href, onclick }, [
+      el("span", { class: "ico-box" }, [icon(ico)]),
+      el("div", {}, [el("h3", { text: title }), el("p", { text })]),
+    ]);
+    return el("section", { class: "next-steps", "aria-labelledby": "next-title" }, [
+      el("h2", { class: "label", id: "next-title" }, ["[ ", el("b", { text: "NEXT STEPS" }), " ]"]),
+      el("div", { class: "next-cards" }, [
+        card(jobHref(best), "target", "Open your best match", `${best.title}: what it still needs, and your bullets reworded for it.`),
+        card("#/roadmap", "radar", "Plan what to learn", gaps
+          ? `${gaps} ${gaps === 1 ? "skill" : "skills"} to close the gap, ranked across all ${result.matches.length} jobs.`
+          : "No gaps in any job: see the skills you already have."),
+        card("#/scan", "pen", "Target a specific job", "Paste a job description with your resume, and it is scored first.",
+          (e) => { e.preventDefault(); newScan(); }),
+      ]),
+    ]);
+  }
+
   const page = {
     title: "Results",
     nav: "results",
@@ -109,7 +131,7 @@
       const result = store.result;
       if (!result) {
         return emptyState("NO RESULTS", "Run a scan first",
-          "Results live only in this tab and are gone after a reload. Scan your resume, or look around with the sample data.");
+          "Results live only in this tab and are gone after a reload. Scan your resume, or look around with the sample data.", "results");
       }
       const yours = result.matches.some(isYours);
       const ranked = result.matches.length - (yours ? 1 : 0);
@@ -127,6 +149,7 @@
         summary(result),
         el("div", { class: "list-head" }, [label("RANKED MATCHES")]),
         ...list(result),
+        nextSteps(result),
       ]);
     },
   };

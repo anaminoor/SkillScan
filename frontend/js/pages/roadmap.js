@@ -104,7 +104,7 @@
       const result = store.result;
       if (!result) {
         return emptyState("NO ROADMAP", "Run a scan first",
-          "The roadmap is built from a scan's results, which live only in this tab. Scan your resume, or look around with the sample data.");
+          "The roadmap is built from a scan's results, which live only in this tab. Scan your resume, or look around with the sample data.", "roadmap");
       }
       const n = result.matches.length;
       return el("section", { class: "roadmap-page" }, [

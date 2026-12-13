@@ -104,7 +104,7 @@
       const result = store.result;
       if (!result) {
         return emptyState("NO RESULTS", "Run a scan first",
-          "Job details come from a scan, and results live only in this tab. Scan your resume, or look around with the sample data.");
+          "Job details come from a scan, and results live only in this tab. Scan your resume, or look around with the sample data.", "job");
       }
       const i = result.matches.findIndex((x) => x.job_id === params.id);
       if (i < 0) return notFound(params.id);

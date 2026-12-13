@@ -1,6 +1,6 @@
 /* Home (#/): hero with the radar, the stats band, how it works, features, privacy. */
 (function () {
-  const { el, ring, svg, sectionHead, getStatus, useSample, newScan, motion } = window.SS;
+  const { el, ring, svg, sectionHead, getStatus, getJobs, useSample, newScan, motion, shot, icon, label, store } = window.SS;
 
   const CANDIDATES = 10; // the closest jobs a scan scores (backend/analyzer.py CANDIDATE_JOBS)
   const REWRITE_CHECKS = 4; // the never-invent checks on every rewrite (About page)
@@ -100,6 +100,39 @@
     ]);
   }
 
+  /** Two rows of the skills the indexed jobs ask for most, drifting in opposite directions. */
+  function ticker() {
+    const TOP = 30;
+    const box = el("div", { class: "ticker" }, [el("div", { class: "ticker-skel", "aria-hidden": "true" },
+      [72, 56, 96, 64, 80, 52, 88, 70, 60, 92].map((w) => el("span", { class: "skeleton", style: `width:${w}px` })))]);
+    const note = el("p", { text: "The skills the indexed jobs ask for most, and how many jobs ask for each." });
+    const sec = el("section", { class: "ticker-sec", "aria-labelledby": "ticker-title" }, [
+      el("div", { class: "ticker-head" }, [
+        el("h2", { class: "label", id: "ticker-title" }, ["[ ", el("b", { text: "MOST REQUESTED" }), " ] skills in the index"]),
+        note,
+      ]),
+      box,
+    ]);
+    getJobs().then((data) => {
+      const count = new Map();
+      for (const j of data.jobs) for (const s of j.required_skills) count.set(s.skill, (count.get(s.skill) || 0) + 1);
+      const top = [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, TOP);
+      if (!top.length) { sec.remove(); return; }
+      const mine = new Set(store.result ? store.result.resume_skills.map((s) => s.toLowerCase()) : []);
+      if (mine.size) note.textContent = "The skills the indexed jobs ask for most, and how many ask. Lit: on your resume.";
+      const chips = (list) => list.map(([s, n]) => el("li", { class: `chip tick-chip ${mine.has(s.toLowerCase()) ? "ok" : ""}` }, [
+        s, el("span", { class: "n", text: `${n} ${n === 1 ? "job" : "jobs"}` }),
+      ]));
+      const half = Math.ceil(top.length / 2);
+      const row = (list, rev) => el("div", { class: `ticker-row ${rev ? "rev" : ""}` }, [
+        el("ul", { class: "ticker-track", "aria-label": "Most requested skills" }, chips(list)),
+        el("ul", { class: "ticker-track dup", "aria-hidden": "true" }, chips(list)),
+      ]);
+      box.replaceChildren(row(top.slice(0, half), false), row(top.slice(half), true));
+    }).catch(() => sec.remove());
+    return sec;
+  }
+
   const STEPS = [
     { tag: "UPLOAD", cmd: "> resume.pdf loaded",
       text: "Drop your resume: PDF, DOCX or .txt. If you have one job in mind, paste its description too." },
@@ -171,6 +204,113 @@
     ]);
   }
 
+  const TOUR_ROWS = [
+    { shot: "job", tag: "JOB DETAIL", title: "Know exactly what each job is missing",
+      text: "Open any job to see what it asks for and what you already have. The radar shows the shape of the fit; the lists say what to do next.",
+      ticks: ["Missing skills, most important first, each with a concrete next step",
+        "Half credit for related skills and for ones you are still learning",
+        "Your resume beside the posting, with the matches lit on both sides"],
+      badges: [{ pos: "tr", k: "PARTIAL MATCH", b: "52", tone: "warn" }, { pos: "br", k: "HALF CREDIT", b: "REST APIs", tone: "warn" }] },
+    { shot: "bullets", tag: "BULLET REWRITER", title: "Your own bullets, aimed at the job",
+      text: "SkillScan rewords the bullets you already have so they lead with what the job asks for. It never adds tools, numbers or titles: the code checks every rewrite before you see it.",
+      ticks: ["Accept, reject or copy each one", "Labelled reworded, already relevant, or kept as written",
+        "Your choices stay while you move between jobs"],
+      badges: [{ pos: "tr", k: "INVENTED", b: "nothing" }] },
+    { shot: "roadmap", tag: "ROADMAP", title: "One plan for every gap",
+      text: "The roadmap adds up the gaps across all your jobs, so you can see which skills open the most doors, weighted by how much each job needs them.",
+      ticks: ["\"Needed by 3 of 8 jobs\", with a bar for the share", "A filter by importance: high, medium, low",
+        "The skills you already have, and how many jobs each one counts for"],
+      badges: [{ pos: "bl", k: "DOCKER", b: "3 of 8 jobs" }] },
+  ];
+
+  /** See it in action: a wide picture of the results, then rows alternating text and picture. */
+  function tour() {
+    const copy = (r) => el("div", { class: "tour-copy" }, [
+      label(r.tag), el("h3", { text: r.title }), el("p", { text: r.text }),
+      el("ul", { class: "ticks" }, r.ticks.map((t) => el("li", { text: t }))),
+    ]);
+    const wide = {
+      tag: "RESULTS", title: "Every job, ranked by the skills it asks for",
+      text: "One score per job, from 0 to 100: the share of its skills your resume covers, weighted by importance. The summary picks out your best match and the gaps that come up most.",
+      ticks: ["Best match, average score, and how many jobs are strong, partial or weak",
+        "The top gaps across every job, with how many ask for each",
+        "A card per job, with its missing skills by importance"],
+    };
+    return el("section", { class: "section", "aria-labelledby": "tour-title" }, [
+      sectionHead(3, "TOUR", "See it in action", "Pictures of the real pages, from the sample data.", "tour-title"),
+      el("div", { class: "tour" }, [
+        el("div", { class: "tour-wide" }, [copy(wide), shot("results", {
+          badges: [{ pos: "tr", k: "BEST MATCH", b: "93" }, { pos: "bc", k: "TOP GAP", b: "Docker · 3 of 8", tone: "warn" }],
+        })]),
+        ...TOUR_ROWS.map((r, i) => el("div", { class: `tour-row ${i % 2 ? "flip" : ""}` }, [
+          copy(r), shot(r.shot, { badges: r.badges }),
+        ])),
+      ]),
+    ]);
+  }
+
+  function whoFor() {
+    const cards = [
+      { ico: "cap", title: "Students and new grads",
+        text: "See which skills internships and junior roles ask for, which of yours already count, and what to learn first." },
+      { ico: "switch", title: "Career switchers",
+        text: "Related skills count half, so you see what carries over from your current work (MySQL toward PostgreSQL) and what is new." },
+      { ico: "target", title: "Aiming at one job",
+        text: "Paste its description with your resume: it is scored first, with its own gaps, radar and reworded bullets." },
+    ];
+    return el("section", { class: "section", "aria-labelledby": "who-title" }, [
+      sectionHead(4, "WHO IT'S FOR", "Made for the job hunt", null, "who-title"),
+      el("ul", { class: "who-cards" }, cards.map((c) => el("li", { class: "who-card panel" }, [
+        el("span", { class: "ico-box" }, [icon(c.ico)]), el("h3", { text: c.title }), el("p", { text: c.text }),
+      ]))),
+    ]);
+  }
+
+  function faq() {
+    const provider = el("span", { text: "" });
+    getStatus().then((s) => {
+      provider.textContent = s.provider === "mock"
+        ? " This server runs the mock provider: sample answers, no AI."
+        : ` This server uses ${s.provider === "claude" ? "Claude" : s.provider === "gemini" ? "Gemini" : s.provider}.`;
+    }).catch(() => {});
+    const items = [
+      ["Is my resume stored anywhere?", ["No. The server reads it in memory for one analysis and drops it: it is never written to disk, logged, or put in an error message. In your browser the result lives only in this tab's memory, and a reload forgets it."]],
+      ["Which files can I upload?", ["PDF, DOCX or plain text, up to 5 MB. A scanned PDF is a picture of text, with no text to read: export a PDF from your editor, or upload the DOCX."]],
+      ["How is the match score calculated?", ["Each job lists the skills it asks for, weighted by importance: high 3, medium 2, low 1. The score is the share of that weight your resume covers. A related skill, or one you say you are still learning, counts half.",
+        el("a", { href: "#/about", text: "How scoring works →" })]],
+      ["Will the AI invent experience for me?", ["No. Suggested bullets only rephrase what your resume already says. The code checks every rewrite for new numbers, new skills and new words, and drops any that fail."]],
+      ["Which AI does it use?", [el("span", {}, ["The one the server is set up with: Gemini or Claude, through its API. It reads your skills and rewords your bullets; the ranking comes from embeddings and skill weights.", provider])]],
+      ["Why does it score only 10 jobs?", ["Embeddings pick the 10 postings closest to your resume, so the analysis goes to the jobs most likely to fit. To score a job outside them, paste its description on the Scan page."]],
+      ["How long does a scan take?", ["About 20 to 30 seconds with a real AI provider, and the log shows each step as it happens. The sample data loads at once."]],
+      ["Do I need an account?", ["No. There is no sign-up and nothing to log in to."]],
+    ];
+    return el("section", { class: "section", "aria-labelledby": "faq-title" }, [
+      el("div", { class: "faq-layout" }, [
+        el("div", { class: "faq-intro" }, [
+          sectionHead(6, "FAQ", "Questions, answered", "Short answers about privacy, scoring and the AI. The About page has the details.", "faq-title"),
+          el("a", { class: "btn ghost", href: "#/about", text: "How SkillScan works" }),
+        ]),
+        el("div", { class: "faq-list" }, items.map(([q, parts]) => el("details", { class: "faq-item" }, [
+          el("summary", { text: q }),
+          el("div", { class: "answer" }, parts.map((p) => (typeof p === "string" ? el("p", { text: p }) : el("p", {}, [p])))),
+        ]))),
+      ]),
+    ]);
+  }
+
+  function cta() {
+    return el("section", { class: "cta panel hud", "aria-labelledby": "cta-title" }, [
+      el("div", { class: "cta-scope", "aria-hidden": "true" }),
+      label("READY"),
+      el("h2", { id: "cta-title" }, ["Find the gap. ", el("span", { class: "accent", text: "Close it." })]),
+      el("p", { text: "Upload your resume and see your ranked jobs, your gaps and your reworded bullets in about half a minute. Or look around with the sample data first." }),
+      el("div", { class: "actions-row" }, [
+        el("a", { class: "btn primary", href: "#/scan", text: "Start scan", onclick: (e) => { e.preventDefault(); newScan(); } }),
+        el("button", { class: "btn ghost", type: "button", text: "Try sample data", onclick: (e) => useSample(e.currentTarget) }),
+      ]),
+    ]);
+  }
+
   function privacy() {
     const points = [
       "Your resume is read in server memory for one analysis, then dropped.",
@@ -180,7 +320,7 @@
     ];
     return el("section", { class: "section", "aria-labelledby": "privacy-title" }, [
       el("div", { class: "privacy panel hud" }, [
-        sectionHead(3, "PRIVACY", "Processed in memory, never stored.", null, "privacy-title"),
+        sectionHead(5, "PRIVACY", "Processed in memory, never stored.", null, "privacy-title"),
         el("ul", { class: "checks" }, points.map((p) => el("li", { text: p }))),
         el("div", { class: "actions-row" }, [
           el("a", { class: "btn primary", href: "#/scan", text: "Start scan", onclick: (e) => { e.preventDefault(); newScan(); } }),
@@ -194,7 +334,7 @@
     title: "",
     nav: "home",
     render() {
-      return el("div", { class: "home" }, [hero(), statsBand(), howItWorks(), features(), privacy()]);
+      return el("div", { class: "home" }, [hero(), statsBand(), ticker(), howItWorks(), features(), tour(), whoFor(), privacy(), faq(), cta()]);
     },
   };
 

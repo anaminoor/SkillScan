@@ -66,6 +66,39 @@
       option("title", "Title", state.sort === "title"),
       option("company", "Company", state.sort === "company"),
     ]);
+    // Index insights: the most requested skills and the jobs per role family, as bars that filter.
+    const TOP_SKILLS = 8;
+    const bar = (cls, name, n, max, i, onclick) => el("li", {}, [el("button", {
+      type: "button", class: `ibar ${cls}`, style: `--i:${i}`, onclick, "data-value": name,
+      "aria-label": `${name}: ${n} ${n === 1 ? "job" : "jobs"}. Show only these.`,
+    }, [
+      el("span", { class: "name", text: name }),
+      el("span", { class: "track", "aria-hidden": "true" }, [el("i", { style: `width:${((n / max) * 100).toFixed(1)}%` })]),
+      el("span", { class: "n", "aria-hidden": "true", text: `${n} ${n === 1 ? "job" : "jobs"}` }),
+    ])]);
+    const topSkills = skillsByUse.slice(0, TOP_SKILLS);
+    const rolesByCount = roles.map((r) => [r, roleCount.get(r)]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const skillBars = topSkills.map(([s, n], i) => bar("skill", s, n, topSkills[0][1], i, () => {
+      state.skill = state.skill === s ? "" : s; skillSel.value = state.skill; paint();
+    }));
+    const roleBars = rolesByCount.map(([r, n], i) => bar("role", r, n, rolesByCount[0][1], i, () => {
+      state.role = state.role === r ? "" : r; roleSel.value = state.role; paint();
+    }));
+    const insights = el("section", { class: "insights", "aria-label": "Index insights" }, [
+      el("div", { class: "insight panel" }, [
+        label("MOST REQUESTED"), el("h2", { text: `The ${TOP_SKILLS} skills most jobs ask for` }),
+        el("ul", { class: "ibars" }, skillBars),
+      ]),
+      el("div", { class: "insight panel" }, [
+        label("ROLES"), el("h2", { text: "Jobs per role family" }),
+        el("ul", { class: "ibars" }, roleBars),
+      ]),
+    ]);
+    function syncBars() {
+      for (const li of skillBars) { const b = li.firstChild; b.setAttribute("aria-pressed", String(b.dataset.value === state.skill)); }
+      for (const li of roleBars) { const b = li.firstChild; b.setAttribute("aria-pressed", String(b.dataset.value === state.role)); }
+    }
+
     const count = el("p", { class: "sub jobs-count", role: "status", "aria-live": "polite" });
     const clearBtn = el("button", { class: "mini", type: "button", text: "Clear filters" });
     const grid = el("ul", { class: "jobs-grid" });
@@ -119,6 +152,7 @@
     }
 
     function paint() {
+      syncBars();
       const list = visible();
       const filtered = state.q.trim() || state.role || state.skill;
       count.textContent = `Showing ${list.length} of ${jobs.length} jobs` +
@@ -144,6 +178,7 @@
     clearBtn.addEventListener("click", clear);
 
     root.replaceChildren(
+      insights,
       el("div", { class: "toolbar panel" }, [
         el("div", { class: "fld grow" }, [
           el("label", { for: "job-search", class: "label", text: "Search" }),

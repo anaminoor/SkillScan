@@ -33,19 +33,20 @@ no build step):
 
 | Page | Address | What it shows |
 |---|---|---|
-| Home | `#/` | The animated radar, how it works, the features, privacy. |
-| Scan | `#/scan` | Upload, an optional job to target, and the live progress log. |
-| Results | `#/results` | Best match, average score, top gaps, and the ranked job cards. |
+| Home | `#/` | The animated radar, the most requested skills, how it works, the features, a tour of the pages, who it's for, privacy, an FAQ. |
+| Scan | `#/scan` | Upload, an optional job to target, and the live progress log; beside it, tips and what happens during a scan. |
+| Results | `#/results` | Best match, average score, top gaps, the ranked job cards, and next steps. |
 | Job detail | `#/job/<id>` | Score ring, radar, matched / half-credit / missing skills, bullet rewriter, diff, previous / next job. |
 | Roadmap | `#/roadmap` | Missing skills across all analysed jobs, ranked by how many need them, weighted by importance; the skills you already have. |
-| Jobs | `#/jobs` | Every indexed job, with search and role and skill filters; your score on the ones a scan ranked. |
-| About | `#/about` | How scoring works, the never-invent rule, privacy, the stack. |
+| Jobs | `#/jobs` | The most requested skills and the jobs per role (bars that filter), then every indexed job, with search and role and skill filters; your score on the ones a scan ranked. |
+| About | `#/about` | How scoring works, the pipeline from file to report, the never-invent rule, privacy, the stack. |
 
 Results live in the open tab's memory, shared by its pages; a page that needs them
-before a scan says "Run a scan first". A navbar (with a menu on phones), a footer
+before a scan says "Run a scan first", with a picture of what it will show. A navbar (with a menu on phones), a footer
 status bar (backend, jobs indexed, AI provider and models, version) and keyboard
 shortcuts are on every page: `/` searches the jobs, `n` starts a new scan, `Esc`
-closes the menu. Sections and cards rise into view as you scroll, scores count up
+closes the menu. Sections and cards rise into view as you scroll, pictures of the
+pages pop up and straighten as they scroll in (scroll-driven CSS), scores count up
 as their rings fill, and the active page's underline slides along the navbar; all
 of it stops when the system asks for reduced motion. All text meets WCAG AA contrast.
 

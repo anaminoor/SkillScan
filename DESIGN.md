@@ -42,7 +42,8 @@ Disabled controls are the only exception, as WCAG allows.
 
 ## Motion
 Motion shows what changed or leads the eye to one thing. Only the radar, the live
-dot, the two terminal cursors (home, status bar) and the scan beam loop.
+dot, the two terminal cursors (home, status bar), the skills ticker and the scan
+beam loop.
 
 Tokens: `--ease-out` cubic-bezier(0.16, 1, 0.3, 1); 150 ms for hovers, 300 ms for
 page changes, 600 ms for reveals, 900 ms for count-ups; groups stagger by 60 ms,
@@ -62,6 +63,12 @@ at most 8 steps (480 ms).
 - **Hover** (mouse only): cards lift 2px and a faint accent spotlight follows the
   pointer; buttons lift 1px and press down on click; light sweeps across the
   filled button.
+- **Pictures pop up with the scroll**: tour pictures, previews and illustrations
+  rise from a slight backward tilt, scaling from 88% to full size as they scroll
+  into view, tied to the scroll position (CSS scroll-driven animations; where a
+  browser lacks them, they pop once on arrival). Their floating badges drift a
+  little faster than the picture, for depth. Diagram nodes and their connectors
+  appear one after another.
 - **Home**: the headline's two lines rise in turn, then the copy and the buttons;
   the terminal line under the buttons types itself out; the radar's blips light
   as the sweep first passes, then ping on each turn; the figures count up.
@@ -70,8 +77,10 @@ at most 8 steps (480 ms).
 - **Job detail**: the skill radar grows from its centre when it comes into view.
   Accepting a bullet pops the button.
 - **Toasts** slide in from the right, with a thin bar that runs down until the toast closes.
+- **Skills ticker**: two rows of skill chips drift in opposite directions; hovering
+  or focusing it pauses it.
 - **Reduced motion** (`prefers-reduced-motion`): none of the above. Everything is
-  visible at once, numbers show their final value, rings are drawn filled, bars
+  visible at once, the ticker is a still, wrapped list, numbers show their final value, rings are drawn filled, bars
   are full, the radar stands still with its blips shown, pages swap without a
   transition, nothing scrolls smoothly. Printing shows everything too.
 
@@ -120,15 +129,31 @@ at most 8 steps (480 ms).
 1. **Home**: hero with the logo mark, the tagline "Find the gap. Close it.",
    buttons "Start scan" and "Try sample data", and a large radar: CSS rings and
    crosshair, a bezel of degree ticks, a rotating sweep, blips lighting up as it
-   passes (green = skill found, red = gap). Then the stats band,
-   `[ 01 / HOW IT WORKS ]` (upload, scan, close the gap),
-   `[ 02 / FEATURES ]` (match score, skill radar, resume vs JD diff, honest
-   bullet rewrites) and `[ 03 / PRIVACY ]` ("processed in memory, never stored").
+   passes (green = skill found, red = gap). Then:
+   - the stats band;
+   - the skills ticker: the skills the indexed jobs ask for most, with how many
+     jobs ask (from `GET /api/jobs`; hidden if it fails);
+   - `[ 01 / HOW IT WORKS ]` (upload, scan, close the gap);
+   - `[ 02 / FEATURES ]` (match score, skill radar, resume vs JD diff, honest
+     bullet rewrites);
+   - `[ 03 / TOUR ]` "See it in action": four rows, text on one side and a
+     picture of the real page on the other, alternating sides: results, a job's
+     detail, the bullet rewriter, the roadmap. Each picture sits in a HUD frame
+     with a floating badge;
+   - `[ 04 / WHO IT'S FOR ]`: students and new grads, career switchers, anyone
+     targeting one job; each card with a line icon;
+   - `[ 05 / PRIVACY ]` ("processed in memory, never stored");
+   - `[ 06 / FAQ ]`: questions that open in place (`<details>`), beside a sticky
+     intro with a link to About (one column under 860px);
+   - a closing call to action: "Start scan" and "Try sample data" on a radar
+     backdrop.
 2. **Scan**: drop zone for the resume (required), "+ Target a specific job"
    (optional pasted job description, 50,000 characters), "Run scan" and "Use
    sample data", and the live terminal log of the server's steps and notices with
    a moving clock. Errors land in the log with what to do next. When the result
-   arrives: go to Results.
+   arrives: go to Results. Beside the console (below it under 1100px): the file
+   types it reads (three file icons), tips for a better scan, and what happens
+   during one, step by step.
 3. **Results**: notices banner; summary (best match with ring, average score,
    jobs ranked, top gaps across jobs); ranked job cards (ring, rank or
    [ YOUR JOB ], matched/partial/missing counts) linking to `#/job/:id`. Under
@@ -148,9 +173,15 @@ at most 8 steps (480 ms).
    company, skill), a role filter (role families read off the title), a skill
    filter (or click a skill chip) and a sort. With a result in memory,
    each analysed job shows its score and links to its detail page. Skeleton
-   cards while loading.
-7. **About**: how scoring works, the never-invent rule for bullets, privacy, the
-   tech stack, and an evaluation placeholder.
+   cards while loading. Above the list, index insights: the most requested
+   skills as bars (a click filters by that skill) and the jobs per role family.
+7. **About**: how scoring works, the never-invent rule for bullets, the pipeline
+   from file to report (a diagram: read, extract skills, retrieve, score,
+   rewrite, check), privacy, the tech stack, and an evaluation placeholder.
+8. **Results, Job detail and Roadmap with no result**: the empty state, then a
+   preview: a picture of that page from the sample data, "what you will see".
+   With a result, Results ends with next steps: the best match, the roadmap, a
+   targeted scan.
 
 ## Components
 - **HUD panel** (`.panel.hud`): surface panel with four accent corner brackets.
@@ -172,6 +203,15 @@ at most 8 steps (480 ms).
 - **Notices banner**: small amber rows, one per notice.
 - **Skeleton**: surface blocks with a slow shimmer (static with reduced motion).
 - **Empty state**: label, one sentence, primary and secondary button.
+- **Tour picture** (`.shot`): a capture of a real page (sample data, 2x, WebP,
+  in `frontend/assets/tour/`) in a HUD frame with a title bar of three dots and
+  the page's address; lazy-loaded, with width, height and alt text. A wide
+  picture may have a phone version (`-sm`, via `<picture>` under 640px) that
+  crops to what stays legible. Retake them when those pages change.
+- **Floating badge**: a small surface chip overlapping a picture's corner, e.g.
+  `[ BEST MATCH ] 93`; decorative (`aria-hidden`), its text also in the copy.
+  Under 640px a picture shows only its first badge.
+- **Line icons**: inline SVG, 1.5px strokes in --accent or --text-label, no fills.
 - **Toast**: bottom-right, one line and a link; polite live region.
 
 ## Responsive

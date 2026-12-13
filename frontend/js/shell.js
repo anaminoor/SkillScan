@@ -34,9 +34,53 @@
     ]);
   }
 
-  /** "Run a scan first": for pages that need a result. */
-  function emptyState(tag, title, text) {
-    return el("section", { class: "empty-state panel hud" }, [
+  // Pictures of real pages, from the sample data (DESIGN.md "Tour picture"). Retake them when those pages change.
+  const TOUR = {
+    results: {
+      src: "assets/tour/results.webp", w: 2608, h: 857, url: "#/results",
+      small: { src: "assets/tour/results-sm.webp", w: 832, h: 636 }, // phones: the summary only, legible at that size
+      alt: "The Results page with the sample data: best match ML Engineer Intern at 93, average score 43, 8 jobs ranked, " +
+        "top gaps Docker, AWS and CI/CD, and the first three ranked job cards.",
+    },
+    job: {
+      src: "assets/tour/job.webp", w: 1658, h: 1530, url: "#/job/j_102",
+      alt: "A job's detail page: Backend Developer (Python) at 52, a partial match, with 5 skills matched, 1 half credit, " +
+        "4 missing and 2 critical gaps, above a skill radar of the job's ten skills.",
+    },
+    bullets: {
+      src: "assets/tour/bullets.webp", w: 1658, h: 716, url: "#/job/j_101",
+      alt: "The bullet rewriter: \"Built an image classifier using PyTorch\" reworded as \"Built a PyTorch image classifier\", " +
+        "with copy, accept and reject buttons, and a second bullet marked already relevant.",
+    },
+    roadmap: {
+      src: "assets/tour/roadmap.webp", w: 1658, h: 932, url: "#/roadmap",
+      alt: "The Roadmap: the skills you already have, with how many jobs each counts for, then gap cards: Docker needed " +
+        "by 3 of 8 jobs and AWS by 2 of 8, each with its jobs and a next step.",
+    },
+  };
+
+  /** A picture of a real page in a HUD frame. opts: { badges: [{ pos: "tr", k, b, tone }], pop, caption }. */
+  function shot(name, opts) {
+    const t = TOUR[name];
+    opts = opts || {};
+    return el("div", { class: "shot-media" }, [
+      el("figure", { class: `shot hud ${opts.pop || "pop"}` }, [
+        el("div", { class: "shot-bar", "aria-hidden": "true" }, [el("i"), el("i"), el("i"), el("span", { class: "shot-url", text: `skillscan · ${t.url}` })]),
+        el("picture", {}, [
+          t.small ? el("source", { media: "(max-width: 640px)", srcset: t.small.src, width: String(t.small.w), height: String(t.small.h) }) : null,
+          el("img", { src: t.src, width: String(t.w), height: String(t.h), alt: t.alt, loading: "lazy", decoding: "async" }),
+        ]),
+        ...(opts.badges || []).map((b) => el("span", { class: `badge-float float ${b.pos} ${b.tone || ""}`, "aria-hidden": "true" }, [
+          el("span", { class: "k", text: b.k }), el("b", { text: b.b }),
+        ])),
+      ]),
+      opts.caption ? el("p", { class: "shot-caption", text: opts.caption }) : null,
+    ]);
+  }
+
+  /** "Run a scan first": for pages that need a result. With `preview` (a TOUR name), a picture of the page follows. */
+  function emptyState(tag, title, text, preview) {
+    const state = el("section", { class: "empty-state panel hud" }, [
       label(tag),
       el("h1", { text: title }),
       el("p", { text }),
@@ -44,6 +88,14 @@
         el("a", { class: "btn primary", href: "#/scan", text: "Start a scan" }),
         el("button", { class: "btn ghost", type: "button", text: "Try sample data", onclick: (e) => useSample(e.currentTarget) }),
       ]),
+    ]);
+    if (!preview) return state;
+    return el("div", { class: "empty-wrap" }, [
+      state,
+      el("div", { class: "empty-preview" }, [shot(preview, {
+        pop: "pop-once",
+        caption: "From the sample data: what you will see here after a scan.",
+      })]),
     ]);
   }
 
@@ -216,6 +268,6 @@
   });
 
   window.SS = Object.assign(window.SS || {}, {
-    label, pageHead, sectionHead, emptyState, toast, useSample, newScan, setBusy, loadStatus,
+    label, pageHead, sectionHead, emptyState, shot, toast, useSample, newScan, setBusy, loadStatus,
   });
 })();
