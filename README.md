@@ -9,8 +9,7 @@ and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" 
 
 **The UI runs the real analysis.** Upload a resume (and, optionally, paste one job
 to target) and the page streams the server's progress, then shows the ranked
-results. The "Use sample data" button loads the mock results (`mock_data.json`)
-and needs no API key; the header badge says LIVE or MOCK DATA.
+results.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -28,7 +27,7 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
 
 - **Live progress log**: the server's real steps ("extracting skills... 16 found"), its retries and
   fallbacks, and a clock that keeps moving while the AI thinks. Errors show in the same log with
-  what to do next (choose another file, try again, or use the sample data).
+  what to do next (choose another file, or try again).
 - **Target a specific job**: paste a job description and it is scored as its own match, pinned
   first and labelled [ YOUR JOB ].
 - **Notices**: a small banner says when a result was made without the AI (skills by keyword,
@@ -80,7 +79,7 @@ Then start the server:
 uvicorn backend.main:app --reload
 ```
 
-Open http://127.0.0.1:8000 and upload a resume, or click "Use sample data" (no key needed).
+Open http://127.0.0.1:8000 and upload a resume.
 
 At startup the server opens the job index and loads the embedding model, so the
 first analysis does not wait for them. It logs how long that took, for example

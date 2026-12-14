@@ -59,17 +59,6 @@ button { font: inherit; color: inherit; }
 }
 .brand { font-family: var(--font-mono); font-weight: 700; letter-spacing: 0.12em; }
 .brand span { color: var(--accent); text-shadow: 0 0 10px var(--accent-glow); }
-.status {
-  display: flex; align-items: center; gap: var(--sp-2);
-  font-family: var(--font-mono); font-size: var(--fs-label);
-  letter-spacing: var(--ls-label); color: var(--text-label);
-}
-.status i {
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 0 8px var(--accent);
-  animation: pulse 2s ease-in-out infinite;
-}
-@keyframes pulse { 50% { opacity: 0.35; } }
 
 #app { padding: var(--sp-5); max-width: 1500px; margin: 0 auto; }
 
@@ -235,6 +224,5 @@ textarea.jd:focus { border-color: var(--accent); outline: none; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .status i { animation: none; }
   .dropzone .prompt::after { animation: none; }
 }

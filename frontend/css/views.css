@@ -73,10 +73,6 @@
 
 /* ---------- Phase 8: live analysis ---------- */
 
-/* header badge: LIVE (green dot) or MOCK DATA (amber dot) */
-.status.mock { color: var(--warn); }
-.status.mock i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
-
 /* upload form */
 .label.field { margin-bottom: calc(-1 * var(--sp-2)); }
 .dropzone.disabled { opacity: 0.5; pointer-events: none; }
@@ -98,7 +94,6 @@
 .counter.over { color: var(--danger); }
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-top: var(--sp-4); }
 .buttons .btn { margin-top: 0; }
-.sample-hint { color: var(--text-label); font-family: var(--font-mono); font-size: var(--fs-label); }
 
 /* progress log */
 .log { max-height: 340px; overflow-y: auto; }
