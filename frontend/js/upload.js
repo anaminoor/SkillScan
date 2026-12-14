@@ -120,9 +120,7 @@
     };
   }
 
-  /** hooks.busy(running), if given, hears when a scan starts and stops. */
-  function build(root, onDone, hooks) {
-    hooks = hooks || {};
+  function build(root, onDone) {
     let file = null;
     let running = false;
 
@@ -153,7 +151,7 @@
       class: "jd-toggle", type: "button", "aria-expanded": "false", "aria-controls": "jd-box",
     }, ["+ Target a specific job ", el("span", { class: "opt", text: "optional" })]);
 
-    const run = el("button", { class: "btn primary", type: "button", text: "Run scan" });
+    const run = el("button", { class: "btn", type: "button", text: "Run scan" });
     const sample = el("button", { class: "btn ghost", type: "button", text: "Use sample data" });
     const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
     const logPanel = el("div", { class: "log panel hidden" });
@@ -174,7 +172,6 @@
       input.disabled = jd.disabled = jdToggle.disabled = running;
       zone.classList.toggle("disabled", running);
       zone.setAttribute("aria-disabled", String(running));
-      if (hooks.busy) hooks.busy(running);
     }
 
     function button(text, action, cls) {

@@ -148,12 +148,6 @@ class JobIndex:
             if meta.get("skills_key")
         }
 
-    def all_jobs(self) -> list[Job]:
-        """Every job in the index, by job_id."""
-        self._check_model()
-        firsts = self._collection.get(where={"chunk": 0}, include=["metadatas"])
-        return sorted((_to_job(meta) for meta in firsts["metadatas"]), key=lambda job: job.job_id)
-
     def search(self, resume_text: str, k: int = 8) -> list[RetrievedJob]:
         """The k jobs closest to the resume, best first.
 

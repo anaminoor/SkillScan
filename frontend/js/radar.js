@@ -15,9 +15,7 @@
 
   function build(m) {
     const canvas = el("canvas", { role: "img" });
-    const wrap = el("div", { class: "radar-wrap", "data-on-reveal": "" }, [canvas]);
-    // It grows from its centre again when it comes into view (motion.js), not while hidden.
-    wrap.addEventListener("ss:reveal", () => { if (chart) { chart.reset(); chart.update(); } });
+    const wrap = el("div", { class: "radar-wrap" }, [canvas]);
     let chart = null;
     let levels = [];
 
@@ -25,7 +23,7 @@
       const grid = "rgba(201, 209, 217, 0.14)";
       return {
         responsive: true, maintainAspectRatio: false,
-        animation: reducedMotion() ? false : { duration: 900, easing: "easeOutQuart" },
+        animation: reducedMotion() ? false : { duration: 600 },
         layout: { padding: 4 },
         scales: {
           r: {

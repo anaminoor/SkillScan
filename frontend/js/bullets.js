@@ -24,7 +24,7 @@
   /** decisions: shared {key: "accepted" | "rejected"} so choices survive switching jobs/tabs. */
   function item(jobId, i, b, decisions) {
     const key = `${jobId}:${i}`;
-    const card = el("div", { class: "item bullet" });
+    const card = el("div", { class: "item bullet fade-in" });
     const copy = el("button", { class: "mini", type: "button", text: "Copy" });
     copy.addEventListener("click", async () => {
       const ok = await copyText(b.suggested);

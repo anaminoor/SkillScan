@@ -29,12 +29,12 @@
     return n;
   }
 
-  /** Match ring, score 0-100: drawn full, and filled with a count-up as it comes into view (motion.js). */
+  /** Animated match ring, score 0-100. */
   function ring(score, large) {
     const r = 22, circ = 2 * Math.PI * r;
     const tone = score >= 70 ? "hi" : score >= 45 ? "mid" : "lo";
     const wrap = el("div", {
-      class: `ring ${tone} ${large ? "lg" : ""}`,
+      class: `ring ${tone} ${large ? "lg" : ""} ${reducedMotion() ? "static" : "animate"}`,
       role: "img", "aria-label": `Match score ${score} out of 100`,
     });
     const s = svg("svg", { viewBox: "0 0 50 50", "aria-hidden": "true" });
@@ -43,9 +43,9 @@
     fill.style.setProperty("--circ", circ.toFixed(2));
     fill.style.setProperty("--offset", (circ * (1 - score / 100)).toFixed(2));
     s.append(fill);
-    wrap.append(s, el("div", { class: "num", "data-count": String(score), "aria-hidden": "true", text: String(score) }));
+    wrap.append(s, el("div", { class: "num", text: String(score) }));
     return wrap;
   }
 
-  window.SS = Object.assign(window.SS || {}, { el, clear, ring, svg, reducedMotion });
+  window.SS = Object.assign(window.SS || {}, { el, clear, ring, reducedMotion });
 })();
