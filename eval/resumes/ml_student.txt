@@ -1,0 +1,23 @@
+Alex Example
+alex@example.com | Fictional University, B.Tech CSE (AI/ML), 2nd year
+
+SKILLS
+Python, C, Java, SQL, Git, Pandas, scikit-learn, FastAPI
+
+PROJECTS
+Image Classifier (PyTorch)
+- Built an image classifier using PyTorch to sort leaf photos into 5 disease classes
+- Used data augmentation to improve accuracy on a small dataset
+
+Student Task Tracker (HTML, CSS, JavaScript)
+- Created a task management website for students with deadlines and filters
+- Helped a team of three plan and track weekly milestones
+
+Sales Data Analysis (Python, Pandas)
+- Analyzed a public sales dataset and presented findings as charts
+
+LEARNING
+Currently learning Docker. Familiar with Linux basics.
+
+ACHIEVEMENTS
+Participated in a college hackathon (student project).

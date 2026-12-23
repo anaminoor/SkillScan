@@ -1,0 +1,14 @@
+Robin Placeholder
+robin.placeholder@example.com | B.Com (Honours), Example College of Commerce
+
+EXPERIENCE
+Data Analyst, Example Retail Ltd (1.5 years)
+- Wrote SQL queries in PostgreSQL to produce weekly sales and stock reports for 40 stores
+- Built Tableau dashboards that regional managers use to compare store performance
+- Replaced a manual Excel report with a Python and Pandas script, saving 6 hours a week
+- Analysed an email promotion A/B test with t-tests and presented the results to marketing
+- Investigated a sudden drop in basket size and traced it to a pricing error
+
+EDUCATION
+B.Com (Honours), Example College of Commerce
+- Coursework in statistics, business analytics and spreadsheet modelling with Excel

@@ -1,0 +1,123 @@
+{
+  "about": "DRAFT labels for review. 2 = strong fit, 1 = partial fit, unlisted = 0. Rules in LABELING.md. 'unsure' notes mark borderline calls (some on jobs left at 0); check those first.",
+  "resumes": {
+    "ml_student.txt": {
+      "labels": {
+        "j_001": 2,
+        "j_002": 1, "j_003": 1, "j_004": 1, "j_007": 1, "j_008": 1,
+        "j_010": 1, "j_015": 1, "j_026": 1, "j_046": 1
+      },
+      "unsure": {
+        "j_003": "Could be 2: the leaf classifier is real vision work, but OpenCV and linear algebra / statistics are not shown.",
+        "j_004": "Rule (a): same kind of work (training PyTorch models), different subfield. One image project may be too thin; 0 is defensible.",
+        "j_006": "Left at 0: Python + FastAPI + Git cover half the Requirements, but nothing LLM or vector-database related.",
+        "j_010": "Rule (c) via the sales analysis with charts. Excel and statistics are missing; 0 is defensible.",
+        "j_015": "FastAPI appears only in the skills list, Docker is 'learning', Linux is 'basics'. Borderline 1.",
+        "j_026": "Rule (b): one HTML/CSS/JavaScript project and Git; no front-end framework."
+      }
+    },
+    "frontend_dev.txt": {
+      "labels": {
+        "j_024": 2, "j_027": 2,
+        "j_023": 1, "j_025": 1, "j_026": 1, "j_031": 1
+      },
+      "unsure": {
+        "j_030": "Left at 0: REST APIs, state management (Redux) and Git match, but no Flutter, Dart or mobile work.",
+        "j_031": "Rule (b) via JavaScript, TypeScript and REST; React carries over to React Native, but no mobile work."
+      }
+    },
+    "mobile_dev.txt": {
+      "labels": {
+        "j_029": 2, "j_030": 2,
+        "j_028": 1, "j_031": 1
+      },
+      "unsure": {
+        "j_030": "Flutter is a published side project, not the day job. 1 if you want professional experience for a 2."
+      }
+    },
+    "devops_engineer.txt": {
+      "labels": {
+        "j_032": 2, "j_033": 2,
+        "j_005": 1, "j_018": 1, "j_034": 1
+      },
+      "unsure": {
+        "j_005": "Every MLOps Requirement is met; only the ML context is missing. Could be 2.",
+        "j_018": "Rule (a) read loosely: platform work with Kubernetes and Docker, but no Go or gRPC. 0 is defensible."
+      }
+    },
+    "data_analyst.txt": {
+      "labels": {
+        "j_008": 2,
+        "j_007": 1, "j_009": 1, "j_010": 1, "j_012": 1
+      },
+      "unsure": {
+        "j_012": "Rule (a): analytics work in SQL, but no dbt, warehouse or Git. 0 is defensible.",
+        "j_014": "Left at 0: Pandas, SQL and some statistics, but statistical modelling and time series are the core of the role."
+      }
+    },
+    "embedded_engineer.txt": {
+      "labels": {
+        "j_039": 2,
+        "j_040": 1, "j_041": 1
+      },
+      "unsure": {
+        "j_040": "C++ is shown, but not low-latency systems, algorithms or networking. 0 is defensible.",
+        "j_041": "Rule (a) read loosely: hardware-facing C++ and Python on Linux, but no ROS or linear algebra."
+      }
+    },
+    "security_student.txt": {
+      "labels": {
+        "j_045": 2,
+        "j_035": 1
+      },
+      "unsure": {
+        "j_035": "Every security skill is hedged (course, 'exploring', 'learning', 'basic'). 1 because the resume aims squarely at this role."
+      }
+    },
+    "game_dev.txt": {
+      "labels": {
+        "j_042": 2
+      },
+      "unsure": {
+        "j_020": "Left at 0: C# is the only overlap with the .NET role."
+      }
+    },
+    "generalist_student_a.txt": {
+      "labels": {
+        "j_017": 2, "j_046": 2,
+        "j_026": 1
+      },
+      "unsure": {
+        "j_017": "Seniority ignored for students: the Spring Boot API project covers most Requirements, but microservices are not shown. 1 is defensible.",
+        "j_026": "Rule (b): JavaScript, HTML, CSS and Git from one small web page; no framework."
+      }
+    },
+    "generalist_student_b.txt": {
+      "labels": {
+        "j_046": 2,
+        "j_016": 1, "j_026": 1
+      },
+      "unsure": {}
+    },
+    "backend_java.txt": {
+      "labels": {
+        "j_017": 2,
+        "j_015": 1, "j_018": 1, "j_019": 1, "j_020": 1
+      },
+      "unsure": {
+        "j_018": "Rule (a) read loosely: backend services on Kubernetes, but no Go or gRPC.",
+        "j_021": "Left at 0, like j_016 and j_022: server-rendered web app roles with HTML/CSS, judged different work from API services."
+      }
+    },
+    "nlp_engineer.txt": {
+      "labels": {
+        "j_004": 2, "j_006": 2,
+        "j_001": 1, "j_002": 1, "j_003": 1, "j_007": 1, "j_015": 1
+      },
+      "unsure": {
+        "j_002": "An ML engineer serving models through APIs, but no XGBoost or LightGBM, no forecasting and no CI/CD. Could be 2.",
+        "j_015": "Rule (b): Python + FastAPI, SQL, Docker and Git, but the work is NLP, not a backend platform. 0 is defensible."
+      }
+    }
+  }
+}

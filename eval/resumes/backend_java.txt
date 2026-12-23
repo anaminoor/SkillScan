@@ -1,0 +1,16 @@
+Drew Example
+drew.example@example.com | B.Tech Computer Science, Sample State University
+
+SKILLS
+Java, Spring Boot, microservices, REST APIs, MySQL, Kafka, Redis, JUnit, Mockito, Docker,
+Kubernetes, Jenkins, Git, Linux
+
+EXPERIENCE
+Backend Developer, Example Payments Ltd (3 years)
+- Built Spring Boot microservices that settle card payments between partner banks
+- Designed idempotent REST APIs so retried requests never charge twice
+- Moved settlement events onto Kafka, cutting end-of-day processing from 3 hours to 40 minutes
+- Tuned slow MySQL queries and added Redis caching for merchant lookups
+- Wrote JUnit and Mockito tests; kept the services' coverage above 85%
+- Deployed services with Docker and Kubernetes through Jenkins pipelines
+- Took part in the on-call rotation and wrote incident reviews

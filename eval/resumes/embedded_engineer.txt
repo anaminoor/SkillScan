@@ -1,0 +1,17 @@
+Morgan Testperson
+morgan.testperson@example.com | B.Tech Electronics and Communication, Placeholder Institute of Technology
+
+SKILLS
+C, C++, STM32, ARM Cortex-M, FreeRTOS, UART, SPI, I2C, oscilloscope, logic analyzer,
+Arduino, Raspberry Pi, Python, Linux, Git
+
+EXPERIENCE
+Firmware Engineer, Example Instruments (2 years)
+- Wrote C firmware for STM32 microcontrollers in a range of handheld gas sensors
+- Brought up two new boards: clock setup, peripheral drivers and bootloader
+- Debugged timing faults with an oscilloscope and a logic analyzer
+- Ported the sensor stack to FreeRTOS and cut worst-case response time by 30%
+- Wrote C++ classes for the calibration module and Python scripts for production tests
+
+PROJECTS
+- Weather station on a Raspberry Pi with an Arduino sensor node over I2C

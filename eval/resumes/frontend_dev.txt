@@ -1,0 +1,22 @@
+Priya Placeholder
+priya.placeholder@example.com | Example City | B.Sc. Computer Science, Placeholder University
+
+SUMMARY
+Frontend developer with 2 years of experience building fast, accessible React applications.
+
+SKILLS
+JavaScript, TypeScript, React, Next.js, Redux, HTML5, CSS, Sass, Jest, React Testing Library,
+REST APIs, Figma, Webpack, Git
+
+EXPERIENCE
+Frontend Developer, Example Media Co (2 years)
+- Built and maintained a shared React component library used by three product teams
+- Fixed accessibility issues across the reader app to meet WCAG 2.1 AA
+- Cut the home page's load time by 40% through code splitting and image optimisation
+- Managed application state with Redux and connected screens to REST APIs
+- Wrote unit tests with Jest and React Testing Library; raised coverage from 45% to 80%
+- Worked with designers in Figma to turn mock-ups into responsive layouts
+
+PROJECTS
+Portfolio site (Next.js, TypeScript)
+- Statically generated personal site with a blog and dark mode

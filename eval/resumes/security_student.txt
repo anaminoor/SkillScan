@@ -1,0 +1,22 @@
+Taylor Testperson
+taylor.testperson@example.com | B.Sc. Information Technology (final year), Sample State University
+
+OBJECTIVE
+Final-year student hoping to start a career in cybersecurity.
+
+SKILLS
+- Familiar with the Linux command line
+- Basic understanding of networking and TCP/IP from coursework
+- Currently learning Python for small scripts
+- Exploring Wireshark and Nmap in a home lab
+- Some exposure to Windows administration
+
+EXPERIENCE
+IT Help Desk Volunteer, Sample State University computer lab (1 year, part time)
+- Set up Windows laptops and student accounts at the start of each term
+- Resolved printer, Wi-Fi and password tickets for students and staff
+- Wrote short how-to guides for common problems
+
+COURSES AND PROJECTS
+- Completed an online introduction to cybersecurity fundamentals course
+- Built a small virtual lab to practise basic Nmap scans (beginner level)

@@ -1,0 +1,19 @@
+Jamie Dummy
+jamie.dummy@example.com | B.Des Game Design, Example School of Interactive Media
+
+PROJECTS
+Lantern Hop - 2D platformer
+- Built a 2D platformer in Unity with C# and released it on a game hosting site
+- Designed enemy behaviour with state machines using object-oriented C# classes
+- Profiled the game and raised the frame rate on older phones from 40 to 60 FPS
+
+Two Keys - game jam entry
+- Made a co-operative puzzle prototype in Unity in 48 hours with a team of four
+- Kept the project in Git and resolved merge conflicts between scenes
+
+Shader experiments
+- Wrote a water shader in HLSL and a toon shader with Unity's Shader Graph
+- Made simple props and characters in Blender for my own projects
+
+EDUCATION
+B.Des Game Design, Example School of Interactive Media (final year)

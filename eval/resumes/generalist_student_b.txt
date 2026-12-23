@@ -1,0 +1,19 @@
+Riley Fakename
+riley.fakename@example.com | BCA (2nd year), Example College
+
+ABOUT
+Second-year student who enjoys building small web projects.
+
+PROJECTS
+- Built a blog with Django and SQLite where users can post and comment
+- Wrote a Discord bot in Node.js that posts reminders for class deadlines
+- Made a personal portfolio site with plain HTML, CSS and JavaScript
+- Wrote Python scripts to rename and sort photos by date
+
+COURSEWORK
+Data structures, databases, operating systems, web development
+
+NOTES
+- No experience with React yet; my front ends use plain JavaScript
+- No experience with cloud platforms, Docker or Kubernetes
+- Use Git and GitHub for all my projects

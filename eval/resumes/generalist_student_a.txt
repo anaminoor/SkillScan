@@ -1,0 +1,21 @@
+Avery Sample
+avery.sample@example.com | B.E. Computer Science (3rd year), Placeholder Institute of Technology
+
+SKILLS
+Java, Python, JavaScript, SQL (MySQL), data structures and algorithms, Spring Boot, JUnit,
+Git, Agile / Scrum
+
+PROJECTS
+Library Management System (Java, MySQL)
+- Desktop app to issue and return books, with fines calculated automatically
+- Wrote JUnit tests for the fine and due-date logic
+
+Campus Events API (Java, Spring Boot)
+- Small REST API for listing and registering for college events, backed by MySQL
+
+Weather Page (JavaScript, HTML, CSS)
+- Web page that shows a 5-day forecast from a public weather API
+
+ACHIEVEMENTS
+- Solved 300+ data structures and algorithms problems on online judges
+- Worked in a 4-person Scrum team for the software engineering course project

@@ -1,0 +1,16 @@
+Sky Example
+sky.example@example.com | M.Tech Artificial Intelligence, Placeholder University
+
+SKILLS
+Python, PyTorch, Hugging Face Transformers, spaCy, scikit-learn, Pandas, SQL, FastAPI, Docker,
+LLMs, prompt design, embeddings, ChromaDB, Git
+
+EXPERIENCE
+NLP Engineer, Example Legal Tech (3 years)
+- Fine-tuned BERT-style transformer models with Hugging Face and PyTorch to extract contract clauses
+- Built spaCy pipelines for named entity recognition on scanned legal documents
+- Created evaluation sets with a team of annotators and tracked precision, recall and F1
+- Compared fine-tuned models against scikit-learn baselines before each release
+- Served models through a FastAPI service packaged with Docker
+- Prototyped retrieval augmented generation over case law using embeddings, ChromaDB and an LLM,
+  with prompt design and automated checks for wrong answers

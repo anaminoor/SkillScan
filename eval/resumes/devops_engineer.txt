@@ -1,0 +1,18 @@
+Jordan Example
+jordan.example@example.com | B.E. Computer Engineering, Sample State University
+
+SKILLS
+Docker, Kubernetes, Helm, Terraform, AWS (EC2, EKS, S3, IAM, VPC), GitHub Actions, Jenkins,
+Prometheus, Grafana, Ansible, Nginx, Bash, Python, Linux, Git
+
+EXPERIENCE
+DevOps Engineer, Example Cloud Services (3 years)
+- Moved 25 services from virtual machines to Kubernetes on EKS using Helm charts
+- Wrote Terraform modules for VPCs, load balancers and DNS, reviewed through pull requests
+- Built CI/CD pipelines in GitHub Actions that test, scan and deploy on every merge
+- Set up Prometheus alerts and Grafana dashboards; on-call median response fell to 6 minutes
+- Automated server patching with Ansible and Bash scripts
+- Wrote Python tools to clean up unused AWS resources, saving about 15% of the monthly bill
+
+CERTIFICATIONS
+AWS Certified Solutions Architect - Associate

@@ -1,0 +1,17 @@
+Casey Sample
+casey.sample@example.com | B.Tech Information Technology, Example Institute of Technology
+
+EXPERIENCE
+Android Developer, Example Transit Apps (2 years)
+- Built ticket booking and live arrival screens in Kotlin with Jetpack Compose
+- Migrated older Java screens to Kotlin and removed two deprecated libraries
+- Called the journey planner's REST APIs with Retrofit and cached results in a Room database
+- Cut cold start time from 2.1 s to 1.3 s by deferring work off the main thread
+- Wrote unit tests with JUnit and MockK for view models and repositories
+- Sped up Gradle builds by splitting the app into feature modules
+- Reviewed pull requests and managed releases through Git and the Play Console
+
+SIDE PROJECT
+Expense tracker (Flutter)
+- Built a cross-platform expense tracker in Flutter and Dart, published on the Play Store
+- Used Provider for state management and synced data with a small REST API
