@@ -1,7 +1,7 @@
 /* Upload screen: the resume (required) and, optionally, one job to target. While the analysis runs,
    the log shows the server's real steps and notices; errors land in the same log, with what to do. */
 (function () {
-  const { el, clear, reducedMotion, analyze, checkFile, ApiError, MAX_JD_CHARS } = window.SS;
+  const { el, clear, reducedMotion, analyze, loadMock, checkFile, ApiError, MAX_JD_CHARS } = window.SS;
 
   // A next step for each error code (the API's, and the page's own), shown under the server's message.
   const HINTS = {
@@ -15,16 +15,17 @@
     resume_required: "Choose your resume file.",
     bad_request: "Reload the page, then try again.",
     rate_limited: "Wait a moment before the next scan.",
-    no_jobs: "Try again later.",
-    index_unavailable: "Try again later.",
-    internal: "Try again. If it keeps happening, wait a few minutes first.",
+    no_jobs: "Use the sample data, or try again later.",
+    index_unavailable: "Use the sample data, or try again later.",
+    internal: "Try again. If it keeps happening, use the sample data.",
     network: "Check your connection, then try again.",
     timeout: "The AI may be busy. Try again in a few minutes.",
     incomplete: "Try again.",
-    no_matches: "Target a specific job by pasting its description.",
+    no_matches: "Target a specific job by pasting its description, or use the sample data.",
   };
   const FILE_CODES = new Set(["unsupported_type", "too_large", "empty", "no_text", "scanned_pdf",
     "password_protected", "unreadable", "resume_required"]);
+  const SAMPLE_CODES = new Set(["no_jobs", "index_unavailable", "internal", "no_matches"]);
   const QUIET_AFTER_S = 15; // with no news for this long, say the wait is normal
 
   function size(bytes) {
@@ -151,6 +152,8 @@
     }, ["+ Target a specific job ", el("span", { class: "opt", text: "optional" })]);
 
     const run = el("button", { class: "btn", type: "button", text: "Run scan" });
+    const sample = el("button", { class: "btn ghost", type: "button", text: "Use sample data" });
+    const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
     const logPanel = el("div", { class: "log panel hidden" });
     const log = makeLog(logPanel);
 
@@ -165,6 +168,7 @@
       counter.textContent = `${n.toLocaleString("en-US")} / ${MAX_JD_CHARS.toLocaleString("en-US")}`;
       counter.classList.toggle("over", n > MAX_JD_CHARS);
       run.disabled = running || !file || jdTooLong();
+      sample.disabled = running;
       input.disabled = jd.disabled = jdToggle.disabled = running;
       zone.classList.toggle("disabled", running);
       zone.setAttribute("aria-disabled", String(running));
@@ -183,6 +187,7 @@
         actions.push(again);
         if (code === "rate_limited" && error.retryAfter > 0) countdown(again, error.retryAfter);
       }
+      if (SAMPLE_CODES.has(code)) actions.push(button("Use sample data", useSample));
       log.fail(error, actions);
       actions[0].focus();
     }
@@ -238,6 +243,24 @@
       }
     }
 
+    async function useSample() {
+      if (running) return;
+      running = true;
+      refresh();
+      log.start();
+      log.step("loading sample data...");
+      try {
+        const data = await loadMock();
+        log.done("done: sample results");
+        await pause();
+        onDone(data, { live: false, jdSent: false });
+      } catch (e) {
+        running = false;
+        refresh();
+        showError(e instanceof ApiError ? e : new ApiError("Could not load the sample data. Try again.", "internal"));
+      }
+    }
+
     input.addEventListener("change", () => { pick(input.files[0]); input.value = ""; });
     zone.addEventListener("keydown", (e) => {
       if ((e.key === "Enter" || e.key === " ") && !running) { e.preventDefault(); input.click(); }
@@ -257,6 +280,7 @@
     });
     jd.addEventListener("input", refresh);
     run.addEventListener("click", start);
+    sample.addEventListener("click", useSample);
 
     root.append(
       el("div", { class: "label" }, ["[ ", el("b", { text: "INPUT" }), " ]"]),
@@ -264,7 +288,7 @@
       el("div", { class: "label field" }, ["[ ", el("b", { text: "RESUME" }), " ] required"]),
       zone,
       jdToggle, jdBox,
-      el("div", { class: "buttons" }, [run]),
+      el("div", { class: "buttons" }, [run, sample, sampleHint]),
       logPanel
     );
     refresh();

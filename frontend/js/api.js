@@ -1,5 +1,5 @@
-/* Data access: the live analysis (POST /api/analyze, streamed as server-sent events).
-   Nothing is stored: results live only in the open page. */
+/* Data access: the live analysis (POST /api/analyze, streamed as server-sent events) and the
+   sample data (GET /api/mock). Nothing is stored: results live only in the open page. */
 (function () {
   const PASTED_JOB_ID = "pasted";
   // The same limits as the server (backend/parser.py MAX_BYTES, backend/uploads.py MAX_JD_CHARS).
@@ -24,6 +24,17 @@
   function order(data) {
     data.matches.sort((a, b) => (b.job_id === PASTED_JOB_ID) - (a.job_id === PASTED_JOB_ID) || b.score - a.score);
     return data;
+  }
+
+  async function loadMock() {
+    let res;
+    try {
+      res = await fetch("/api/mock");
+    } catch (e) {
+      throw new ApiError("Could not reach the server. Check your connection and try again.", "network");
+    }
+    if (!res.ok) throw new ApiError("Could not load the sample data. Try again.", "http_" + res.status, res.status);
+    return order(await res.json());
   }
 
   /** A problem the server would report, caught before uploading; same codes and words. */
@@ -122,6 +133,6 @@
   }
 
   window.SS = Object.assign(window.SS || {}, {
-    analyze, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
+    analyze, loadMock, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
   });
 })();
