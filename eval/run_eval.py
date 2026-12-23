@@ -201,7 +201,24 @@ def top_report(name: str, rankings: dict[str, list[str]], labels: dict[str, int]
 
 # ---------------------------------------------------------------- main
 
-def run(index: retriever.JobIndex, show_top: int = 0) -> str:
+def as_data(results: dict[str, dict], rankings: dict[str, dict[str, list[str]]], n_jobs: int) -> dict:
+    """Machine-readable results: metrics and the top 10 of every method, per resume and on average."""
+    sides = sorted(next(iter(results.values())))
+    return {
+        "embedding_model": config.EMBEDDING_MODEL,
+        "jobs": n_jobs,
+        "mean": {side: {key: round(mean([r[side] for r in results.values()], key), 4) for key in METRICS}
+                 for side in sides},
+        "resumes": {
+            name: {side: {**{key: round(results[name][side][key], 4) for key in METRICS},
+                          "first": results[name][side]["first"], "top10": rankings[name][side][:10]}
+                   for side in sides}
+            for name in sorted(results)
+        },
+    }
+
+
+def run(index: retriever.JobIndex, show_top: int = 0, json_path: Path | None = None) -> str:
     jobs = load_jobs()
     job_ids = [job.job_id for job in jobs]
     labels = load_labels(job_ids=set(job_ids))
@@ -210,15 +227,19 @@ def run(index: retriever.JobIndex, show_top: int = 0) -> str:
         raise EvalError(f"The index holds {n_indexed} jobs but jobs.json has {len(jobs)}. "
                         "Rebuild it: python backend/scripts/seed_jobs.py")
 
-    results, tops = {}, []
+    results, tops, all_rankings = {}, [], {}
     titles = {job.job_id: job.title for job in jobs}
     for name in sorted(labels):
         text = read_resume(RESUMES_DIR / name)
         rankings = {"emb": embedding_ranking(index, text, job_ids), "kw": keyword_ranking(text, jobs)}
+        all_rankings[name] = rankings
         results[name] = {side: score(ranking, labels[name]) for side, ranking in rankings.items()}
         if show_top:
             tops.append(top_report(name, rankings, labels[name], titles, min(show_top, len(job_ids))))
 
+    if json_path:
+        json_path.parent.mkdir(parents=True, exist_ok=True)
+        json_path.write_text(json.dumps(as_data(results, all_rankings, len(jobs)), indent=2) + "\n", encoding="utf-8")
     out = report(results, labels, len(jobs), config.EMBEDDING_MODEL)  # index.check() confirmed it
     if tops:
         out += "\n\nTop jobs per resume ([label] job title)\n\n" + "\n\n".join(tops)
@@ -228,6 +249,7 @@ def run(index: retriever.JobIndex, show_top: int = 0) -> str:
 def main(argv: list[str] | None = None, index: retriever.JobIndex | None = None) -> int:
     ap = argparse.ArgumentParser(description="Score the retriever against eval/labels.json.")
     ap.add_argument("--show-top", type=int, default=0, metavar="N", help="also list each resume's top N jobs")
+    ap.add_argument("--json", type=Path, metavar="PATH", help="also write the results as JSON")
     args = ap.parse_args(argv)
     sys.stdout.reconfigure(errors="replace")
     try:
@@ -239,7 +261,7 @@ def main(argv: list[str] | None = None, index: retriever.JobIndex | None = None)
                                 ("TRANSFORMERS_VERBOSITY", "error")):
                 os.environ.setdefault(name, value)
             index = retriever.JobIndex()
-        print(run(index, show_top=max(0, args.show_top)))
+        print(run(index, show_top=max(0, args.show_top), json_path=args.json))
     except retriever.IndexMismatch as e:
         print(f"Error: {e}")
         return 1

@@ -1,0 +1,122 @@
+SkillScan retrieval eval
+  12 resumes, 46 jobs, embedding model all-MiniLM-L6-v2
+  strong/partial = labeled 2s/1s; RR = 1/rank of the first strong fit (mean = MRR); 1st = that rank
+
+                                 |          embeddings           |           keywords
+resume                   str/par | nDCG@5   P@5  R@10    RR  1st | nDCG@5   P@5  R@10    RR  1st
+------------------------------------------------------------------------------------------------
+backend_java.txt             1/5 |  0.835  0.60  0.67  1.00    1 |  0.922  0.80  0.67  1.00    1
+data_analyst.txt             1/3 |  0.837  0.60  1.00  1.00    1 |  0.906  0.60  1.00  1.00    1
+devops_engineer.txt          2/2 |  0.709  0.60  1.00  1.00    1 |  0.881  0.60  1.00  1.00    1
+embedded_engineer.txt        1/0 |  1.000  0.20  1.00  1.00    1 |  1.000  0.20  1.00  1.00    1
+frontend_dev.txt             2/4 |  1.000  1.00  1.00  1.00    1 |  0.938  0.80  1.00  1.00    1
+game_dev.txt                 1/1 |  0.826  0.20  0.50  1.00    1 |  0.826  0.20  0.50  1.00    1
+generalist_student_a.txt     2/8 |  0.546  0.60  0.60  0.50    2 |  0.919  0.80  0.50  1.00    1  << worst
+generalist_student_b.txt     1/4 |  0.000  0.00  0.60  0.06   16 |  0.670  0.80  1.00  0.33    3  << worst
+ml_student.txt               1/9 |  1.000  1.00  0.70  1.00    1 |  1.000  1.00  0.60  1.00    1
+mobile_dev.txt               2/2 |  0.907  0.60  1.00  1.00    1 |  0.914  0.60  1.00  1.00    1
+nlp_engineer.txt             2/5 |  0.826  0.60  0.86  1.00    1 |  0.958  1.00  0.86  1.00    1
+security_student.txt         1/1 |  0.659  0.40  1.00  0.50    2 |  0.275  0.20  1.00  0.11    9  << worst
+------------------------------------------------------------------------------------------------
+mean                             |  0.762 0.533 0.827 0.839      |  0.851 0.633 0.844 0.870
+
+Embeddings minus keywords (mean): nDCG@5 -0.089, P@5 -0.100, R@10 -0.017, MRR -0.032
+Worst-ranked by embeddings (nDCG@5, then RR): generalist_student_b.txt, generalist_student_a.txt, security_student.txt
+
+Top jobs per resume ([label] job title)
+
+backend_java.txt
+     embeddings                                | keywords
+   1. [2] j_017 Java Backend Engineer        | [2] j_017 Java Backend Engineer       
+   2. [1] j_032 DevOps Engineer              | [1] j_015 Backend Developer (Python)  
+   3. [1] j_019 Node.js API Developer        | [1] j_032 DevOps Engineer             
+   4. [0] j_006 LLM Application Engineer     | [1] j_018 Go Platform Engineer        
+   5. [0] j_005 MLOps Engineer               | [0] j_013 Database Administrator      
+
+data_analyst.txt
+     embeddings                                | keywords
+   1. [2] j_008 Data Analyst                 | [2] j_008 Data Analyst                
+   2. [0] j_012 Analytics Engineer           | [1] j_010 Product Analyst Intern      
+   3. [0] j_013 Database Administrator       | [1] j_007 Data Scientist              
+   4. [1] j_010 Product Analyst Intern       | [0] j_014 Quantitative Research Analys
+   5. [1] j_009 Business Intelligence Develo | [0] j_001 ML Engineer Intern          
+
+devops_engineer.txt
+     embeddings                                | keywords
+   1. [2] j_032 DevOps Engineer              | [2] j_032 DevOps Engineer             
+   2. [1] j_005 MLOps Engineer               | [1] j_005 MLOps Engineer              
+   3. [1] j_034 Junior Cloud Engineer        | [2] j_033 Site Reliability Engineer   
+   4. [0] j_015 Backend Developer (Python)   | [0] j_018 Go Platform Engineer        
+   5. [0] j_019 Node.js API Developer        | [0] j_015 Backend Developer (Python)  
+
+embedded_engineer.txt
+     embeddings                                | keywords
+   1. [2] j_039 Embedded Software Engineer   | [2] j_039 Embedded Software Engineer  
+   2. [0] j_038 Software Test Analyst Intern | [0] j_040 C++ Systems Engineer        
+   3. [0] j_040 C++ Systems Engineer         | [0] j_041 Robotics Software Engineer  
+   4. [0] j_003 Computer Vision Research Int | [0] j_015 Backend Developer (Python)  
+   5. [0] j_036 Network Engineer             | [0] j_011 Data Engineer               
+
+frontend_dev.txt
+     embeddings                                | keywords
+   1. [2] j_024 Frontend Engineer (React)    | [2] j_024 Frontend Engineer (React)   
+   2. [2] j_027 UI Engineer, Design Systems  | [2] j_027 UI Engineer, Design Systems 
+   3. [1] j_023 Full-Stack Developer         | [1] j_025 Angular Developer           
+   4. [1] j_031 React Native Developer       | [1] j_023 Full-Stack Developer        
+   5. [1] j_026 Vue Developer Intern         | [0] j_021 Ruby on Rails Developer     
+
+game_dev.txt
+     embeddings                                | keywords
+   1. [2] j_042 Unity Game Developer         | [2] j_042 Unity Game Developer        
+   2. [0] j_040 C++ Systems Engineer         | [0] j_020 .NET Developer              
+   3. [0] j_003 Computer Vision Research Int | [0] j_030 Flutter Developer           
+   4. [0] j_027 UI Engineer, Design Systems  | [0] j_012 Analytics Engineer          
+   5. [0] j_001 ML Engineer Intern           | [0] j_021 Ruby on Rails Developer     
+
+generalist_student_a.txt
+     embeddings                                | keywords
+   1. [1] j_038 Software Test Analyst Intern | [2] j_046 Software Engineering Intern 
+   2. [2] j_046 Software Engineering Intern  | [2] j_017 Java Backend Engineer       
+   3. [1] j_019 Node.js API Developer        | [0] j_044 Salesforce Developer        
+   4. [0] j_023 Full-Stack Developer         | [1] j_026 Vue Developer Intern        
+   5. [0] j_010 Product Analyst Intern       | [1] j_022 PHP Developer               
+
+generalist_student_b.txt
+     embeddings                                | keywords
+   1. [0] j_024 Frontend Engineer (React)    | [1] j_016 Django Web Developer        
+   2. [0] j_023 Full-Stack Developer         | [0] j_023 Full-Stack Developer        
+   3. [0] j_015 Backend Developer (Python)   | [2] j_046 Software Engineering Intern 
+   4. [0] j_031 React Native Developer       | [1] j_021 Ruby on Rails Developer     
+   5. [0] j_019 Node.js API Developer        | [1] j_026 Vue Developer Intern        
+
+ml_student.txt
+     embeddings                                | keywords
+   1. [2] j_001 ML Engineer Intern           | [2] j_001 ML Engineer Intern          
+   2. [1] j_007 Data Scientist               | [1] j_015 Backend Developer (Python)  
+   3. [1] j_003 Computer Vision Research Int | [1] j_046 Software Engineering Intern 
+   4. [1] j_002 Machine Learning Engineer    | [1] j_002 Machine Learning Engineer   
+   5. [1] j_015 Backend Developer (Python)   | [1] j_026 Vue Developer Intern        
+
+mobile_dev.txt
+     embeddings                                | keywords
+   1. [2] j_029 Android Developer            | [2] j_029 Android Developer           
+   2. [2] j_030 Flutter Developer            | [2] j_030 Flutter Developer           
+   3. [0] j_015 Backend Developer (Python)   | [0] j_017 Java Backend Engineer       
+   4. [0] j_019 Node.js API Developer        | [1] j_028 iOS Developer               
+   5. [1] j_031 React Native Developer       | [0] j_020 .NET Developer              
+
+nlp_engineer.txt
+     embeddings                                | keywords
+   1. [2] j_004 NLP Engineer                 | [2] j_004 NLP Engineer                
+   2. [1] j_001 ML Engineer Intern           | [1] j_001 ML Engineer Intern          
+   3. [2] j_006 LLM Application Engineer     | [2] j_006 LLM Application Engineer    
+   4. [0] j_046 Software Engineering Intern  | [1] j_015 Backend Developer (Python)  
+   5. [0] j_016 Django Web Developer         | [1] j_002 Machine Learning Engineer   
+
+security_student.txt
+     embeddings                                | keywords
+   1. [0] j_036 Network Engineer             | [1] j_035 Security Analyst            
+   2. [2] j_045 IT Support Technician        | [0] j_036 Network Engineer            
+   3. [1] j_035 Security Analyst             | [0] j_040 C++ Systems Engineer        
+   4. [0] j_038 Software Test Analyst Intern | [0] j_041 Robotics Software Engineer  
+   5. [0] j_007 Data Scientist               | [0] j_033 Site Reliability Engineer   
