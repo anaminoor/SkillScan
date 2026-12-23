@@ -71,7 +71,7 @@ button { font: inherit; color: inherit; }
 }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
-#app { padding: var(--sp-5); max-width: 1500px; margin: 0 auto; }
+
 
 /* ---------- upload ---------- */
 .upload { max-width: 760px; margin: var(--sp-6) auto; }

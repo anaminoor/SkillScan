@@ -1,0 +1,92 @@
+/* Shell: navbar, mobile menu, footer, skip link, toasts and the page frame. */
+
+body { display: flex; flex-direction: column; }
+#view { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: var(--sp-5); }
+#view:focus { outline: none; }
+.page h1:focus { outline: none; }
+.page h1:focus-visible { outline: 2px solid var(--info); outline-offset: 4px; }
+
+a { color: var(--accent); text-underline-offset: 3px; }
+a:hover { text-shadow: 0 0 8px var(--accent-glow); }
+a.btn { display: inline-block; text-decoration: none; }
+a.btn:hover { text-shadow: none; }
+
+.skip {
+  position: absolute; left: var(--sp-3); top: -60px; z-index: 50;
+  padding: var(--sp-2) var(--sp-4); background: var(--accent); color: var(--bg);
+  font-family: var(--font-mono); font-size: var(--fs-small); text-decoration: none; border-radius: var(--radius);
+}
+.skip:focus { top: var(--sp-3); }
+
+/* ---------- navbar ---------- */
+.top {
+  position: sticky; top: 0; z-index: 20; display: block; padding: 0;
+  background: rgba(10, 14, 20, 0.92); backdrop-filter: blur(6px);
+}
+.top-inner {
+  display: flex; align-items: center; gap: var(--sp-5);
+  max-width: 1280px; margin: 0 auto; padding: var(--sp-2) var(--sp-5); min-height: 56px;
+}
+.brand { display: flex; align-items: center; flex: none; }
+.brand:hover { text-shadow: none; }
+.brand img { display: block; }
+.brand .logo-full { height: 32px; width: auto; }
+.brand .logo-mark { display: none; height: 32px; width: 32px; }
+.nav { flex: 1; }
+.nav-links { display: flex; gap: var(--sp-1); list-style: none; margin: 0; padding: 0; }
+.nav-links a {
+  display: block; padding: var(--sp-2) var(--sp-3);
+  font-family: var(--font-mono); font-size: var(--fs-small); letter-spacing: 0.06em;
+  color: var(--text-label); text-decoration: none; border-bottom: 2px solid transparent;
+}
+.nav-links a:hover { color: var(--text); text-shadow: none; }
+.nav-links a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.menu-toggle {
+  display: none; margin-left: auto; padding: var(--sp-2) var(--sp-2); cursor: pointer;
+  background: none; border: 1px solid var(--border); border-radius: var(--radius);
+  font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: var(--ls-label); color: var(--text-label);
+}
+.menu-toggle b { color: var(--accent); font-weight: 600; }
+
+@media (max-width: 960px) {
+  .top-inner { gap: var(--sp-3); }
+  .nav-links a { padding: var(--sp-2); }
+}
+@media (max-width: 720px) {
+  .top-inner { padding: var(--sp-2) var(--sp-3); flex-wrap: wrap; }
+  .brand .logo-full { display: none; }
+  .brand .logo-mark { display: block; }
+  .status { margin-left: auto; }
+  .menu-toggle { display: block; margin-left: 0; }
+  .nav { order: 9; flex-basis: 100%; display: none; }
+  .top.open .nav { display: block; }
+  .nav-links { flex-direction: column; gap: 0; padding: var(--sp-2) 0; border-top: 1px solid var(--border); }
+  .nav-links a { padding: var(--sp-3) var(--sp-2); border-bottom: 0; border-left: 2px solid transparent; }
+  .nav-links a[aria-current="page"] { border-left-color: var(--accent); background: var(--accent-tint); }
+}
+
+/* ---------- footer ---------- */
+.foot { border-top: 1px solid var(--border); background: rgba(10, 14, 20, 0.85); margin-top: var(--sp-6); }
+.foot-inner {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-3);
+  max-width: 1280px; margin: 0 auto; padding: var(--sp-4) var(--sp-5);
+  font-family: var(--font-mono); font-size: var(--fs-small);
+}
+.foot-line .prompt-sign { color: var(--accent); }
+.foot-line .dim { color: var(--text-dim); }
+.foot-links { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.foot-links a { color: var(--text-label); text-decoration: none; }
+.foot-links a:hover { color: var(--accent); }
+
+/* ---------- toasts ---------- */
+.toasts { position: fixed; right: var(--sp-4); bottom: var(--sp-4); z-index: 40; display: flex; flex-direction: column; gap: var(--sp-2); }
+.toast {
+  display: flex; gap: var(--sp-3); align-items: baseline; padding: var(--sp-3) var(--sp-4);
+  background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
+  box-shadow: 0 0 16px var(--accent-tint); font-family: var(--font-mono); font-size: var(--fs-small);
+}
+
+@media (max-width: 480px) {
+  #view { padding: var(--sp-3); }
+  .foot-inner { padding: var(--sp-4) var(--sp-3); }
+}

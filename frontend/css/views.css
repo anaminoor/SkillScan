@@ -138,8 +138,6 @@
 
 /* small screens */
 @media (max-width: 480px) {
-  .top { padding: var(--sp-2) var(--sp-3); }
-  #app { padding: var(--sp-3); }
   .upload { margin: var(--sp-4) auto; }
   .upload h1 { font-size: 1.375rem; }
   .dropzone { padding: var(--sp-5) var(--sp-3); }

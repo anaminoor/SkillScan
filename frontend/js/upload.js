@@ -120,9 +120,11 @@
     };
   }
 
-  function build(root, onDone) {
+  /** hooks.running(bool) hears when a scan or the sample load starts and stops. */
+  function build(root, onDone, hooks) {
     let file = null;
     let running = false;
+    const setRunning = (on) => { running = on; if (hooks && hooks.running) hooks.running(on); };
 
     const title = el("h1", { id: "up-title", text: "Scan your resume against real jobs" });
     const lede = el("p", {
@@ -224,7 +226,7 @@
     async function start() {
       if (running || !file) return;
       const sent = jdText();
-      running = true;
+      setRunning(true);
       refresh();
       log.start();
       log.step(`uploading resume (${size(file.size)})...`);
@@ -236,8 +238,9 @@
         log.done(`done: ${result.matches.length} ${result.matches.length === 1 ? "job" : "jobs"} ranked`);
         await pause();
         onDone(result, { live: true, jdSent: Boolean(sent) });
+        setRunning(false);
       } catch (e) {
-        running = false;
+        setRunning(false);
         refresh();
         showError(e instanceof ApiError ? e : new ApiError("Something went wrong in the page. Try again.", "internal"));
       }
@@ -245,7 +248,7 @@
 
     async function useSample() {
       if (running) return;
-      running = true;
+      setRunning(true);
       refresh();
       log.start();
       log.step("loading sample data...");
@@ -254,8 +257,9 @@
         log.done("done: sample results");
         await pause();
         onDone(data, { live: false, jdSent: false });
+        setRunning(false);
       } catch (e) {
-        running = false;
+        setRunning(false);
         refresh();
         showError(e instanceof ApiError ? e : new ApiError("Could not load the sample data. Try again.", "internal"));
       }

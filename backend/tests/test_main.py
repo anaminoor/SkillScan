@@ -36,7 +36,7 @@ def test_frontend_assets_are_served():
 
     html = client.get("/").text
     assert "SKILLSCAN" in html.upper()
-    for path in re.findall(r'(?:src|href)="((?:js|css|vendor)/[^"]+)"', html):
+    for path in re.findall(r'(?:src|href)="((?:js|css|vendor|assets)/[^"]+)"', html):
         assert client.get("/" + path).status_code == 200, path
 
 
@@ -498,3 +498,44 @@ def test_a_failed_warm_up_does_not_stop_the_server(monkeypatch, caplog):
     with TestClient(main.create_app()) as started:
         assert started.get("/api/health").json() == {"status": "ok"}
     assert "warming up failed (RuntimeError)" in caplog.text
+
+
+# ---------------------------------------------------------------- jobs
+
+def test_jobs_lists_the_indexed_jobs_for_browsing(index):
+    r = client.get("/api/jobs")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["count"] == 2
+    assert [j["job_id"] for j in data["jobs"]] == ["data", "fits"]
+    fits = data["jobs"][1]
+    assert set(fits) == {"job_id", "title", "company", "location", "required_skills"}  # no description
+    assert fits["title"] == "Research engineer" and fits["company"] == "B"
+    assert {"skill": "Docker", "importance": "low"} in fits["required_skills"]
+    assert "Python, PyTorch and Docker." not in r.text
+
+
+def test_jobs_hold_no_resume_data_after_an_analysis(index):
+    llm_answers()
+    assert analyze(upload(jd=JD)).status_code == 200
+    r = client.get("/api/jobs")
+    assert r.json()["count"] == 2  # a pasted job is not added to the index
+    for line in RESUME.splitlines() + [SECRET, CLASSIFIER, REWORDED, JD]:
+        if len(line.strip()) > 8:
+            assert line.strip() not in r.text
+
+
+def test_jobs_report_an_index_that_cannot_be_opened(monkeypatch):
+    def broken():
+        raise RuntimeError("no disk")
+
+    monkeypatch.setattr(main, "job_index", broken)
+    r = client.get("/api/jobs")
+    assert r.status_code == 503 and r.json()["code"] == "index_unavailable"
+    assert "no disk" not in r.text
+
+
+def test_frontend_files_are_revalidated_on_each_load():
+    for path in ("/", "/js/router.js", "/css/pages.css", "/assets/logo-full.svg"):
+        assert client.get(path).headers["cache-control"] == "no-cache", path
+    assert "no-cache" not in client.get("/api/health").headers.get("cache-control", "")

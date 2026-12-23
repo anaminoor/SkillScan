@@ -47,5 +47,15 @@
     return wrap;
   }
 
-  window.SS = Object.assign(window.SS || {}, { el, clear, ring, reducedMotion });
+  /** A "[ NAME ] rest" label; `as` is its element (a div unless given, such as "h2"). */
+  function tag(name, rest, cls, as) {
+    return el(as || "div", { class: `label ${cls || ""}` }, ["[ ", el("b", { text: name }), " ]", rest ? ` ${rest}` : null]);
+  }
+
+  /** A link to a route of this site: "#/scan", or route("job", id). */
+  function route(...parts) {
+    return "#/" + parts.map((p) => encodeURIComponent(p)).join("/");
+  }
+
+  window.SS = Object.assign(window.SS || {}, { el, svg, clear, ring, reducedMotion, tag, route });
 })();

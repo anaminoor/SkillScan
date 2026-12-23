@@ -1,10 +1,11 @@
 :root {
+  color-scheme: dark; /* dark scrollbars and form controls */
   /* Palette (DESIGN.md) */
   --bg: #0a0e14;
   --surface: #11161f;
   --border: #1f2733;
   --text: #c9d1d9;
-  --text-dim: #6b7685;
+  --text-dim: #8590a0; /* secondary text: 5.6:1 on --surface (WCAG AA) */
   --accent: #00ff9c;   /* matched / success */
   --warn: #ffb454;     /* partial match */
   --danger: #ff5370;   /* missing skill */

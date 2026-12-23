@@ -7,11 +7,14 @@ Dark, techy, mission-control feel.
 --surface: #11161f
 --border: #1f2733
 --text: #c9d1d9
---text-dim: #6b7685
+--text-dim: #8590a0  (secondary text; was #6b7685, which is under 4.5:1 on --surface)
+--text-label: #9aa6b6 (11px uppercase labels)
 --accent: #00ff9c   (matched / success)
 --warn: #ffb454     (partial match)
 --danger: #ff5370   (missing skill)
 --info: #4dabf7
+
+Every text colour passes WCAG AA (4.5:1) on both --bg and --surface.
 
 ## Typography
 - Headings, numbers, labels: JetBrains Mono or IBM Plex Mono
@@ -22,26 +25,112 @@ Dark, techy, mission-control feel.
 - Faint grid/scanline background at very low opacity
 - Glow only on active or important elements
 - Small uppercase letter-spaced labels like [ SKILL GAP ]
-- Purposeful animation (typing log, ring fill); respect prefers-reduced-motion
+- Purposeful animation (typing log, ring fill, radar sweep); under
+  prefers-reduced-motion every animation is off and the final state shows at once
+- Keyboard: every control is a real button or link, focus is always visible,
+  and after a page change focus moves to the page's heading
 
-## Screens
-1. Upload: terminal-style drop zone for the resume (required), and an optional
+## Site structure
+One HTML shell (frontend/index.html) and a vanilla JS hash router. No framework,
+no build step, no signup or login.
+
+| Route | Page |
+|---|---|
+| `#/` | Home |
+| `#/scan` | Scan |
+| `#/results` | Results |
+| `#/job/<job_id>` | Job Detail |
+| `#/roadmap` | Roadmap |
+| `#/jobs` | Jobs |
+| `#/about` | About |
+| anything else | 404 |
+
+### Results store
+The latest result lives in one in-memory object (js/store.js): the analysis, how
+it was made (live or sample, job pasted or not) and the accept/reject choices on
+bullets. It is never written to localStorage, sessionStorage, IndexedDB or
+cookies, so it is gone when the tab closes or reloads. Results, Job Detail and
+Roadmap read from it; with nothing in it they show "Run a scan first" with
+buttons to Scan and to the sample data.
+
+## Shell
+- Navbar (sticky): the logo (frontend/assets/logo-full.svg; logo-mark.svg on
+  narrow screens) linking home; links Home, Scan, Results, Roadmap, Jobs, About,
+  the current one marked with aria-current="page" and an accent underline; the
+  LIVE / MOCK DATA badge (LIVE green for real analyses and when no result is
+  loaded, MOCK DATA amber while the sample results are loaded).
+- Mobile menu (720px and narrower): a [ MENU ] toggle button (aria-expanded)
+  opens the links as a full-width panel under the bar. Esc or picking a link
+  closes it and returns focus to the toggle.
+- Footer: a terminal-style status line ("$ skillscan · resumes processed in
+  memory, never stored") and links to About and Jobs.
+- 404: "[ 404 ] route not found" in the log style, the bad path shown as text,
+  and buttons Home and Scan.
+- A skip link ("Skip to content") is the first thing Tab reaches.
+
+## Pages
+1. Home: a large animated radar (SVG: rings, crosshair, a rotating sweep and
+   blips that fade in and out as the sweep passes; static with reduced motion);
+   tagline "Find the gap. Close it."; buttons "Start scan" (to #/scan) and a
+   prominent "Try sample data" (loads the mock results, then opens Results);
+   how it works in 3 steps (Upload, Match, Close the gap); feature cards
+   (Ranked matches, Skill radar, Resume vs job diff, Bullet rewriter, Roadmap,
+   Never invents); the privacy promise.
+2. Scan: terminal-style drop zone for the resume (required), and an optional
    "Target a specific job" box for a pasted job description. After upload,
    stream real pipeline steps and notices as a log; errors show in the same log
-   with what to do next. "Use sample data" loads the mock results.
-2. Results dashboard: left = ranked job cards with match ring (0-100);
-   center = skill radar chart (Chart.js); right = tabs GAPS / MATCHED / BULLETS.
-   In one column (720px and narrower) the selected job's overview and radar
-   come first, then the job list showing its top 3 with a "Show all" toggle;
-   picking a job scrolls back up to its overview.
-3. Diff view: resume vs JD split pane, matched phrases green, missing
-   requirements underlined red.
-4. Bullet rewriter: original (dim) vs suggested (bright), copy button,
-   accept/reject, label [ REWORDED ] from your resume. A bullet left as it is
-   shows once, labelled [ ALREADY RELEVANT ] or [ KEPT AS WRITTEN ].
-5. Header badge: LIVE (green) for real analyses, MOCK DATA (amber) for the
-   sample results. A pasted job is pinned first, labelled [ YOUR JOB ]. Notices
-   about how a result was made show as a small amber banner over the results.
+   with what to do next. "Use sample data" loads the mock results. When done it
+   opens Results.
+3. Results: a summary panel (jobs ranked, best score, average score, skills
+   found, the top 3 gaps across jobs, the notices banner) and the ranked job
+   cards with match rings (0-100), as a grid. A pasted job is pinned first,
+   labelled [ YOUR JOB ]. A card is a link to its Job Detail. Buttons: Roadmap,
+   Download report, New scan.
+4. Job Detail: back link to Results; score ring and verdict, stats (matched,
+   missing, critical gaps); skill radar (Chart.js); three skill lists: MATCHED
+   (green), PARTIAL (amber, half credit with why) and MISSING (red, by
+   importance, with a suggestion); the resume vs JD diff; the bullet rewriter;
+   previous / next job in rank order. An unknown job id shows "This job is not
+   in your results" with a link back.
+5. Roadmap: every missing skill across all matched jobs, ranked by how many jobs
+   need it, then by the sum of its importance weights (high 3, medium 2, low 1).
+   Each row: rank, skill, a bar of jobs needing it, highest importance, the
+   first suggestion, and the job titles as links to their Job Detail.
+6. Jobs: every indexed job from GET /api/jobs (no resume data in that call).
+   Search (title, company, skill; "/" focuses it), filters for location and
+   skill, and sort (title, company, most skills). With a result in memory, jobs
+   that were analysed show their score and link to their Job Detail. Loading
+   shows skeleton cards; an error says what to do.
+7. About: how scoring works (the weights, half credit, a worked example), the
+   never-invent rule and the checks behind it, privacy, and the evaluation
+   results (the table from the README).
+
+## Components (unchanged from the single-page UI)
+- Match ring: SVG circle, filled to the score; >= 70 green, >= 45 amber, else red.
+- Diff view: resume vs JD split pane, matched phrases green, partial amber,
+  missing requirements underlined red; hovering or focusing a phrase lights its
+  pair on the other side.
+- Bullet rewriter: original (dim) vs suggested (bright), copy button,
+  accept/reject, label [ REWORDED ] from your resume. A bullet left as it is
+  shows once, labelled [ ALREADY RELEVANT ] or [ KEPT AS WRITTEN ].
+- Notices about how a result was made show as a small amber banner on Results.
+
+## Download report
+A button on Results and Job Detail builds a Markdown file in the browser (Blob
+and a temporary object URL, revoked straight after) and downloads it as
+skillscan-report.md. Nothing is sent to the server. It holds: the date, live or
+sample, your skills, each job's score with matched, partial and missing skills,
+the bullet suggestions with your accept/reject choice, and the roadmap. It does
+not include the full resume text.
+
+## Signature animations (Part 2, not built yet)
+- Boot intro: short terminal lines, then the logo assembles. At most 2.5s,
+  skippable (any key, click or tap), once per page load.
+- Live scan radar on Scan, driven only by the real SSE events: skills appear as
+  green blips and jobs as dots; when the result arrives, matches brighten and
+  gaps pulse red. No progress is faked.
+- Score reveal: rings fill while the numbers count up; cards appear in rank order.
+- A quick scan-line transition between pages; a subtle tilt and glow on job cards.
 
 ## Mock data format (mock_data.json)
 {
@@ -66,3 +155,8 @@ Dark, techy, mission-control feel.
     }
   ]
 }
+
+## GET /api/jobs
+{"count": 46, "jobs": [{"job_id", "title", "company", "location",
+"required_skills": [{"skill", "importance"}]}]}: no descriptions, nothing from
+any resume.

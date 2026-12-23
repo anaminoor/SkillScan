@@ -102,9 +102,32 @@ def create_app() -> FastAPI:
                            allow_headers=["Content-Type", "Accept"])
     app.state.limiter = RateLimiter(config.RATE_LIMIT_PER_MINUTE)
 
+    @app.middleware("http")
+    async def revalidate_frontend(request: Request, call_next):
+        """Pages and scripts are checked with the server on each load (cheap, by ETag), so after
+        an update a browser never runs a cached script with a newer page."""
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-cache")
+        return response
+
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/api/jobs")
+    def jobs():
+        """Every indexed job, for browsing: no descriptions, and nothing from any resume."""
+        try:
+            listed = job_index().all_jobs()
+        except Exception as e:
+            log.error("the job index could not be opened (%s)", type(e).__name__)
+            return error(503, "index_unavailable", "The job index is unavailable right now. Try again later.")
+        return {
+            "count": len(listed),
+            "jobs": [job.model_dump(include={"job_id", "title", "company", "location", "required_skills"})
+                     for job in listed],
+        }
 
     @app.get("/api/mock")
     def mock() -> dict:

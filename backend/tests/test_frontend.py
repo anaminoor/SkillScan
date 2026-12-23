@@ -1,0 +1,63 @@
+"""Static checks on the frontend: results stay in memory, the DOM is built without HTML strings,
+every module is loaded, and the About page's evaluation numbers match the README."""
+import re
+
+from backend import config
+
+FRONTEND = config.FRONTEND_DIR
+SCRIPTS = sorted((FRONTEND / "js").rglob("*.js"))
+
+
+def _source(path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _code(path) -> str:
+    """The script without its comments (which may name what the code must not do)."""
+    text = re.sub(r"/\*.*?\*/", "", _source(path), flags=re.S)
+    return re.sub(r"(^|\s)//.*$", "", text, flags=re.M)
+
+
+def test_results_are_never_put_in_browser_storage():
+    for path in SCRIPTS:
+        found = re.findall(r"\b(localStorage|sessionStorage|indexedDB|document\.cookie|caches\.open)\b", _code(path))
+        assert not found, (path.name, found)
+
+
+def test_pages_build_the_dom_without_html_strings():
+    for path in SCRIPTS:
+        found = re.findall(r"\.(innerHTML|outerHTML|insertAdjacentHTML)\b|document\.write\(", _code(path))
+        assert not found, (path.name, found)
+
+
+def test_index_loads_every_script_and_stylesheet():
+    html = _source(FRONTEND / "index.html")
+    loaded = set(re.findall(r'<script src="(js/[^"]+)"', html))
+    assert loaded == {p.relative_to(FRONTEND).as_posix() for p in SCRIPTS}
+    styles = set(re.findall(r'<link rel="stylesheet" href="(css/[^"]+)"', html))
+    assert styles == {p.relative_to(FRONTEND).as_posix() for p in (FRONTEND / "css").glob("*.css")}
+
+
+def test_every_page_registers_a_route():
+    routes = set()
+    for path in (FRONTEND / "js" / "pages").glob("*.js"):
+        routes |= set(re.findall(r'router\.add\("([^"]+)"', _source(path)))
+    assert routes == {"/", "/scan", "/results", "/job/:id", "/roadmap", "/jobs", "/about"}
+    assert "router.fallback(" in _source(FRONTEND / "js" / "pages" / "notfound.js")
+
+
+def test_the_logo_is_served_from_assets():
+    shell = _source(FRONTEND / "js" / "shell.js")
+    for name in ("logo-full.svg", "logo-mark.svg"):
+        assert f"assets/{name}" in shell
+        assert (FRONTEND / "assets" / name).is_file()
+
+
+def test_about_page_evaluation_matches_the_readme():
+    readme = _source(config.ROOT / "README.md")
+    table = readme.split("### Results (means over 12 resumes)", 1)[1].split("\n\n", 2)[1]
+    rows = [line for line in table.splitlines() if re.match(r"\| \S", line) and not line.startswith("| Method")]
+    about = _source(FRONTEND / "js" / "pages" / "about.js")
+    ours = re.findall(r'\["[^"]+", "([\d.]+)", "([\d.]+)", "([\d.]+)", "([\d.]+)"', about)
+    theirs = [tuple(re.sub(r"\*", "", c).strip() for c in row.strip("|").split("|")[1:5]) for row in rows]
+    assert ours == theirs

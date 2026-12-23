@@ -10,8 +10,13 @@ keyword matching, and shows skill gaps and tailored bullet suggestions in a dark
 
 **The UI runs the real analysis.** Upload a resume (and, optionally, paste one job
 to target) and the page streams the server's progress, then shows the ranked
-results. The "Use sample data" button loads the mock results (`mock_data.json`)
-and needs no API key; the header badge says LIVE or MOCK DATA.
+results. "Try sample data" loads the mock results (`mock_data.json`) and needs
+no API key; the header badge says LIVE or MOCK DATA.
+
+The site is one HTML page with a hash router: Home, Scan, Results, Job Detail,
+Roadmap, Jobs and About (see `DESIGN.md`). Results stay in the open tab only,
+never in browser storage, and "Download report" builds a Markdown file in the
+browser.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
 - [x] Phase 2: dark UI: upload screen, ranked job cards, match rings, GAPS / MATCHED / BULLETS tabs
@@ -23,6 +28,8 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
 - [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
 - [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
 - [x] Phase 10: retrieval evaluation on labeled resumes; negation handling and hybrid retrieval ([Evaluation](#evaluation))
+- [x] Multi-page site: Home, Scan, Results, Job Detail, Roadmap, Jobs (GET /api/jobs), About, 404; downloadable report
+- [ ] Signature animations: boot intro, live scan radar, score reveal, page transitions
 - [ ] Deployment
 
 ## Features
@@ -34,8 +41,15 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
   first and labelled [ YOUR JOB ].
 - **Notices**: a small banner says when a result was made without the AI (skills by keyword,
   bullets as written, time limit reached) or with the fallback model.
-- **Phone-sized screens**: the selected job's overview and radar come first, and the job list
-  shows its top 3 until you tap "Show all".
+- **Results and Job Detail**: a summary (best and average score, top gaps) over ranked job
+  cards; each card opens the job's own page, with previous / next in rank order.
+- **Roadmap**: every missing skill across your matched jobs, ranked by how many jobs need it,
+  then by importance.
+- **Jobs**: browse the whole job index with search, location and skill filters and sorting;
+  jobs from your scan show their score.
+- **Download report**: a Markdown summary of the scan, made in your browser (no resume text).
+- **Phone-sized screens**: every page fits a 420px-wide screen, with a menu button for the
+  navigation.
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
@@ -81,7 +95,7 @@ Then start the server:
 uvicorn backend.main:app --reload
 ```
 
-Open http://127.0.0.1:8000 and upload a resume, or click "Use sample data" (no key needed).
+Open http://127.0.0.1:8000 and upload a resume, or click "Try sample data" (no key needed).
 
 At startup the server opens the job index and loads the embedding model, so the
 first analysis does not wait for them. It logs how long that took, for example
@@ -265,6 +279,11 @@ The rate limit is kept per process and keyed by the client's IP address as the
 server sees it. Behind a proxy, every client may share the proxy's address.
 Browser pages from other origins may call the API only if listed in
 `CORS_ORIGINS`.
+
+`GET /api/jobs` lists every indexed job for browsing: `{"count": 46, "jobs": [{"job_id",
+"title", "company", "location", "required_skills"}]}`. It returns no job descriptions
+and nothing from any resume; a job index that cannot be opened answers 503
+`index_unavailable`.
 
 ### How scoring works
 

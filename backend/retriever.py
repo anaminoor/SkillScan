@@ -205,6 +205,12 @@ class JobIndex:
             if meta.get("skills_key")
         }
 
+    def all_jobs(self) -> list[Job]:
+        """Every job in the index, once each, by job_id. Needs no embedding, so it works whatever
+        model the index was built with."""
+        firsts = self._collection.get(where={"chunk": 0}, include=["metadatas"])
+        return sorted((_to_job(meta) for meta in firsts["metadatas"]), key=lambda job: job.job_id)
+
     def _job_keywords(self) -> dict[str, frozenset[str]]:
         if self._keywords is None:
             firsts = self._collection.get(where={"chunk": 0}, include=["metadatas"])
