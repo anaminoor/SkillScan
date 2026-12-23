@@ -110,7 +110,9 @@ def index():
     return idx
 
 
-def test_ranking_follows_skills_not_similarity(index):
+def test_ranking_follows_skills_not_similarity(index, monkeypatch):
+    # Embedding retrieval puts "similar" first; the hybrid would already put "fits" first.
+    monkeypatch.setattr(retriever, "METHOD", retriever.EMBEDDING)
     by_similarity = [r.job.job_id for r in index.search(RESUME)]
     assert by_similarity.index("similar") < by_similarity.index("fits")
 

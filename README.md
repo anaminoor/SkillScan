@@ -2,8 +2,9 @@
 
 See which skills your resume is missing for the jobs you want.
 
-SkillScan parses a resume, retrieves relevant job descriptions with embeddings,
-and shows skill gaps and tailored bullet suggestions in a dark "Terminal Radar" UI.
+SkillScan parses a resume, retrieves relevant job descriptions with embeddings and
+keyword matching, and shows skill gaps and tailored bullet suggestions in a dark
+"Terminal Radar" UI.
 
 ## Status
 
@@ -21,7 +22,7 @@ and needs no API key; the header badge says LIVE or MOCK DATA.
 - [x] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
 - [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
-- [ ] Evaluation against labeled resume/JD pairs
+- [x] Phase 10: retrieval evaluation on labeled resumes; negation handling and hybrid retrieval ([Evaluation](#evaluation))
 - [ ] Deployment
 
 ## Features
@@ -141,6 +142,72 @@ python backend/scripts/try_analyzer.py path\to\resume.pdf
 This prints each job's score and its matched, partial and missing skills. It never
 prints the resume text.
 
+## Evaluation
+
+`eval/` measures how well retrieval ranks the 46 jobs against 12 labeled resumes.
+It runs offline (no API key, no network); it needs the job index and the cached
+embedding model.
+
+```powershell
+.venv\Scripts\python.exe eval\run_eval.py --show-top 5
+```
+
+- `eval/resumes/`: 12 fictional resumes (ML, NLP, frontend, mobile, DevOps, data analysis,
+  embedded, security, game dev, Java backend, two generalist students) in varied styles,
+  including hedged skills and "no experience with X".
+- `eval/labels.json`: for each resume, the jobs that fit, 2 (strong) or 1 (partial).
+  The rules, and the log for any later correction, are in `eval/LABELING.md`. The labels
+  were frozen before any results were read.
+- `eval/results/`: `baseline.*` is the first run, and `negation_hybrid.*` the run after the
+  two changes below. Each run is saved as text and as JSON.
+
+Metrics: **nDCG@5**, which is graded (a strong fit counts three times a partial one).
+**P@5** is the share of the top 5 that fit at all. **R@10** is the share of fitting jobs
+in the top 10. **MRR** is the mean of 1 / rank of the first strong fit.
+
+### Results (means over 12 resumes)
+
+| Method | nDCG@5 | P@5 | R@10 | MRR |
+|---|---|---|---|---|
+| Baseline: embeddings | 0.762 | 0.533 | 0.827 | 0.839 |
+| Baseline: keywords (taxonomy skill overlap) | 0.851 | 0.633 | 0.844 | 0.870 |
+| 1. + negation: embeddings | 0.786 | 0.567 | 0.827 | 0.840 |
+| 1. + negation: keywords | 0.851 | 0.633 | 0.844 | 0.863 |
+| 2. Hybrid: reciprocal rank fusion of both (k=60, equal weights) | 0.843 | 0.633 | **0.894** | 0.868 |
+| 3. Final order, embeddings top 10 re-sorted by skill score (the app before) | 0.843 | 0.650 | 0.827 | 0.826 |
+| 3. Final order, hybrid top 10 re-sorted by skill score (**the app now**) | **0.870** | **0.683** | **0.894** | 0.829 |
+
+1. **Negation.** "No experience with React" no longer counts as React. This applies in skill
+   extraction (LLM and keyword), keyword matching, scoring and the text that is embedded.
+   Only one resume says so (`generalist_student_b`). Its embedding nDCG@5 rose from 0.000 to
+   0.289, and its first strong fit moved from rank 16 to 12. Its keyword ranking moved that
+   job from rank 3 to 4, which is the small MRR drop in the keyword row.
+2. **Hybrid.** The rule set in advance was to use the hybrid only if its mean R@10 beat
+   embeddings alone. It did, 0.894 against 0.827, so the app now retrieves with it.
+   Two resumes got worse:
+   - `ml_student`: R@10 fell from 0.70 to 0.60, nDCG@5 from 1.000 to 0.922 and P@5 from 1.0 to 0.8.
+   - `security_student`: nDCG@5 fell from 0.659 to 0.530. Its strong fit, IT Support
+     Technician, dropped from rank 2 to 4 (MRR 0.50 to 0.25), because the keyword ranking
+     places it 9th.
+3. **Re-sorting by skill score** is what the app does to the retrieved top 10. It helps
+   nDCG@5 and P@5, but it lowers MRR. On `nlp_engineer` it puts ML Engineer Intern above
+   NLP Engineer, so nDCG@5 falls from 0.888 to 0.616. This step was measured, not changed.
+
+### Limitations
+
+- **Small and synthetic.** There are 12 fictional resumes and 46 made-up job postings. One
+  resume moves a mean by up to about 0.08, so treat the numbers as directional.
+- **AI-drafted labels.** The labels were drafted by an AI assistant from the resume and job
+  text, then reviewed and edited resume by resume by the project owner.
+- **Labels favour skill-based methods.** Labels rest partly on counting how many of a job's
+  listed Requirements a resume meets. That favours the keyword and skill-score methods over
+  embeddings, and part of the hybrid's gain may come from this rather than from better matching.
+- **One embedding model** (all-MiniLM-L6-v2), with no tuning of the fusion constant or the
+  weights. They were fixed before the run, so nothing was fitted to the eval set.
+- **Offline skill extraction.** The final order uses keyword skill extraction for the resume,
+  as the app does when the LLM is unavailable. With the LLM, the resume's skills, and so the
+  re-sort, can differ.
+
 ## API
 
 Start the server with `uvicorn backend.main:app`, then:
@@ -201,8 +268,12 @@ Browser pages from other origins may call the API only if listed in
 
 ### How scoring works
 
-Embedding similarity only picks the 10 jobs to analyse; it is never shown as a
-score. The score is the weighted share of a job's required skills that the resume
+Retrieval only picks the 10 jobs to analyse; it is never shown as a score. It fuses
+two rankings with reciprocal rank fusion: embedding similarity and the overlap of
+taxonomy skills (see [Evaluation](#evaluation)). Phrases such as "no experience
+with React" are ignored throughout.
+
+The score is the weighted share of a job's required skills that the resume
 has, and computing it needs no LLM call:
 
 | Importance | Weight |

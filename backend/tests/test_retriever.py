@@ -205,3 +205,57 @@ def test_bundled_jobs_are_valid_and_varied():
     for j in jobs:
         assert 30 <= len(j.description.split()) <= 300, j.title
         assert len(skills.match_skills(j.description)) >= 3, j.title
+
+
+# ---------------------------------------------------------------- hybrid (reciprocal rank fusion)
+
+def test_ranks_by_hand():
+    scores = {"a": 0.9, "b": 0.5, "c": 0.5, "d": 0.1, "e": 0.0}
+    assert retriever.ranks(scores) == {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5}  # ties by job_id
+    # keyword ranks: ties share the best rank, and no overlap is no rank at all
+    assert retriever.ranks(scores, ties_share=True) == {"a": 1, "b": 2, "c": 2, "d": 4}
+
+
+def test_reciprocal_rank_fusion_by_hand():
+    fused = retriever.reciprocal_rank_fusion([{"a": 1, "b": 2}, {"b": 1, "c": 3}])
+    assert fused == pytest.approx({"a": 1 / 61, "b": 1 / 62 + 1 / 61, "c": 1 / 63})
+    assert retriever.RRF_K == 60
+
+
+def test_keyword_overlap_by_hand():
+    assert retriever.keyword_overlap({"Python", "SQL"}, {"Python", "Docker", "SQL", "Git"}) == pytest.approx(
+        2 / (2 * 4) ** 0.5)
+    assert retriever.keyword_overlap(set(), {"Python"}) == 0.0
+
+
+def test_hybrid_order_is_the_fusion_of_both_rankings(index):
+    index.add(JOBS)
+    text = "Built React components and Docker images; wrote Airflow pipelines"
+    embedding = [r.job.job_id for r in index.search(text, k=3, method=retriever.EMBEDDING)]
+    keyword = retriever.ranks(index.keyword_scores(text), ties_share=True)
+    fused = retriever.reciprocal_rank_fusion([{j: i for i, j in enumerate(embedding, 1)}, keyword])
+    expected = sorted(fused, key=lambda j: (-fused[j], embedding.index(j)))
+    hybrid = index.search(text, k=3, method=retriever.HYBRID)
+    assert [r.job.job_id for r in hybrid] == expected
+    # similarity stays the embedding similarity
+    by_id = {r.job.job_id: r.similarity for r in index.search(text, k=3)}
+    assert all(r.similarity == by_id[r.job.job_id] for r in hybrid)
+
+
+def test_search_uses_the_configured_method(index, monkeypatch):
+    index.add(JOBS)
+    text = "Spark and Kafka pipelines, plus Kubernetes"
+    hybrid = [r.job.job_id for r in index.search(text, k=3, method=retriever.HYBRID)]
+    monkeypatch.setattr(retriever, "METHOD", retriever.HYBRID)
+    assert [r.job.job_id for r in index.search(text, k=3)] == hybrid
+    with pytest.raises(ValueError):
+        index.search(text, method="bm25")
+
+
+def test_keyword_sets_refresh_when_jobs_change(index):
+    index.add(JOBS)
+    assert set(index.keyword_scores("Rust")) == {"a", "b", "c"}
+    index.add([job("d", "Systems Engineer", "Rust and C++")])
+    assert index.keyword_scores("Rust")["d"] > 0
+    index.reset()
+    assert index.keyword_scores("Rust") == {}

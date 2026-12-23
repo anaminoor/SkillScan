@@ -198,10 +198,18 @@ _PROMPT = (
 )
 
 
-def _normalized(profile: ResumeProfile) -> ResumeProfile:
-    profile.skills = skills.normalize_skills(profile.skills)
-    for item in [*profile.projects, *profile.experience]:
-        item.skills = skills.normalize_skills(item.skills)
+def _normalized(profile: ResumeProfile, text: str) -> ResumeProfile:
+    """Canonical skill names, without any the resume only names to say its owner lacks them."""
+    items = [*profile.projects, *profile.experience]
+    named = skills.normalize_skills([*profile.skills, *(s for item in items for s in item.skills)])
+    lacking = {s.casefold() for s in proficiency.negated_skills(text, named)}
+
+    def kept(names: list[str]) -> list[str]:
+        return [s for s in skills.normalize_skills(names) if s.casefold() not in lacking]
+
+    profile.skills = kept(profile.skills)
+    for item in items:
+        item.skills = kept(item.skills)
     return profile
 
 
@@ -215,19 +223,21 @@ def extract_profile(text: str) -> ExtractionResult:
     reason = ""
     for _attempt in range(2):
         try:
-            profile = _normalized(llm.generate_json(prompt, ResumeProfile, fast=True))
+            profile = _normalized(llm.generate_json(prompt, ResumeProfile, fast=True), text)
             return ExtractionResult(
-                profile=profile, method="llm", learning=proficiency.learning_skills(text, profile.skills)
+                profile=profile, method="llm",
+                learning=proficiency.learning_skills(proficiency.without_negated(text), profile.skills),
             )
         except llm.LLMOutputError as e:
             reason = str(e)
         except llm.LLMError as e:
             reason = str(e)
             break
-    found = skills.match_skills(text)
+    stated = proficiency.without_negated(text)  # "no experience with React" claims nothing
+    found = skills.match_skills(stated)
     return ExtractionResult(
         profile=ResumeProfile(skills=found),
-        learning=proficiency.learning_skills(text, found),
+        learning=proficiency.learning_skills(stated, found),
         method="taxonomy",
         fallback_reason=reason,
     )

@@ -1,6 +1,6 @@
 """Skill-gap analysis: resume text in, ranked and explained job matches out.
 
-Embedding similarity only picks which jobs to analyse. The score is the weighted
+Retrieval (embeddings fused with keyword overlap) only picks which jobs to analyse. The score is the weighted
 share of a job's required skills that the resume has, computed here with no LLM:
 high=3, medium=2, low=1; a skill the resume has counts in full. Half credit goes
 to a related skill, or to one the resume only says is being learned or is basic.
@@ -121,6 +121,26 @@ def _similarities(index: retriever.JobIndex, bullets: list[str],
             for query in vectors[:len(queries)]]
 
 
+def score_jobs(text: str, have: list[str], jobs: Iterable[Job]
+               ) -> tuple[list[str], list[str], list[tuple[Job, list[RequiredSkill], SkillScore]]]:
+    """Score each job against the resume's skills and sort by score; ties keep the given order.
+
+    `text` is the resume with negated phrases blanked (proficiency.without_negated). Returns the
+    resume's skills (plus any a job names outside the taxonomy that the text states), the ones
+    that count half, and the (job, required skills, score) triples, best first.
+    """
+    candidates = [(job, required) for job in jobs if (required := _required(job))]
+    # A job may ask for a skill the taxonomy does not know; look for it in the resume by name.
+    have = skills.normalize_skills(have + [
+        r.skill for _, required in candidates for r in required
+        if not skills.is_known(r.skill) and skills.find_mention(text, r.skill)
+    ])
+    learning = proficiency.learning_skills(text, have)
+    scored = [(job, required, score_skills(required, have, learning)) for job, required in candidates]
+    scored.sort(key=lambda item: -item[2].score)  # stable: ties keep the retrieval order
+    return have, learning, scored
+
+
 def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS,
             progress: Callable[[str], None] | None = None, extra_jobs: Iterable[Job] = ()) -> AnalysisResult:
     """Analyse the k jobs nearest to the resume, plus any `extra_jobs` (such as a pasted job
@@ -132,27 +152,18 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
     told each step in words that hold counts only, never resume text.
     """
     step = progress or (lambda _message: None)
+    stated = proficiency.without_negated(resume_text)  # "no experience with React" claims nothing
     extraction = parser.extract_profile(resume_text)
     profile = extraction.profile
-    have = resume_skills(resume_text, profile)
+    have = resume_skills(stated, profile)
     by_keyword = " (by keyword: the AI was unavailable)" if extraction.method == "taxonomy" else ""
     step(f"extracting skills... {len(have)} found{by_keyword}")
 
     index = index or retriever.JobIndex()
     step(f"scanning {index.count()} jobs...")
     jobs = [*extra_jobs, *(r.job for r in index.search(resume_text, k=k))]  # similarity is used for nothing else
-    candidates = [(job, required) for job in jobs if (required := _required(job))]
-    step(f"analyzing top {len(candidates)}...")
-
-    # A job may ask for a skill the taxonomy does not know; look for it in the resume by name.
-    have = skills.normalize_skills(have + [
-        r.skill for _, required in candidates for r in required
-        if not skills.is_known(r.skill) and skills.find_mention(resume_text, r.skill)
-    ])
-
-    learning = proficiency.learning_skills(resume_text, have)
-    scored = [(job, required, score_skills(required, have, learning)) for job, required in candidates]
-    scored.sort(key=lambda item: -item[2].score)  # stable: ties keep the retrieval order
+    have, learning, scored = score_jobs(stated, have, jobs)
+    step(f"analyzing top {len(scored)}...")
 
     headings = rewriter.bullet_headings(resume_text, profile)
     bullets = list(headings)

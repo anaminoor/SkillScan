@@ -1,4 +1,5 @@
-"""Which skills a resume only says its owner is learning or knows a little.
+"""Which skills a resume only says its owner is learning or knows a little, and which it
+says its owner lacks.
 
 "Currently learning Docker", "Familiar with AWS and GCP" or "Rust (basic)" earn
 half credit. A skill the resume also states without such wording, for example in
@@ -7,6 +8,11 @@ so the result is repeatable. Resume text is only read here, never kept.
 
 A hedge covers just the skills it introduces or follows: in "a basic REST API
 with FastAPI", FastAPI is not hedged.
+
+"No experience with React" or "not familiar with Docker or Kubernetes" says the
+opposite of having a skill. without_negated() blanks such phrases, so skill
+matching and embedding never read them as a claim. It covers just the skills the
+phrase lists: in "no experience with React, but built apps in Vue", Vue stays.
 """
 import re
 
@@ -64,9 +70,16 @@ def cue_words(text: str) -> list[str]:
     return [m.group(0).split()[-1 if m.group(0).casefold() == "to learn" else 0] for m in _cues(text)]
 
 
-def _listed_after(text: str, pos: int, found: dict[int, int]) -> list[tuple[int, int]]:
-    """Spans of the skills in the list starting at `pos`; `found` maps a skill's start to its end."""
-    while pos not in found and (lead := _LEAD_IN.match(text, pos)) and lead.end() > pos:
+def _listed_after(text: str, pos: int, found: dict[int, int], unknown_first: bool = False) -> list[tuple[int, int]]:
+    """Spans of the skills in the list starting at `pos`; `found` maps a skill's start to its end.
+
+    An entry the taxonomy does not know is taken only after a known one, unless `unknown_first`
+    ("no experience with cloud platforms, Docker or Kubernetes").
+    """
+    while pos not in found:
+        lead = _LEAD_IN.match(text, pos) or (unknown_first and _SEPARATOR.match(text, pos))
+        if not lead or lead.end() <= pos:
+            break
         pos = lead.end()
     while pos < len(text) and text[pos] in " \t":
         pos += 1
@@ -75,7 +88,7 @@ def _listed_after(text: str, pos: int, found: dict[int, int]) -> list[tuple[int,
         if pos in found:
             end = found[pos]
         else:
-            other = _OTHER_ENTRY.match(text, pos) if spans else None
+            other = _OTHER_ENTRY.match(text, pos) if spans or unknown_first else None
             if (not other or other.group(0).split()[0].casefold() in _ENDS_LIST
                     or any(pos <= start < other.end() for start in found)):
                 return spans
@@ -116,13 +129,59 @@ def _under_headings(text: str, found: dict[int, int]) -> list[tuple[int, int]]:
     return spans
 
 
-def learning_skills(text: str, names: list[str]) -> list[str]:
-    """Those of `names` that `text` only ever mentions as being learned or known a little."""
+def _mentions(text: str, names: list[str]) -> tuple[dict[str, list[tuple[int, int]]], dict[int, int]]:
+    """Where each skill is named, and every such span as start -> end."""
     where = {n: skills.mention_spans(text, n) for n in dict.fromkeys([*skills.match_skills(text), *names])}
     found: dict[int, int] = {}
     for spans in where.values():
         for start, end in spans:
             found[start] = max(end, found.get(start, 0))
+    return where, found
+
+
+# "no experience with", "no prior professional experience in", "not familiar with", "unfamiliar with",
+# "never used", "haven't worked with", "zero exposure to"
+_NEGATION = re.compile(
+    r"\b(?:(?:no|zero|without)(?:[ \t]+(?:prior|previous|professional|commercial|hands-on|real|practical|"
+    r"real-world))*[ \t]+(?:experience|exposure|knowledge|familiarity)"
+    r"|not[ \t]+(?:yet[ \t]+)?(?:familiar|experienced|proficient|comfortable|skilled)"
+    r"|unfamiliar"
+    r"|never[ \t]+(?:used|worked|tried|touched|learned|learnt)"
+    r"|(?:have|has|had|did|do|does)[ \t]*(?:n't|[ \t]+not)[ \t]+(?:yet[ \t]+)?(?:used|worked|tried|touched|learned|learnt))\b",
+    re.I)
+
+
+def negated_spans(text: str) -> list[tuple[int, int]]:
+    """Each phrase that says the resume's owner lacks skills: from its first word to the last skill it lists."""
+    _, found = _mentions(text, [])
+    out = []
+    for cue in _NEGATION.finditer(text):
+        listed = _listed_after(text, cue.end(), found, unknown_first=True)
+        if any(start in found for start, _ in listed):  # only phrases that name a known skill
+            out.append((cue.start(), listed[-1][1]))
+    return out
+
+
+def negated_skills(text: str, names: list[str]) -> list[str]:
+    """Those of `names` that `text` mentions only inside negated phrases."""
+    phrases = negated_spans(text)
+    where, _ = _mentions(text, names)
+    return [n for n in names if where[n] and all(any(a <= s and e <= b for a, b in phrases) for s, e in where[n])]
+
+
+def without_negated(text: str) -> str:
+    """`text` with negated skill phrases blanked out. Same length and line breaks, so offsets still hold."""
+    chars = list(text)
+    for start, end in negated_spans(text):
+        for i in range(start, end):
+            if chars[i] != "\n":
+                chars[i] = " "
+    return "".join(chars)
+
+
+def learning_skills(text: str, names: list[str]) -> list[str]:
+    """Those of `names` that `text` only ever mentions as being learned or known a little."""
+    where, found = _mentions(text, names)
 
     hedged = _under_headings(text, found)
     for cue in _cues(text):

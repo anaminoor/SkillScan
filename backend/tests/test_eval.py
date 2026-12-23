@@ -112,15 +112,40 @@ def test_script_reports_every_resume_and_is_deterministic(fake_index, capsys):
     assert capsys.readouterr().out == first
 
     for name in run_eval.load_labels():
-        assert name in first
-    assert first.count("<< worst") == run_eval.WORST_N
-    assert "\nmean " in first and "Embeddings minus keywords" in first
+        assert first.count(name) >= 2  # in the Recall@10 and the nDCG@5 tables
+    for line in ("2. hybrid (RRF, k=60)", "3. final: hyb top 10 by skill score", "Decision rule: hybrid mean R@10"):
+        assert line in first
+    # The committed baseline was made with the real model, so it is not compared with the fake one.
+    assert "no comparable baseline" in first
 
 
-def test_script_can_list_top_jobs(fake_index, capsys):
-    assert run_eval.main(["--show-top", "3"], index=fake_index) == 0
+def test_script_can_list_top_jobs_and_write_json(fake_index, capsys, tmp_path):
+    path = tmp_path / "run.json"
+    assert run_eval.main(["--show-top", "3", "--json", str(path)], index=fake_index) == 0
     out = capsys.readouterr().out
     assert "Top jobs per resume" in out and "   3. [" in out and "   4. [" not in out
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert set(data["mean"]) == set(run_eval.METHODS)
+    for result in data["resumes"].values():
+        assert all(len(result[side]["top10"]) == 10 for side in run_eval.METHODS)
+
+
+def test_final_order_is_the_top_10_resorted_by_skill_score(fake_index):
+    text = run_eval.read_resume(run_eval.RESUMES_DIR / "frontend_dev.txt")
+    job_ids = [job.job_id for job in run_eval.load_jobs()]
+    retrieval = run_eval.search_ranking(fake_index, text, job_ids)
+    final = run_eval.final_ranking(fake_index, text, retrieval, "embedding")
+    assert sorted(final) == sorted(job_ids)
+    assert set(final[:10]) == set(retrieval[:10]) and final[10:] == retrieval[10:]
+
+
+def test_baseline_is_compared_when_it_matches(fake_index, capsys, tmp_path):
+    path = tmp_path / "base.json"
+    assert run_eval.main(["--json", str(path)], index=fake_index) == 0
+    capsys.readouterr()
+    assert run_eval.main(["--baseline", str(path)], index=fake_index) == 0
+    out = capsys.readouterr().out
+    assert "baseline: embeddings" in out and "1. + negation: embeddings" in out
 
 
 def test_script_refuses_a_stale_index(capsys):

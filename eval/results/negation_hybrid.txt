@@ -1,0 +1,151 @@
+SkillScan retrieval eval
+  12 resumes, 46 jobs, embedding model all-MiniLM-L6-v2
+  MRR = mean of 1/rank of the first strong fit. Methods: emb, kw, hyb, fin_emb, fin_hyb
+
+Means over 12 resumes
+                                       nDCG@5    P@5   R@10    MRR   change (vs the row named)
+------------------------------------------------------------------------------------------------
+baseline: embeddings                    0.762  0.533  0.827  0.839
+baseline: keywords                      0.851  0.633  0.844  0.870
+1. + negation: embeddings               0.786  0.567  0.827  0.840   +0.024 +0.033 -0.000 +0.002  vs baseline embeddings
+1. + negation: keywords                 0.851  0.633  0.844  0.863   -0.000 +0.000 -0.000 -0.007  vs baseline keywords
+2. hybrid (RRF, k=60)                   0.843  0.633  0.894  0.868   +0.057 +0.067 +0.067 +0.028  vs embeddings
+3. final: emb top 10 by skill score     0.843  0.650  0.827  0.826   +0.057 +0.083 +0.000 -0.014  vs embeddings
+3. final: hyb top 10 by skill score     0.870  0.683  0.894  0.829   +0.027 +0.050 +0.000 -0.039  vs hybrid
+   (a final order holds the same 10 jobs as its retrieval, so its R@10 is unchanged)
+
+Recall@10 per resume
+resume                   str/par |     emb      kw     hyb fin_emb fin_hyb
+--------------------------------------------------------------------------
+backend_java.txt             1/5 |   0.667   0.667   0.667   0.667   0.667
+data_analyst.txt             1/3 |   1.000   1.000   1.000   1.000   1.000
+devops_engineer.txt          2/2 |   1.000   1.000   1.000   1.000   1.000
+embedded_engineer.txt        1/0 |   1.000   1.000   1.000   1.000   1.000
+frontend_dev.txt             2/4 |   1.000   1.000   1.000   1.000   1.000
+game_dev.txt                 1/1 |   0.500   0.500   1.000   0.500   1.000
+generalist_student_a.txt     2/8 |   0.600   0.500   0.600   0.600   0.600
+generalist_student_b.txt     1/4 |   0.600   1.000   1.000   0.600   1.000
+ml_student.txt               1/9 |   0.700   0.600   0.600   0.700   0.600  < hybrid worse than emb
+mobile_dev.txt               2/2 |   1.000   1.000   1.000   1.000   1.000
+nlp_engineer.txt             2/5 |   0.857   0.857   0.857   0.857   0.857
+security_student.txt         1/1 |   1.000   1.000   1.000   1.000   1.000
+
+nDCG@5 per resume
+resume                   str/par |     emb      kw     hyb fin_emb fin_hyb
+--------------------------------------------------------------------------
+backend_java.txt             1/5 |   0.835   0.922   0.913   0.835   0.922
+data_analyst.txt             1/3 |   0.837   0.906   0.890   1.000   1.000
+devops_engineer.txt          2/2 |   0.709   0.881   0.909   0.948   0.948
+embedded_engineer.txt        1/0 |   1.000   1.000   1.000   1.000   1.000
+frontend_dev.txt             2/4 |   1.000   0.938   1.000   1.000   1.000
+game_dev.txt                 1/1 |   0.826   0.826   0.826   0.826   0.945
+generalist_student_a.txt     2/8 |   0.546   0.919   0.850   0.938   0.931
+generalist_student_b.txt     1/4 |   0.289   0.669   0.390   0.417   0.669
+ml_student.txt               1/9 |   1.000   1.000   0.922   0.872   0.899  < hybrid worse than emb
+mobile_dev.txt               2/2 |   0.907   0.914   1.000   0.981   0.914
+nlp_engineer.txt             2/5 |   0.826   0.958   0.888   0.616   0.616
+security_student.txt         1/1 |   0.659   0.275   0.530   0.689   0.595  < hybrid worse than emb
+
+Decision rule: hybrid mean R@10 0.894 beats embeddings 0.827.
+  Worse with hybrid than embeddings on nDCG@5: ml_student.txt, security_student.txt
+  Worse with hybrid than embeddings on P@5: ml_student.txt
+  Worse with hybrid than embeddings on R@10: ml_student.txt
+  Worse with hybrid than embeddings on MRR: security_student.txt
+
+Top jobs per resume ([label] job title)
+
+backend_java.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_017 Java Backend Enginee | [2] j_017 Java Backend Enginee | [2] j_017 Java Backend Enginee | [2] j_017 Java Backend Enginee
+   2. [1] j_032 DevOps Engineer      | [1] j_015 Backend Developer (P | [1] j_032 DevOps Engineer      | [1] j_032 DevOps Engineer
+   3. [1] j_019 Node.js API Develope | [1] j_032 DevOps Engineer      | [1] j_015 Backend Developer (P | [1] j_015 Backend Developer (P
+   4. [0] j_006 LLM Application Engi | [1] j_018 Go Platform Engineer | [0] j_013 Database Administrat | [1] j_018 Go Platform Engineer
+   5. [0] j_005 MLOps Engineer       | [0] j_013 Database Administrat | [1] j_018 Go Platform Engineer | [0] j_046 Software Engineering
+
+data_analyst.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_008 Data Analyst         | [2] j_008 Data Analyst         | [2] j_008 Data Analyst         | [2] j_008 Data Analyst
+   2. [0] j_012 Analytics Engineer   | [1] j_010 Product Analyst Inte | [1] j_010 Product Analyst Inte | [1] j_010 Product Analyst Inte
+   3. [0] j_013 Database Administrat | [1] j_007 Data Scientist       | [0] j_012 Analytics Engineer   | [1] j_007 Data Scientist
+   4. [1] j_010 Product Analyst Inte | [0] j_014 Quantitative Researc | [1] j_007 Data Scientist       | [1] j_009 Business Intelligenc
+   5. [1] j_009 Business Intelligenc | [0] j_001 ML Engineer Intern   | [0] j_013 Database Administrat | [0] j_001 ML Engineer Intern
+
+devops_engineer.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_032 DevOps Engineer      | [2] j_032 DevOps Engineer      | [2] j_032 DevOps Engineer      | [2] j_032 DevOps Engineer
+   2. [1] j_005 MLOps Engineer       | [1] j_005 MLOps Engineer       | [1] j_005 MLOps Engineer       | [1] j_005 MLOps Engineer
+   3. [1] j_034 Junior Cloud Enginee | [2] j_033 Site Reliability Eng | [1] j_034 Junior Cloud Enginee | [2] j_033 Site Reliability Eng
+   4. [0] j_015 Backend Developer (P | [0] j_018 Go Platform Engineer | [0] j_015 Backend Developer (P | [0] j_018 Go Platform Engineer
+   5. [0] j_019 Node.js API Develope | [0] j_015 Backend Developer (P | [2] j_033 Site Reliability Eng | [1] j_034 Junior Cloud Enginee
+
+embedded_engineer.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_039 Embedded Software En | [2] j_039 Embedded Software En | [2] j_039 Embedded Software En | [2] j_039 Embedded Software En
+   2. [0] j_038 Software Test Analys | [0] j_040 C++ Systems Engineer | [0] j_040 C++ Systems Engineer | [0] j_041 Robotics Software En
+   3. [0] j_040 C++ Systems Engineer | [0] j_041 Robotics Software En | [0] j_041 Robotics Software En | [0] j_040 C++ Systems Engineer
+   4. [0] j_003 Computer Vision Rese | [0] j_015 Backend Developer (P | [0] j_036 Network Engineer     | [0] j_046 Software Engineering
+   5. [0] j_036 Network Engineer     | [0] j_011 Data Engineer        | [0] j_003 Computer Vision Rese | [0] j_001 ML Engineer Intern
+
+frontend_dev.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_024 Frontend Engineer (R | [2] j_024 Frontend Engineer (R | [2] j_024 Frontend Engineer (R | [2] j_027 UI Engineer, Design
+   2. [2] j_027 UI Engineer, Design  | [2] j_027 UI Engineer, Design  | [2] j_027 UI Engineer, Design  | [2] j_024 Frontend Engineer (R
+   3. [1] j_023 Full-Stack Developer | [1] j_025 Angular Developer    | [1] j_023 Full-Stack Developer | [1] j_026 Vue Developer Intern
+   4. [1] j_031 React Native Develop | [1] j_023 Full-Stack Developer | [1] j_025 Angular Developer    | [1] j_025 Angular Developer
+   5. [1] j_026 Vue Developer Intern | [0] j_021 Ruby on Rails Develo | [1] j_026 Vue Developer Intern | [1] j_023 Full-Stack Developer
+
+game_dev.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_042 Unity Game Developer | [2] j_042 Unity Game Developer | [2] j_042 Unity Game Developer | [2] j_042 Unity Game Developer
+   2. [0] j_040 C++ Systems Engineer | [0] j_020 .NET Developer       | [0] j_039 Embedded Software En | [0] j_020 .NET Developer
+   3. [0] j_003 Computer Vision Rese | [0] j_030 Flutter Developer    | [0] j_001 ML Engineer Intern   | [0] j_026 Vue Developer Intern
+   4. [0] j_027 UI Engineer, Design  | [0] j_012 Analytics Engineer   | [0] j_020 .NET Developer       | [1] j_046 Software Engineering
+   5. [0] j_001 ML Engineer Intern   | [0] j_021 Ruby on Rails Develo | [0] j_023 Full-Stack Developer | [0] j_028 iOS Developer
+
+generalist_student_a.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [1] j_038 Software Test Analys | [2] j_046 Software Engineering | [2] j_046 Software Engineering | [2] j_046 Software Engineering
+   2. [2] j_046 Software Engineering | [2] j_017 Java Backend Enginee | [2] j_017 Java Backend Enginee | [2] j_017 Java Backend Enginee
+   3. [1] j_019 Node.js API Develope | [0] j_044 Salesforce Developer | [0] j_023 Full-Stack Developer | [1] j_022 PHP Developer
+   4. [0] j_023 Full-Stack Developer | [1] j_026 Vue Developer Intern | [0] j_044 Salesforce Developer | [0] j_044 Salesforce Developer
+   5. [0] j_010 Product Analyst Inte | [1] j_022 PHP Developer        | [1] j_022 PHP Developer        | [1] j_015 Backend Developer (P
+
+generalist_student_b.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [1] j_016 Django Web Developer | [1] j_016 Django Web Developer | [1] j_016 Django Web Developer | [1] j_026 Vue Developer Intern
+   2. [0] j_023 Full-Stack Developer | [1] j_026 Vue Developer Intern | [0] j_023 Full-Stack Developer | [1] j_016 Django Web Developer
+   3. [0] j_015 Backend Developer (P | [0] j_023 Full-Stack Developer | [1] j_026 Vue Developer Intern | [0] j_023 Full-Stack Developer
+   4. [1] j_022 PHP Developer        | [2] j_046 Software Engineering | [1] j_022 PHP Developer        | [2] j_046 Software Engineering
+   5. [0] j_024 Frontend Engineer (R | [1] j_021 Ruby on Rails Develo | [0] j_024 Frontend Engineer (R | [1] j_022 PHP Developer
+
+ml_student.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_001 ML Engineer Intern   | [2] j_001 ML Engineer Intern   | [2] j_001 ML Engineer Intern   | [2] j_001 ML Engineer Intern
+   2. [1] j_007 Data Scientist       | [1] j_015 Backend Developer (P | [1] j_015 Backend Developer (P | [1] j_046 Software Engineering
+   3. [1] j_003 Computer Vision Rese | [1] j_046 Software Engineering | [1] j_002 Machine Learning Eng | [0] j_016 Django Web Developer
+   4. [1] j_002 Machine Learning Eng | [1] j_002 Machine Learning Eng | [1] j_007 Data Scientist       | [1] j_015 Backend Developer (P
+   5. [1] j_015 Backend Developer (P | [1] j_026 Vue Developer Intern | [0] j_016 Django Web Developer | [1] j_008 Data Analyst
+
+mobile_dev.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_029 Android Developer    | [2] j_029 Android Developer    | [2] j_029 Android Developer    | [2] j_029 Android Developer
+   2. [2] j_030 Flutter Developer    | [2] j_030 Flutter Developer    | [2] j_030 Flutter Developer    | [2] j_030 Flutter Developer
+   3. [0] j_015 Backend Developer (P | [0] j_017 Java Backend Enginee | [1] j_028 iOS Developer        | [0] j_017 Java Backend Enginee
+   4. [0] j_019 Node.js API Develope | [1] j_028 iOS Developer        | [1] j_031 React Native Develop | [1] j_028 iOS Developer
+   5. [1] j_031 React Native Develop | [0] j_020 .NET Developer       | [0] j_017 Java Backend Enginee | [0] j_046 Software Engineering
+
+nlp_engineer.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [2] j_004 NLP Engineer         | [2] j_004 NLP Engineer         | [2] j_004 NLP Engineer         | [1] j_001 ML Engineer Intern
+   2. [1] j_001 ML Engineer Intern   | [1] j_001 ML Engineer Intern   | [1] j_001 ML Engineer Intern   | [2] j_004 NLP Engineer
+   3. [2] j_006 LLM Application Engi | [2] j_006 LLM Application Engi | [2] j_006 LLM Application Engi | [1] j_015 Backend Developer (P
+   4. [0] j_046 Software Engineering | [1] j_015 Backend Developer (P | [0] j_046 Software Engineering | [1] j_002 Machine Learning Eng
+   5. [0] j_016 Django Web Developer | [1] j_002 Machine Learning Eng | [1] j_007 Data Scientist       | [0] j_012 Analytics Engineer
+
+security_student.txt
+     embeddings                      | keywords                        | hybrid (RRF, k=60)              | final: hyb top 10 by skill scor
+   1. [0] j_036 Network Engineer     | [1] j_035 Security Analyst     | [0] j_036 Network Engineer     | [1] j_035 Security Analyst
+   2. [2] j_045 IT Support Technicia | [0] j_036 Network Engineer     | [1] j_035 Security Analyst     | [0] j_036 Network Engineer
+   3. [1] j_035 Security Analyst     | [0] j_040 C++ Systems Engineer | [0] j_040 C++ Systems Engineer | [0] j_034 Junior Cloud Enginee
+   4. [0] j_038 Software Test Analys | [0] j_041 Robotics Software En | [2] j_045 IT Support Technicia | [0] j_040 C++ Systems Engineer
+   5. [0] j_007 Data Scientist       | [0] j_033 Site Reliability Eng | [0] j_038 Software Test Analys | [2] j_045 IT Support Technicia
