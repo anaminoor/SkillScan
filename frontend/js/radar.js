@@ -18,6 +18,8 @@
     const wrap = el("div", { class: "radar-wrap" }, [canvas]);
     let chart = null;
     let levels = [];
+    let labels = [];
+    let hovered = () => {};
 
     function options() {
       const grid = "rgba(201, 209, 217, 0.14)";
@@ -25,6 +27,8 @@
         responsive: true, maintainAspectRatio: false,
         animation: reducedMotion() ? false : { duration: 600 },
         layout: { padding: 4 },
+        // Hovering a point names its skill, so the page can light it in the lists (onHover).
+        onHover: (evt, active) => hovered(active.length ? labels[active[0].index] : null),
         scales: {
           r: {
             min: 0, max: 100, ticks: { display: false, stepSize: 25 },
@@ -74,6 +78,7 @@
 
     function update(next) {
       levels = axesFor(next).mine;
+      labels = axesFor(next).labels;
       describe(next);
       const d = datasets(next);
       if (!chart) {
@@ -84,8 +89,28 @@
       }
     }
 
+    /** Light `skill`'s point on the chart, with its tooltip, as if hovered; null clears it. */
+    function highlight(skill) {
+      if (!chart) return;
+      const i = skill == null ? -1 : labels.indexOf(skill);
+      if (i < 0) {
+        chart.setActiveElements([]);
+        chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+      } else {
+        const point = chart.getDatasetMeta(0).data[i];
+        const active = [{ datasetIndex: 0, index: i }];
+        chart.setActiveElements(active);
+        chart.tooltip.setActiveElements(active, { x: point.x, y: point.y });
+      }
+      chart.update(reducedMotion() ? "none" : undefined);
+    }
+
     update(m);
-    return { node: wrap, update, destroy() { if (chart) chart.destroy(); chart = null; } };
+    return {
+      node: wrap, update, highlight,
+      onHover(fn) { hovered = fn || (() => {}); },
+      destroy() { if (chart) chart.destroy(); chart = null; },
+    };
   }
 
   window.SS = Object.assign(window.SS || {}, { buildRadar: build });

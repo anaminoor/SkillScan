@@ -1,7 +1,7 @@
 /* About: how scoring works, the never-invent rule, privacy and the evaluation results.
    The evaluation numbers are copied from the README's Evaluation section; update both together. */
 (function () {
-  const { el, tag, shell, router } = window.SS;
+  const { el, tag, shell, router, countable } = window.SS;
 
   // README.md, "Results (means over 12 resumes)". best: the column's best value, shown bold.
   const EVAL = [
@@ -19,7 +19,8 @@
   const BEST = ["0.916", "0.700", "0.902", "0.903"];
 
   function section(id, name, title, body) {
-    return el("section", { class: "block about-block", "aria-labelledby": id }, [tag(name), el("h2", { id, text: title }), ...body]);
+    return el("section", { class: "block about-block", "aria-labelledby": id, "data-reveal": "" },
+      [tag(name), el("h2", { id, text: title }), ...body]);
   }
   const p = (text) => el("p", { text });
   const ul = (items) => el("ul", { class: "checks" },
@@ -27,14 +28,15 @@
 
   function evalTable() {
     const head = ["Method", "nDCG@5", "P@5", "R@10", "MRR"];
-    return el("div", { class: "table-wrap" }, [el("table", { class: "eval" }, [
+    // The numbers count up from 0.000 as the table comes into view (motion.js).
+    return el("div", { class: "table-wrap", "data-reveal": "" }, [el("table", { class: "eval" }, [
       el("caption", { class: "label", text: "Means over 12 labeled resumes and 46 jobs" }),
       el("thead", {}, [el("tr", {}, head.map((h) => el("th", { scope: "col", text: h })))]),
       el("tbody", {}, EVAL.map(([name, ...rest]) => {
         const now = rest[4] === true;
         return el("tr", { class: now ? "now" : null }, [
           el("th", { scope: "row", text: name }),
-          ...rest.slice(0, 4).map((v, i) => el("td", { class: v === BEST[i] ? "best" : null, text: v })),
+          ...rest.slice(0, 4).map((v, i) => el("td", { class: v === BEST[i] ? "best" : null }, [countable(v, 3)])),
         ]);
       })),
     ])]);

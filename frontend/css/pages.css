@@ -71,7 +71,7 @@
   .hero { grid-template-columns: 1fr; min-height: 0; gap: var(--sp-4); }
   .hero-visual { order: -1; }
   .hero-radar { max-width: 340px; }
-  .steps, .features { grid-template-columns: 1fr 1fr; }
+  .features { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 560px) {
   .steps, .features { grid-template-columns: 1fr; }

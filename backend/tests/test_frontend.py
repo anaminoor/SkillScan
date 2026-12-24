@@ -107,3 +107,41 @@ def test_the_page_has_no_labels_for_scan_notices_the_server_no_longer_sends():
     for path in SCRIPTS:
         for gone in ("skills_by_keyword", "rewrites_unavailable", "fallback_model"):
             assert gone not in _code(path), (path.name, gone)
+
+
+def test_scroll_entrances_hide_content_only_while_motion_js_runs():
+    """Content waiting for its entrance is hidden only under html.motion-on, which motion.js adds
+    only when motion is allowed: with no script, or reduced motion, everything shows."""
+    css = _source(FRONTEND / "css" / "motion.css")
+    for rule in re.findall(r"([^{}]*\[data-reveal[^{}]*)\{([^}]*)\}", css):
+        selector, body = rule
+        if "opacity: 0" in body or "scaleX(0)" in body:
+            assert ".motion-on" in selector, selector.strip()
+    motion = _code(FRONTEND / "js" / "motion.js")
+    assert 'html.classList.add("motion-on")' in motion
+    assert re.search(r"const motionOn = \(\) => !REDUCE\.matches && \"IntersectionObserver\" in window", motion)
+    assert "if (!motionOn()) return;" in motion
+    # Never `visibility` or `display`: hidden content stays readable and focusable.
+    assert not re.search(r"\.motion-on[^{]*\{[^}]*(visibility\s*:\s*hidden|display\s*:\s*none)", css)
+
+
+def test_hover_effects_are_for_fine_pointers_with_the_same_highlight_on_keyboard_focus():
+    css = _source(FRONTEND / "css" / "motion.css")
+    assert "@media (hover: hover) and (pointer: fine)" in css
+    assert ".btn:focus-visible:not(:disabled)::after" in css
+    assert ".nav-links a:focus-visible::after" in css
+
+
+def test_forms_errors_and_the_live_log_have_no_scroll_entrances():
+    scan = _source(FRONTEND / "js" / "pages" / "scan.js")
+    assert "data-reveal" not in scan
+    for name in ("upload.js", "scanradar.js", "bullets.js", "shell.js"):
+        assert "data-reveal" not in _source(FRONTEND / "js" / name), name
+
+
+def test_counted_and_decoded_text_gives_screen_readers_the_final_value():
+    dom = _code(FRONTEND / "js" / "dom.js")
+    assert re.search(r'el\("span", \{ class: "sr-only", text \}\),\s*el\("span", \{ class: "count-shown", "aria-hidden": "true", text,', dom)
+    motion = _code(FRONTEND / "js" / "motion.js")
+    assert re.search(r'el\("span", \{ class: "sr-only", text: final \}\)', motion)
+    assert 'const shown = el("span", { "aria-hidden": "true" });' in motion

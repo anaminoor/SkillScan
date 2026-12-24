@@ -1,11 +1,12 @@
 /* Roadmap: every missing skill across the matched jobs, ranked by how many jobs need it, then by
    importance (summed weights: high 3, medium 2, low 1). */
 (function () {
-  const { el, tag, route, store, router, shell, roadmap, reportButton } = window.SS;
+  const { el, tag, route, store, router, shell, roadmap, reportButton, countable } = window.SS;
 
   function row(g, i, total) {
     const share = g.jobs.length / total;
-    return el("li", { class: `road-row panel imp-${g.top} fade-in`, style: `animation-delay:${Math.min(i, 12) * 30}ms` }, [
+    // Rows rise into view as you scroll (motion.js): the bar fills and the numbers count up then.
+    return el("li", { class: `road-row panel imp-${g.top}` }, [
       el("div", { class: "road-rank", text: String(i + 1).padStart(2, "0") }),
       el("div", { class: "road-main" }, [
         el("div", { class: "road-top" }, [
@@ -16,8 +17,8 @@
           el("span", { class: "bar-fill", style: `width:${Math.max(4, Math.round(share * 100))}%` }),
         ]),
         el("div", { class: "road-count" }, [
-          el("b", { text: `${g.jobs.length} of ${total}` }), ` ${total === 1 ? "job needs" : "jobs need"} it`,
-          el("span", { class: "dim", text: ` · weight ${g.weight}` }),
+          el("b", {}, [countable(g.jobs.length), ` of ${total}`]), ` ${total === 1 ? "job needs" : "jobs need"} it`,
+          el("span", { class: "dim" }, [" · weight ", countable(g.weight)]),
         ]),
         g.suggestion ? el("p", { class: "sug", text: g.suggestion }) : null,
         el("ul", { class: "road-jobs", "aria-label": `Jobs that need ${g.skill}` }, g.jobs.map((j) =>
@@ -50,7 +51,7 @@
         ]),
       ]),
       gaps.length
-        ? el("ol", { class: "road" }, gaps.map((g, i) => row(g, i, total)))
+        ? el("ol", { class: "road", "data-reveal-group": "" }, gaps.map((g, i) => row(g, i, total)))
         : el("div", { class: "panel empty" }, ["No missing skills across your matches. Nice."]),
     ]));
   }

@@ -1,7 +1,7 @@
 /* Results: a summary of the scan and the ranked job cards. Each card opens its Job Detail. */
 (function () {
-  const { el, tag, ring, countUp, route, store, router, shell, isYours, ranks, roadmap, noticesFor, banner, reportButton,
-    tilt } = window.SS;
+  const { el, tag, ring, countUp, route, store, router, shell, isYours, ranks, roadmap, noticesFor, banner, reportButton } = window.SS;
+  const tilt = (card) => window.SS.tilt && window.SS.tilt(card); // motion.js; the cards work without it
 
   const TOP_GAPS = 3;
   const CARD_GAPS = 3; // missing skills previewed on a card
@@ -36,7 +36,7 @@
           tag("TOP GAPS", "across these jobs"),
           gaps.length
             ? el("ol", { class: "top-gaps" }, gaps.map((g) => el("li", {}, [
-              el("span", { class: `chip bad imp-${g.top}`, text: g.skill }),
+              skillChip(g.skill, `chip bad imp-${g.top}`),
               el("span", { class: "dim", text: ` needed by ${g.jobs.length} of ${scored.length}` }),
             ])))
             : el("p", { class: "dim", text: "No missing skills. Nice." }),
@@ -45,11 +45,61 @@
         el("div", {}, [
           tag("YOUR SKILLS"),
           el("div", { class: "skills" }, data.resume_skills.map((s) =>
-            el("span", { class: `chip ${learning.has(s.toLowerCase()) ? "warn" : "ok"}`, text: s,
-              title: learning.has(s.toLowerCase()) ? "Still learning: counts half" : null }))),
+            skillChip(s, `chip ${learning.has(s.toLowerCase()) ? "warn" : "ok"}`,
+              learning.has(s.toLowerCase()) ? "Still learning: counts half" : null))),
         ]),
       ]),
+      el("p", { class: "skill-status", role: "status", "aria-live": "polite" }),
     ]);
+  }
+
+  /** A skill chip that, hovered or focused, lights the job cards needing the skill (wireChips). */
+  function skillChip(skill, cls, title) {
+    return el("button", { type: "button", class: `${cls} skill-pick`, "data-skill": skill, "aria-pressed": "false",
+      title: title || `Show the jobs that need ${skill}` }, [skill]);
+  }
+
+  /** Every skill a job asks for, matched, partial or missing, in lower case. */
+  function needs(m) {
+    return new Set([...m.matched_skills, ...m.partial_skills.map((p) => p.skill), ...m.missing_skills.map((g) => g.skill)]
+      .map((s) => s.toLowerCase()));
+  }
+
+  /** Hovering or focusing a chip highlights the cards that need its skill and dims the rest; a click
+      (or Enter) pins it, again or Esc clears it. The status line says how many jobs need it. */
+  function wireChips(page, matches) {
+    const grid = page.querySelector(".job-grid");
+    const items = [...grid.children];
+    const wanted = matches.map(needs);
+    const status = page.querySelector(".skill-status");
+    const chips = [...page.querySelectorAll(".skill-pick")];
+    let pinned = null;
+
+    function light(skill) {
+      grid.classList.toggle("focusing", !!skill);
+      const key = skill && skill.toLowerCase();
+      let n = 0;
+      items.forEach((li, i) => {
+        const hit = !!key && wanted[i].has(key);
+        li.classList.toggle("needs", hit);
+        n += hit;
+      });
+      status.textContent = skill ? `${skill}: ${n} of ${matches.length} ${matches.length === 1 ? "job needs" : "jobs need"} it` : "";
+    }
+    function pin(skill) {
+      pinned = skill;
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.skill === pinned)));
+      light(pinned);
+    }
+    chips.forEach((chip) => {
+      const skill = chip.dataset.skill;
+      chip.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") light(skill); });
+      chip.addEventListener("pointerleave", () => light(pinned));
+      chip.addEventListener("focus", () => light(skill));
+      chip.addEventListener("blur", () => light(pinned));
+      chip.addEventListener("click", () => pin(pinned === skill ? null : skill));
+    });
+    page.addEventListener("keydown", (e) => { if (e.key === "Escape" && pinned) pin(null); });
   }
 
   function card(m, place, i) {
@@ -93,7 +143,7 @@
     const yours = data.matches.some(isYours);
     const ranked = data.matches.length - (yours ? 1 : 0);
     const place = ranks(data.matches);
-    root.append(el("section", { class: "page results" }, [
+    const page = el("section", { class: "page results" }, [
       el("div", { class: "page-head" }, [
         el("div", {}, [
           tag("RESULTS", `${yours ? "your job + " : ""}${ranked} ${ranked === 1 ? "job" : "jobs"} ranked`),
@@ -109,7 +159,9 @@
       summary(state),
       tag("RANKED MATCHES", "best first · open a job for its analysis", "section-title", "h2"),
       el("ol", { class: "job-grid" }, data.matches.map((m, i) => card(m, place[i], i))),
-    ]));
+    ]);
+    root.append(page);
+    wireChips(page, data.matches);
   }
 
   router.add("/results", { title: "Results", render });

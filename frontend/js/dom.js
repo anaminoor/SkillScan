@@ -71,6 +71,18 @@
     return wrap;
   }
 
+  /** A number that may count up as it scrolls into view (motion.js). Screen readers read `value`
+      (visually hidden text); the visible copy beside it is aria-hidden and is what counts. Until
+      then, and with no motion or no script for it, it shows `value`. */
+  function countable(value, decimals) {
+    const text = Number(value).toFixed(decimals || 0);
+    return el("span", { class: "count", "data-count": String(value), "data-decimals": String(decimals || 0) }, [
+      el("span", { class: "sr-only", text }),
+      // As wide as its final value from the start, so the text after it never moves while it counts.
+      el("span", { class: "count-shown", "aria-hidden": "true", text, style: `min-width:${text.length}ch` }),
+    ]);
+  }
+
   /** A "[ NAME ] rest" label; `as` is its element (a div unless given, such as "h2"). */
   function tag(name, rest, cls, as) {
     return el(as || "div", { class: `label ${cls || ""}` }, ["[ ", el("b", { text: name }), " ]", rest ? ` ${rest}` : null]);
@@ -81,5 +93,5 @@
     return "#/" + parts.map((p) => encodeURIComponent(p)).join("/");
   }
 
-  window.SS = Object.assign(window.SS || {}, { el, svg, clear, ring, countUp, reducedMotion, tag, route });
+  window.SS = Object.assign(window.SS || {}, { el, svg, clear, ring, countUp, countable, reducedMotion, tag, route });
 })();

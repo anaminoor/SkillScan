@@ -142,7 +142,86 @@ sample, your skills, each job's score with matched, partial and missing skills,
 the bullet suggestions with your accept/reject choice, and the roadmap. It does
 not include the full resume text.
 
-## Signature animations
+## Motion
+
+### Rules
+- Purposeful and quiet: motion says "scanning", "found", "this one" and never
+  decorates for its own sake. The existing signature animations stay as they are.
+- Animate transform and opacity. Exceptions, kept small: the ring and check-mark
+  strokes (stroke-dashoffset), text that decodes or counts, and colour or border
+  changes on highlight. Nothing changes size or position in the layout, so there
+  is no layout shift, and nothing takes over the scroll: no snapping, no scroll
+  jacking, no animation that must finish before you can scroll on.
+- Timing: hover and focus 150-250ms; appear on scroll 400-600ms; easing --ease.
+- Under prefers-reduced-motion everything here is off: content shows in its final
+  state at once (labels as text, numbers at their values, bars full, the steps
+  line drawn and every step lit), and nothing slides, sweeps, shifts or counts.
+  Highlights that carry information (the skill-to-job and skill-to-chart links)
+  still work, without transitions.
+- Never hidden: content that waits for its entrance is hidden only by a class
+  that the script adds (html.motion-on) once it is running, so with no script,
+  a script error or no IntersectionObserver everything simply shows. Hidden
+  content stays in the accessibility tree (opacity, not display or visibility),
+  and focusing something that has not appeared yet makes it appear at once.
+- Never animated: form fields, error messages and the live log (Scan's form and
+  log, the tailoring panel's errors, notices). Their entrances stay as they are.
+- Hover effects are for a mouse or pen only (@media (hover: hover) and
+  (pointer: fine)); keyboard focus (:focus-visible) gets the same highlight.
+  Touch gets neither.
+
+### Appear on scroll (js/motion.js)
+One IntersectionObserver; each element plays once, when its top passes about an
+eighth of the screen above the bottom edge, then is no longer watched.
+- Sections (data-reveal) fade in and rise 20px over 500ms. Cards in a group
+  (children of data-reveal-group) follow each other 70ms apart, counted among
+  those appearing together, so a card scrolled to later never waits for the
+  cards above it. Marked: Home's How it works, Features and Privacy; About's
+  sections; Job Detail's radar, lists, diff and bullet panels; Roadmap's rows;
+  the Jobs list on its first draw (not when a filter redraws it). Results keeps
+  its own entrance (cards in rank order with their rings) unchanged.
+- [ LABELS ] decode: the bracketed word of a section label scrambles through
+  random characters and settles left to right, under 400ms, when it comes into
+  view. It is monospace and keeps its length, so nothing moves. Screen readers
+  get only the final word: the scrambling runs in an aria-hidden copy next to a
+  visually hidden final text. Labels inside cards (job, feature and roadmap
+  cards), bullets and buttons do not decode.
+- How it works (Home): a thin rail joins the three steps, with a node at each.
+  As you scroll through the section the rail draws from the first step toward
+  the last (scaleX in a row, scaleY in one column), and each step lights up
+  (accent border, its number glows) when the rail reaches it. Scroll position
+  drives it, read in a passive listener and drawn once per frame, only while the
+  section is near the screen; it only ever grows, so it plays once.
+- Roadmap: when a row appears, its demand bar fills from the left (scaleX,
+  600ms) and its numbers count up from 0 (jobs needing it, weight). Counted
+  numbers keep the width of their final value, so the text after them stays put.
+- About: the evaluation table's numbers count up from 0.000 when the table
+  appears (600ms). Counting runs in an aria-hidden copy; screen readers read the
+  final value.
+
+### Hover and focus
+- Buttons (.btn): a light band sweeps across once (250ms) on hover or keyboard
+  focus, and they press in slightly while held (scale 0.97). Disabled buttons do
+  neither.
+- Feature cards (Home): the four corner brackets extend along both edges and the
+  card's icon acts out its meaning: RANKED's ring fills, RADAR's sweep turns,
+  DIFF's lines light up in pairs, BULLETS' line rewrites itself, ROADMAP's bars
+  rise, HONEST's check draws. Feature cards are not controls, so they take no
+  keyboard focus; the effect is decoration only and nothing depends on it.
+- Nav links: an underline draws in from the left (scaleX) on hover or focus;
+  the current page keeps its full underline.
+- Skill chips on Results (Top gaps and Your skills): hovering or focusing a chip
+  highlights the job cards that need that skill (matched, partial or missing)
+  and dims the rest to 35%; a status line says "Docker: 3 of 8 jobs need it". The chips
+  are buttons: click or Enter pins the highlight (aria-pressed), again or Esc
+  clears it.
+- Skill radar (Job Detail): hovering or focusing a skill in the Matched, Partial
+  or Missing list highlights its point on the chart (Chart.js active point and
+  tooltip), and hovering a point on the chart highlights its skill in the list.
+  The list items are focusable for this.
+- Home hero: a faint grid layer behind the hero drifts up to 10px with the mouse
+  (transform on a layer of its own, once per frame), against the still page grid.
+
+### Signature animations
 All of them are off under prefers-reduced-motion: the final state shows at once
 and nothing moves. None of them blocks input.
 

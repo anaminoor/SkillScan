@@ -18,15 +18,17 @@
   }
 
   function lists(m) {
-    const matched = m.matched_skills.map((s) => el("li", { class: "item matched-item" }, [el("span", { class: "name", text: s })]));
-    const partial = m.partial_skills.map((p) => el("li", { class: "item partial-item" }, [
+    // Each item names its skill (data-skill) and takes focus, to light its point on the radar.
+    const item = (cls, skill, children) => el("li", { class: `item ${cls}`, "data-skill": skill, tabindex: "0" }, children);
+    const matched = m.matched_skills.map((s) => item("matched-item", s, [el("span", { class: "name", text: s })]));
+    const partial = m.partial_skills.map((p) => item("partial-item", p.skill, [
       el("div", { class: "row" }, [el("span", { class: "name", text: p.skill }), el("span", { class: "imp medium", text: "half credit" })]),
       el("p", { class: "sug", text: p.basis === "learning"
         ? "Your resume says you are still learning this, or know the basics."
         : `Related to ${p.via} on your resume.` }),
     ]));
     const missing = [...m.missing_skills].sort((a, b) => ORDER[a.importance] - ORDER[b.importance]).map((g) =>
-      el("li", { class: `item gap-${g.importance}` }, [
+      item(`gap-${g.importance}`, g.skill, [
         el("div", { class: "row" }, [el("span", { class: "name", text: g.skill }), el("span", { class: `imp ${g.importance}`, text: g.importance })]),
         el("p", { class: "sug", text: g.suggestion }),
       ]));
@@ -35,6 +37,21 @@
       skillList("PARTIAL", "warn", partial, "No half-credit skills."),
       skillList("MISSING", "bad", missing, "No missing skills. Nice."),
     ]);
+  }
+
+  /** A skill in the lists and its point on the radar light each other, on hover or focus. */
+  function linkRadar(panel, radar) {
+    const items = [...panel.querySelectorAll("li[data-skill]")];
+    const light = (skill) => items.forEach((li) => li.classList.toggle("lit", skill !== null && li.dataset.skill === skill));
+    items.forEach((li) => {
+      const on = () => { light(li.dataset.skill); radar.highlight(li.dataset.skill); };
+      const off = () => { light(null); radar.highlight(null); };
+      li.addEventListener("pointerenter", (e) => { if (e.pointerType !== "touch") on(); });
+      li.addEventListener("pointerleave", off);
+      li.addEventListener("focus", on);
+      li.addEventListener("blur", off);
+    });
+    radar.onHover((skill) => light(skill));
   }
 
   function pager(matches, index, place) {
@@ -70,6 +87,10 @@
     const { data } = state;
     const place = ranks(data.matches);
     const radar = buildRadar(m);
+    const listsPanel = el("div", { class: "panel lists-panel" }, [lists(m)]);
+    linkRadar(listsPanel, radar);
+    const diff = buildDiff(data.resume_text, m);
+    diff.setAttribute("data-reveal", "");
 
     root.append(el("section", { class: "page job" }, [
       el("div", { class: "page-head" }, [
@@ -93,12 +114,12 @@
           stat(m.critical_gaps.length, "Critical gaps", "warn"),
         ]),
       ]),
-      el("div", { class: "job-grid-2" }, [
+      el("div", { class: "job-grid-2", "data-reveal-group": "" }, [
         el("div", { class: "panel radar-panel" }, [tag("SKILL RADAR", null, "radar-head"), radar.node]),
-        el("div", { class: "panel lists-panel" }, [lists(m)]),
+        listsPanel,
       ]),
-      buildDiff(data.resume_text, m),
-      el("div", { class: "panel bullets-panel" }, [
+      diff,
+      el("div", { class: "panel bullets-panel", "data-reveal": "" }, [
         tag("BULLET REWRITER", "your own lines, reworded for this job"),
         buildBullets(m, state),
       ]),

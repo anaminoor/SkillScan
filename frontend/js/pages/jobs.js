@@ -81,6 +81,7 @@
     ]));
 
     let jobs = [];
+    let drawn = false; // the list rises into view on its first draw only, not on every filter change
     const hits = analysed();
 
     function draw() {
@@ -102,8 +103,9 @@
       count.textContent = `Showing ${shown.length} of ${jobs.length} jobs` +
         (inScan ? ` · ${inScan} analysed in your scan` : "");
       clear(slot).append(shown.length
-        ? el("ul", { class: "jobs-list" }, shown.map((j) => jobCard(j, hits.get(j.job_id))))
+        ? el("ul", { class: "jobs-list", "data-reveal-group": drawn ? null : "" }, shown.map((j) => jobCard(j, hits.get(j.job_id))))
         : el("div", { class: "panel empty" }, ["No job matches these filters."]));
+      drawn = true;
     }
 
     function fill() {
