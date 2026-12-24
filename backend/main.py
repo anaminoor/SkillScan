@@ -89,7 +89,7 @@ def _sse(kind: str, data: object) -> str:
 
 
 async def _stream(events: AsyncIterator[pipeline.Event]) -> AsyncIterator[str]:
-    yield _sse("step", {"message": "parsing resume... OK"})
+    yield _sse("step", {"message": "parsing resume... OK", "stage": "parse"})
     async for kind, data in events:
         yield _sse(kind, data.model_dump(mode="json") if kind == "result" else data)
 

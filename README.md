@@ -29,7 +29,7 @@ browser.
 - [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
 - [x] Phase 10: retrieval evaluation on labeled resumes; negation handling and hybrid retrieval ([Evaluation](#evaluation))
 - [x] Multi-page site: Home, Scan, Results, Job Detail, Roadmap, Jobs (GET /api/jobs), About, 404; downloadable report
-- [ ] Signature animations: boot intro, live scan radar, score reveal, page transitions
+- [x] Signature animations: boot intro, live scan radar on the real progress events, score reveal, page transitions, card tilt
 - [ ] Deployment
 
 ## Features
@@ -261,7 +261,10 @@ Google reported in December 2026). Once they are used, rewrites come from
 Send `Accept: text/event-stream` to get progress as server-sent events while it
 runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."),
 `notice` events ("Gemini busy, retrying (2/4)..."), then one `result` event with
-the JSON above, or an `error` event.
+the JSON above, or an `error` event. A `step` event also gives its `stage`
+(`parse`, `skills`, `pasted`, `jobs`, `analyze`, `rewrite`) and, where it has one,
+its `count`: `{"message": "scanning 46 jobs...", "stage": "jobs", "count": 46}`.
+The Scan page's live radar is drawn from these alone.
 
 Errors are JSON, `{"error": "a message for people", "code": "..."}`:
 

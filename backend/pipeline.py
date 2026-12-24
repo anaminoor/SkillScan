@@ -30,7 +30,10 @@ DEADLINE = Notice(code="deadline", message="The AI took too long to answer, so t
 FALLBACK_MODEL = Notice(code="fallback_model", message="An AI model was busy, so a fallback model was tried.")
 FAILED = {"code": "internal", "error": "Something went wrong during the analysis. Try again."}
 
-Event = tuple[str, object]  # ("step" | "notice", {"message": str}), ("result", AnalysisResult) or ("error", dict)
+# ("step", {"message": str, "stage": str, "count": int}) (stage and count when known),
+# ("notice", {"message": str}), ("result", AnalysisResult) or ("error", dict)
+Event = tuple[str, object]
+Step = Callable[..., None]  # step(message, stage=None, count=None)
 
 
 def pasted_job(jd_text: str) -> Job:
@@ -42,9 +45,10 @@ def pasted_job(jd_text: str) -> Job:
                required_skills=found.skills)
 
 
-def _read_pasted(jd_text: str, step: Callable[[str], None]) -> Job:
+def _read_pasted(jd_text: str, step: Step) -> Job:
     job = pasted_job(jd_text)
-    step(f"reading the pasted job description... {len(job.required_skills)} skills found")
+    step(f"reading the pasted job description... {len(job.required_skills)} skills found", "pasted",
+         len(job.required_skills))
     return job
 
 
@@ -53,7 +57,7 @@ def _when_read(reading: Future) -> Iterator[Job]:
 
 
 def _analyze(resume_text: str, jd_text: str, index: retriever.JobIndex, seconds: float,
-             step: Callable[[str], None], on_llm: Callable[[llm.Event], None]) -> AnalysisResult:
+             step: Step, on_llm: Callable[[llm.Event], None]) -> AnalysisResult:
     with llm.listening(on_llm), llm.budget(seconds):
         if not jd_text:
             return analyzer.analyze(resume_text, index=index, progress=step)
@@ -80,10 +84,15 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
     open_ = [True]  # False once nobody reads the queue any more
     started = time.monotonic()
 
-    def put(kind: str, message: str) -> None:
+    def put(kind: str, message: str, stage: str | None = None, count: int | None = None) -> None:
+        data: dict = {"message": message}
+        if stage:
+            data["stage"] = stage
+        if count is not None:
+            data["count"] = count
         if open_[0]:
             try:
-                loop.call_soon_threadsafe(queue.put_nowait, (kind, {"message": message}))
+                loop.call_soon_threadsafe(queue.put_nowait, (kind, data))
             except RuntimeError:  # the loop has closed
                 pass
 
@@ -93,7 +102,7 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
         seen.add(event.kind)
 
     work = asyncio.ensure_future(asyncio.to_thread(
-        _analyze, resume_text, jd_text, index, max(0.0, seconds - LLM_RESERVE), lambda m: put("step", m), on_llm))
+        _analyze, resume_text, jd_text, index, max(0.0, seconds - LLM_RESERVE), lambda m, stage=None, count=None: put("step", m, stage, count), on_llm))
     end = loop.time() + seconds
     getter: asyncio.Future | None = None
     try:
@@ -130,7 +139,7 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
         yield "notice", {"message": "time limit reached: finishing without the AI..."}
         try:
             result = await asyncio.wait_for(asyncio.to_thread(
-                _analyze, resume_text, jd_text, index, 0.0, lambda m: None, lambda e: None), NO_LLM_LIMIT)
+                _analyze, resume_text, jd_text, index, 0.0, lambda *_: None, lambda e: None), NO_LLM_LIMIT)
         except Exception as e:
             log.error("analysis without the AI failed (%s)", type(e).__name__)
             yield "error", FAILED

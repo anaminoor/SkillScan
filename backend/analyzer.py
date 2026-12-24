@@ -149,28 +149,30 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
 
     Without a working LLM the scores are unchanged in method; skills come from the
     keyword fallback, bullets are returned as written, and notices say so. `progress` is
-    told each step in words that hold counts only, never resume text.
+    told each step in words that hold counts only, never resume text, with the step's stage
+    and its count for clients that draw the progress: progress(message, stage, count).
     """
-    step = progress or (lambda _message: None)
+    step = progress or (lambda *_: None)
     stated = proficiency.without_negated(resume_text)  # "no experience with React" claims nothing
     extraction = parser.extract_profile(resume_text)
     profile = extraction.profile
     have = resume_skills(stated, profile)
     by_keyword = " (by keyword: the AI was unavailable)" if extraction.method == "taxonomy" else ""
-    step(f"extracting skills... {len(have)} found{by_keyword}")
+    step(f"extracting skills... {len(have)} found{by_keyword}", "skills", len(have))
 
     index = index or retriever.JobIndex()
-    step(f"scanning {index.count()} jobs...")
+    jobs_indexed = index.count()
+    step(f"scanning {jobs_indexed} jobs...", "jobs", jobs_indexed)
     jobs = [*extra_jobs, *(r.job for r in index.search(resume_text, k=k))]  # similarity is used for nothing else
     have, learning, scored = score_jobs(stated, have, jobs)
-    step(f"analyzing top {len(scored)}...")
+    step(f"analyzing top {len(scored)}...", "analyze", len(scored))
 
     headings = rewriter.bullet_headings(resume_text, profile)
     bullets = list(headings)
     similar = _similarities(index, bullets, [(job, required) for job, required, _ in scored])
     contexts = []
     if bullets and scored:
-        step("rewriting bullets...")
+        step("rewriting bullets...", "rewrite")
     for (job, required, result), similarity in zip(scored, similar):
         covered = result.matched + [p.via for p in result.partial]
         contexts.append(rewriter.JobContext(

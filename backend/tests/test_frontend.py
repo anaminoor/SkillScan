@@ -61,3 +61,22 @@ def test_about_page_evaluation_matches_the_readme():
     ours = re.findall(r'\["[^"]+", "([\d.]+)", "([\d.]+)", "([\d.]+)", "([\d.]+)"', about)
     theirs = [tuple(re.sub(r"\*", "", c).strip() for c in row.strip("|").split("|")[1:5]) for row in rows]
     assert ours == theirs
+
+
+def test_the_live_radar_handles_every_stage_the_server_sends():
+    sent = set()
+    for name in ("analyzer.py", "pipeline.py", "main.py"):
+        source = (config.ROOT / "backend" / name).read_text(encoding="utf-8")
+        sent |= set(re.findall(r'step\(f?"[^"]*",\s*"(\w+)"', source))
+        sent |= set(re.findall(r'"stage":\s*"(\w+)"', source))
+    assert sent == {"parse", "skills", "jobs", "analyze", "rewrite", "pasted"}
+    radar = _code(FRONTEND / "js" / "scanradar.js")
+    handled = set(re.findall(r'case "(\w+)":', radar))
+    assert sent <= handled, sent - handled
+
+
+def test_every_stylesheet_with_animations_stops_them_for_reduced_motion():
+    for path in (FRONTEND / "css").glob("*.css"):
+        css = _source(path)
+        if re.search(r"\banimation\s*:", css):
+            assert "prefers-reduced-motion: reduce" in css, path.name

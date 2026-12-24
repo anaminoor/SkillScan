@@ -80,7 +80,7 @@
         ]),
       ]),
       el("div", { class: "job-head panel fade-in" }, [
-        ring(m.score, true),
+        ring(m.score, true, 150),
         el("div", { class: "job-title" }, [
           tag(isYours(m) ? "YOUR JOB" : `RANK #${String(place[index]).padStart(2, "0")}`),
           el("h1", { text: m.title }),

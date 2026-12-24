@@ -1,20 +1,33 @@
-/* Scan: the resume upload, the optional job description and the live log. While a scan runs its
-   screen is kept, so leaving and coming back shows the same log. A result that arrives while you
-   are on another page is kept and announced, not jumped to; a failure is announced and its log
-   shown once when you come back. */
+/* Scan: the resume upload, the optional job description, the live log and the live radar. While a
+   scan runs its screen is kept, so leaving and coming back shows the same log and radar. A result
+   that arrives while you are on another page is kept and announced, not jumped to; a failure is
+   announced and its log shown once when you come back. On the page, a result is shown on the radar
+   for HOLD_MS (or until "View results") before Results opens. */
 (function () {
-  const { el, buildUpload, store, router, shell } = window.SS;
+  const { el, buildUpload, buildScanRadar, store, router, shell, reducedMotion } = window.SS;
 
+  const HOLD_MS = 1800;
   let kept = null; // the screen of a scan that is running, or that failed while you were away
 
   function fresh() {
-    const node = el("section", { class: "page upload", "aria-labelledby": "up-title" });
+    const main = el("div", { class: "upload scan-main" });
+    const radar = buildScanRadar();
+    const node = el("section", { class: "page scan", "aria-labelledby": "up-title" }, [main, radar.node]);
     const session = { node, running: false, done: false };
-    buildUpload(node, (data, how) => {
+    buildUpload(main, (data, how) => {
       session.done = true;
       store.set(data, how);
-      if (router.current() === "/scan") router.go("#/results");
-      else shell.toast(how.live ? "Scan finished." : "Sample loaded.", { href: "#/results", text: "View results" });
+      if (router.current() !== "/scan") {
+        shell.toast(how.live ? "Scan finished." : "Sample loaded.", { href: "#/results", text: "View results" });
+        return;
+      }
+      if (reducedMotion()) {
+        router.go("#/results");
+        return;
+      }
+      setTimeout(() => {
+        if (router.current() === "/scan" && node.isConnected) router.go("#/results");
+      }, HOLD_MS);
     }, {
       running(on) {
         session.running = on;
@@ -27,6 +40,10 @@
           shell.toast("The scan stopped with an error.", { href: "#/scan", text: "See why" });
         }
       },
+      started: radar.start,
+      finished: radar.result,
+      step: radar.step,
+      failed: radar.fail,
     });
     return node;
   }

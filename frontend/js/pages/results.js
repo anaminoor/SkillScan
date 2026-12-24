@@ -1,12 +1,18 @@
 /* Results: a summary of the scan and the ranked job cards. Each card opens its Job Detail. */
 (function () {
-  const { el, tag, ring, route, store, router, shell, isYours, ranks, roadmap, noticesFor, banner, reportButton } = window.SS;
+  const { el, tag, ring, countUp, route, store, router, shell, isYours, ranks, roadmap, noticesFor, banner, reportButton,
+    tilt } = window.SS;
 
   const TOP_GAPS = 3;
   const CARD_GAPS = 3; // missing skills previewed on a card
+  const STAGGER_MS = 70; // cards appear in rank order, this far apart (the first dozen; the rest with the 12th)
 
-  function stat(n, label, cls) {
-    return el("div", { class: `stat ${cls || ""}` }, [el("div", { class: "n", text: n }), el("div", { class: "label", text: label })]);
+  function cardDelay(i) { return Math.min(i, 12) * STAGGER_MS; }
+
+  function stat(n, label, cls, count) {
+    const num = el("div", { class: "n", text: n });
+    if (count) countUp(num, n, 1100, 0);
+    return el("div", { class: `stat ${cls || ""}` }, [num, el("div", { class: "label", text: label })]);
   }
 
   function summary(state) {
@@ -19,8 +25,8 @@
     return el("div", { class: "summary panel fade-in" }, [
       el("div", { class: "stats four" }, [
         stat(scored.length, scored.length === 1 ? "Job ranked" : "Jobs ranked"),
-        stat(best.score, "Best match", "ok"),
-        stat(avg, "Average score"),
+        stat(best.score, "Best match", "ok", true),
+        stat(avg, "Average score", "", true),
         stat(data.resume_skills.length, "Skills found"),
       ]),
       el("p", { class: "best" }, ["Best match: ", el("a", { href: route("job", best.job_id), text: best.title }),
@@ -49,11 +55,11 @@
   function card(m, place, i) {
     const missing = m.missing_skills.slice(0, CARD_GAPS);
     const more = m.missing_skills.length - missing.length;
-    return el("li", {}, [el("a", {
-      class: "card job-card fade-in", href: route("job", m.job_id), style: `animation-delay:${Math.min(i, 12) * 40}ms`,
+    const link = el("a", {
+      class: "card job-card", href: route("job", m.job_id),
       "aria-label": `${place === null ? "Your job" : `Rank ${place}`}: ${m.title} at ${m.company}, score ${m.score}`,
     }, [
-      ring(m.score),
+      ring(m.score, false, cardDelay(i)),
       el("div", { class: "card-body" }, [
         place === null
           ? el("div", { class: "rank yours" }, ["[ ", el("b", { text: "YOUR JOB" }), " ]"])
@@ -72,7 +78,9 @@
         ]) : null,
       ]),
       el("span", { class: "go", "aria-hidden": "true", text: "→" }),
-    ])]);
+    ]);
+    tilt(link);
+    return el("li", { class: "fade-in", style: `animation-delay:${cardDelay(i)}ms` }, [link]);
   }
 
   function render(root) {

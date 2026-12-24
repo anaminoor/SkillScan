@@ -102,7 +102,8 @@
       : new ApiError("Could not reach the server. Check your connection and try again.", "network");
   }
 
-  /** Run the live analysis. on.step(message) and on.notice(message) hear its progress.
+  /** Run the live analysis. on.step(message, data) and on.notice(message) hear its progress; a
+      step's data may give its stage and count ({stage: "skills", count: 8}).
       Resolves with the result; rejects with an ApiError. */
   async function analyze(file, jdText, on) {
     const form = new FormData();
@@ -128,7 +129,7 @@
       let failure = null;
       try {
         await readEvents(res.body, (kind, data) => {
-          if (kind === "step") on.step(data.message);
+          if (kind === "step") on.step(data.message, data);
           else if (kind === "notice") on.notice(data.message);
           else if (kind === "result") result = data;
           else if (kind === "error") failure = new ApiError(data.error, data.code, 500);

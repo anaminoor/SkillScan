@@ -123,14 +123,41 @@ sample, your skills, each job's score with matched, partial and missing skills,
 the bullet suggestions with your accept/reject choice, and the roadmap. It does
 not include the full resume text.
 
-## Signature animations (Part 2, not built yet)
-- Boot intro: short terminal lines, then the logo assembles. At most 2.5s,
-  skippable (any key, click or tap), once per page load.
-- Live scan radar on Scan, driven only by the real SSE events: skills appear as
-  green blips and jobs as dots; when the result arrives, matches brighten and
-  gaps pulse red. No progress is faked.
-- Score reveal: rings fill while the numbers count up; cards appear in rank order.
-- A quick scan-line transition between pages; a subtle tilt and glow on job cards.
+## Signature animations
+All of them are off under prefers-reduced-motion: the final state shows at once
+and nothing moves. None of them blocks input.
+
+- Boot intro (js/boot.js): on page load, an overlay types three short terminal
+  lines, then the logo mark assembles (corners slide in, rings grow, the sweep
+  turns in, blips pop) and SKILLSCAN appears letter by letter; then it fades.
+  At most 2.5s, once per page load (not on route changes). Any key, click or
+  tap skips it, and a "[ press any key to skip ]" hint says so. The page is
+  already rendered underneath; the overlay is aria-hidden. The lines claim
+  nothing that is not true ("mode: in memory · nothing stored").
+- Live scan radar (js/scanradar.js), beside the log on Scan (above the log in
+  one column, shown once a scan starts). It moves only on real events from the
+  server's stream (step events carry a `stage` and a `count`):
+  | Event | Radar |
+  |---|---|
+  | scan starts | sweep turns, status [ SCANNING ] |
+  | `parse` | the centre pulses: resume read |
+  | `skills`, count N | N green blips appear near the centre |
+  | `pasted`, count N | one blue dot: your job |
+  | `jobs`, count N | N dim dots appear in the outer band |
+  | `analyze`, `rewrite` | status line only (which jobs is not known yet) |
+  | result | skill blips take your skills' names; skills a ranked job matched brighten, the others dim; ranked jobs become bright dots, nearer the centre the higher the score; the top gaps (as on Roadmap) pulse red with their names; status [ DONE ] |
+  | error | sweep stops, status [ STOPPED ] in red |
+  The sweep only says "running"; there is no progress bar or percentage. The
+  sample data has no stream, so it goes straight to the result picture. After
+  a result the page waits 1.8s on the radar, with a "View results" button to go
+  at once, then opens Results.
+- Score reveal: each ring fills while its number counts up from 0 in step
+  with it; on Results the cards appear in rank order and each ring starts when
+  its card appears. Best and average scores count up too.
+- Page transition: on each route change (not the first page) a thin green
+  scan line sweeps down the screen while the new page fades in (about 0.4s).
+- Job cards on Results tilt slightly toward the pointer (at most 4 degrees)
+  with a soft glow under it; only with a mouse or pen (hover-capable pointer).
 
 ## Mock data format (mock_data.json)
 {

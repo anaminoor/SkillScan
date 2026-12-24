@@ -1,0 +1,135 @@
+/* Signature animations: boot intro, live scan radar, page scan line, card tilt.
+   Under prefers-reduced-motion none of it moves (see the end of this file and app.css). */
+
+/* ---------- boot intro ---------- */
+.boot {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-5);
+  background: var(--bg);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 3px),
+    radial-gradient(circle at 50% 45%, rgba(0, 255, 156, 0.07), transparent 55%);
+  opacity: 1; transition: opacity var(--fade, 400ms) ease;
+  cursor: pointer;
+}
+.boot.leaving { opacity: 0; pointer-events: none; }
+.boot-term {
+  width: min(420px, 86vw); min-height: 4.8em;
+  font-family: var(--font-mono); font-size: var(--fs-small); color: var(--text-label);
+}
+.boot-line { white-space: pre; min-height: 1.6em; }
+.boot-line:first-child { color: var(--accent); }
+.boot-line:last-child::after { content: "_"; color: var(--accent); animation: blink 0.8s steps(1) infinite; }
+.boot-logo { display: flex; align-items: center; gap: var(--sp-4); opacity: 0; }
+.boot.assemble .boot-logo { opacity: 1; }
+.boot-mark { width: 72px; height: 72px; overflow: visible; }
+.boot-word { font-family: var(--font-mono); font-weight: 700; font-size: 2rem; letter-spacing: 0.16em; color: var(--text); }
+.boot-word span { display: inline-block; opacity: 0; }
+.boot-word .hi { color: var(--accent); text-shadow: 0 0 14px var(--accent-glow); }
+.boot.assemble .boot-word span { animation: boot-letter 0.22s var(--ease) both; }
+.boot-skip {
+  position: absolute; bottom: var(--sp-6); font-family: var(--font-mono); font-size: var(--fs-label);
+  letter-spacing: var(--ls-label); color: var(--text-label);
+}
+
+.boot-mark .corners path, .boot-mark .rings, .boot-mark .sweep, .boot-mark .blips circle { opacity: 0; transform-box: view-box; transform-origin: 32px 32px; }
+.boot.assemble .boot-mark .corners path { animation: boot-corner 0.42s var(--ease) both; }
+.boot.assemble .boot-mark .corners .tl { --dx: -14px; --dy: -14px; }
+.boot.assemble .boot-mark .corners .tr { --dx: 14px; --dy: -14px; animation-delay: 40ms; }
+.boot.assemble .boot-mark .corners .br { --dx: 14px; --dy: 14px; animation-delay: 80ms; }
+.boot.assemble .boot-mark .corners .bl { --dx: -14px; --dy: 14px; animation-delay: 120ms; }
+.boot.assemble .boot-mark .rings { animation: boot-grow 0.45s var(--ease) 0.18s both; }
+.boot.assemble .boot-mark .sweep { animation: boot-sweep 0.6s var(--ease) 0.3s both; }
+.boot.assemble .boot-mark .blips circle { transform-box: fill-box; transform-origin: center; animation: boot-pop 0.3s var(--ease) both; }
+.boot.assemble .boot-mark .blips .b3 { animation-delay: 0.3s; }
+.boot.assemble .boot-mark .blips .b1 { animation-delay: 0.62s; }
+.boot.assemble .boot-mark .blips .b2 { animation-delay: 0.72s; }
+@keyframes boot-corner { from { opacity: 0; transform: translate(var(--dx), var(--dy)); } to { opacity: 1; transform: none; } }
+@keyframes boot-grow { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+@keyframes boot-sweep { from { opacity: 0; transform: rotate(-160deg); } to { opacity: 1; transform: none; } }
+@keyframes boot-pop { 0% { opacity: 0; transform: scale(0); } 70% { opacity: 1; transform: scale(1.5); } 100% { opacity: 1; transform: none; } }
+@keyframes boot-letter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- scan page layout: form and log | radar ---------- */
+.page.scan {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: var(--sp-6);
+  max-width: 1180px; margin: var(--sp-5) auto 0; align-items: start;
+}
+.page.scan .scan-main { max-width: none; margin: 0; }
+.scan-radar { position: sticky; top: 80px; padding: var(--sp-4); display: grid; gap: var(--sp-3); justify-items: center; }
+.scan-radar .radar-title { justify-self: start; }
+.scan-radar-svg { width: 100%; max-width: 400px; height: auto; overflow: visible; } /* side margins hold the labels */
+.radar-status { justify-self: stretch; text-align: center; min-height: 1.5em; }
+.radar-status b { color: var(--accent); }
+.radar-status[data-tone="bad"] b { color: var(--danger); }
+.radar-status .detail { color: var(--text); }
+.scan-radar .view-results { margin-top: 0; }
+@media (max-width: 900px) {
+  /* one column: the form, then the radar (once a scan starts), then the log */
+  .page.scan { display: flex; flex-direction: column; gap: 0; max-width: 760px; }
+  .page.scan .scan-main { display: contents; }
+  .page.scan .scan-main > * { order: 0; }
+  .page.scan .scan-main > .log { order: 2; }
+  .scan-radar { order: 1; position: static; margin-top: var(--sp-4); width: 100%; }
+  .scan-radar.idle { display: none; }
+  .scan-radar-svg { max-width: 340px; }
+}
+
+/* radar drawing */
+.scan-radar-svg .grid circle, .scan-radar-svg .grid path { fill: none; stroke: var(--accent); stroke-opacity: 0.2; }
+.scan-radar-svg .grid circle:first-child { stroke-opacity: 0.45; stroke-width: 1.5; }
+.scan-radar-svg .sweep { fill: var(--accent); opacity: 0; transform-box: view-box; transform-origin: 200px 200px; }
+.scan-radar-svg .sweep .edge { stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 4px var(--accent)); }
+.scan-radar.running .sweep { opacity: 1; animation: sweep 2.6s linear infinite; }
+.scan-radar-svg .core { fill: var(--accent); transform-box: fill-box; transform-origin: center; }
+.scan-radar-svg .core.pulse { animation: core-pulse 0.9s var(--ease); }
+.scan-radar.idle .scan-radar-svg .core { fill: var(--text-dim); }
+.scan-radar.stopped .scan-radar-svg .core { fill: var(--danger); }
+@keyframes core-pulse { 40% { transform: scale(2.4); filter: drop-shadow(0 0 8px var(--accent)); } }
+
+.scan-radar-svg .dot { transition: transform 0.9s var(--ease); }
+.scan-radar-svg .dot circle { transform-box: fill-box; transform-origin: center; animation: dot-pop 0.35s var(--ease) both; animation-delay: inherit; }
+.scan-radar-svg .dot text { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.06em; animation: fade-in 0.4s var(--ease) both; }
+.scan-radar-svg .skill circle { fill: var(--accent); filter: drop-shadow(0 0 4px var(--accent)); }
+.scan-radar-svg .skill text { fill: var(--accent); }
+.scan-radar-svg .skill.unlit circle { fill: var(--text-dim); filter: none; }
+.scan-radar-svg .skill.unlit text { fill: var(--text-label); }
+.scan-radar-svg .skill.lit circle { r: 5; filter: drop-shadow(0 0 7px var(--accent)); }
+.scan-radar-svg .job circle { fill: var(--text-dim); fill-opacity: 0.55; }
+.scan-radar-svg .pasted circle { fill: var(--info); r: 5; filter: drop-shadow(0 0 5px var(--info)); }
+.scan-radar-svg .match circle { fill-opacity: 1; r: 4.5; }
+.scan-radar-svg .match.hi circle { fill: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
+.scan-radar-svg .match.mid circle { fill: var(--warn); filter: drop-shadow(0 0 5px var(--warn)); }
+.scan-radar-svg .match.lo circle { fill: var(--text-label); } /* not red: red is for gaps */
+.scan-radar-svg .gap circle { fill: var(--danger); animation: dot-pop 0.35s var(--ease) both, gap-pulse 1.4s ease-in-out 0.5s infinite; animation-delay: inherit; }
+.scan-radar-svg .gap text { fill: var(--danger); }
+@keyframes dot-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: none; } }
+@keyframes gap-pulse { 50% { transform: scale(1.7); opacity: 0.55; filter: drop-shadow(0 0 8px var(--danger)); } }
+
+/* ---------- page change: a scan line sweeps down ---------- */
+.scanline {
+  position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 30; pointer-events: none;
+  background: var(--accent); box-shadow: 0 0 12px 2px var(--accent-glow), 0 -40px 60px -20px rgba(0, 255, 156, 0.12);
+  animation: scanline 0.42s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+@keyframes scanline { from { transform: translateY(56px); opacity: 1; } 85% { opacity: 1; } to { transform: translateY(100vh); opacity: 0; } }
+
+/* ---------- job cards: tilt and glow under the pointer ---------- */
+.job-card.tilt {
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.25s var(--ease), border-color 0.2s, box-shadow 0.2s;
+  will-change: transform;
+}
+.job-card.tilt.tilting {
+  transition: transform 0.08s linear, border-color 0.2s, box-shadow 0.2s;
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(0, 255, 156, 0.11), transparent 55%), var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot { display: none; }
+  .scan-radar.running .sweep { animation: none; opacity: 0.6; transform: rotate(45deg); }
+  .scan-radar-svg .dot { transition: none; }
+  .scan-radar-svg .dot circle, .scan-radar-svg .gap circle, .scan-radar-svg .core.pulse { animation: none; }
+  .scanline { display: none; }
+  .job-card.tilt, .job-card.tilt.tilting { transform: none; transition: none; }
+}

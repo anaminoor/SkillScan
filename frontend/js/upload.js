@@ -120,7 +120,11 @@
     };
   }
 
-  /** hooks.running(bool) hears when a scan or the sample load starts and stops. */
+  /** hooks (all optional): running(bool) when a scan or the sample load starts and stops;
+      started({live}) as one begins; step(data) for each server step ({message, stage, count});
+      finished(result, how) the moment a result arrives, as the log says done (onDone follows a
+      moment later); failed(error) when a problem is shown (a scan's error, or a file refused
+      before uploading). */
   function build(root, onDone, hooks) {
     let file = null;
     let running = false;
@@ -180,6 +184,7 @@
       return el("button", { class: `mini ${cls || ""}`, type: "button", text, onclick: action });
     }
     function showError(error) {
+      if (hooks && hooks.failed) hooks.failed(error);
       const code = error.code || "internal";
       const actions = [];
       if (FILE_CODES.has(code)) {
@@ -229,15 +234,24 @@
       setRunning(true);
       refresh();
       log.start();
+      if (hooks && hooks.started) hooks.started({ live: true });
       log.step(`uploading resume (${size(file.size)})...`);
       try {
-        const result = await analyze(file, sent, { step: log.step, notice: log.notice });
+        const result = await analyze(file, sent, {
+          step(message, data) {
+            log.step(message);
+            if (hooks && hooks.step) hooks.step(data || { message });
+          },
+          notice: log.notice,
+        });
         if (!result.matches.length) {
           throw new ApiError("No job could be scored: none of them lists a skill found on your resume.", "no_matches");
         }
         log.done(`done: ${result.matches.length} ${result.matches.length === 1 ? "job" : "jobs"} ranked`);
+        const how = { live: true, jdSent: Boolean(sent) };
+        if (hooks && hooks.finished) hooks.finished(result, how);
         await pause();
-        onDone(result, { live: true, jdSent: Boolean(sent) });
+        onDone(result, how);
         setRunning(false);
       } catch (e) {
         setRunning(false);
@@ -251,12 +265,15 @@
       setRunning(true);
       refresh();
       log.start();
+      if (hooks && hooks.started) hooks.started({ live: false });
       log.step("loading sample data...");
       try {
         const data = await loadMock();
         log.done("done: sample results");
+        const how = { live: false, jdSent: false };
+        if (hooks && hooks.finished) hooks.finished(data, how);
         await pause();
-        onDone(data, { live: false, jdSent: false });
+        onDone(data, how);
         setRunning(false);
       } catch (e) {
         setRunning(false);

@@ -238,6 +238,8 @@ def test_the_pasted_jobs_skills_are_read_while_the_resumes_are(index, monkeypatc
     assert budgets and all(budgets)  # the pasted job's thread runs within the same budget
     steps = [d["message"] for k, d in found if k == "step"]
     assert any(m.startswith("reading the pasted job description...") for m in steps)
+    pasted = [d for k, d in found if k == "step" and d.get("stage") == "pasted"]
+    assert len(pasted) == 1 and isinstance(pasted[0]["count"], int)
     assert found[-1][0] == "result" and found[-1][1]["matches"][0]["job_id"] in {"pasted", "fits", "data"}
 
 
@@ -318,6 +320,12 @@ def test_progress_is_streamed_then_the_result(index):
     steps = [data["message"] for kind, data in found if kind == "step"]
     assert steps == ["parsing resume... OK", "extracting skills... 3 found", "scanning 2 jobs...",
                      "analyzing top 2...", "rewriting bullets..."]
+    # Each step also gives its stage and count, for the live radar: counts only, never resume text.
+    stages = [(data.get("stage"), data.get("count")) for kind, data in found if kind == "step"]
+    assert stages == [("parse", None), ("skills", 3), ("jobs", 2), ("analyze", 2), ("rewrite", None)]
+    for kind, data in found:
+        if kind == "step":
+            assert set(data) <= {"message", "stage", "count"}
     kind, result = found[-1]
     assert kind == "result" and result["matches"][0]["bullets"][0]["suggested"] == REWORDED
     assert [k for k, _ in found].count("result") == 1

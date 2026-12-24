@@ -29,8 +29,29 @@
     return n;
   }
 
-  /** Animated match ring, score 0-100. */
-  function ring(score, large) {
+  const RING_MS = 1100; // as --dur-ring in tokens.css
+
+  /** Count node's text up from 0 to `to` over ms, after delay ms, easing out like the ring fill.
+      With reduced motion the number is simply shown. */
+  function countUp(node, to, ms, delay) {
+    if (reducedMotion() || !window.requestAnimationFrame) {
+      node.textContent = String(to);
+      return;
+    }
+    node.textContent = "0";
+    setTimeout(() => {
+      const t0 = performance.now();
+      const tick = (t) => {
+        const p = Math.min(1, (t - t0) / ms);
+        node.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }, delay || 0);
+  }
+
+  /** Match ring, score 0-100: it fills while its number counts up, starting after delay ms. */
+  function ring(score, large, delay) {
     const r = 22, circ = 2 * Math.PI * r;
     const tone = score >= 70 ? "hi" : score >= 45 ? "mid" : "lo";
     const wrap = el("div", {
@@ -42,8 +63,11 @@
     const fill = svg("circle", { class: "fill", cx: 25, cy: 25, r });
     fill.style.setProperty("--circ", circ.toFixed(2));
     fill.style.setProperty("--offset", (circ * (1 - score / 100)).toFixed(2));
+    if (delay) fill.style.animationDelay = `${delay}ms`;
     s.append(fill);
-    wrap.append(s, el("div", { class: "num", text: String(score) }));
+    const num = el("div", { class: "num", "aria-hidden": "true", text: String(score) });
+    wrap.append(s, num);
+    countUp(num, score, RING_MS, delay);
     return wrap;
   }
 
@@ -57,5 +81,5 @@
     return "#/" + parts.map((p) => encodeURIComponent(p)).join("/");
   }
 
-  window.SS = Object.assign(window.SS || {}, { el, svg, clear, ring, reducedMotion, tag, route });
+  window.SS = Object.assign(window.SS || {}, { el, svg, clear, ring, countUp, reducedMotion, tag, route });
 })();
