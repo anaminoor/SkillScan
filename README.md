@@ -95,15 +95,19 @@ git clone <repo-url> SkillScan
 cd SkillScan
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 copy .env.example .env
 ```
+
+`requirements-dev.txt` is the app's `requirements.txt` plus the test tools (pytest, PyYAML);
+the Docker image installs only `requirements.txt`. Every version is pinned to the ones the
+tests pass with on Python 3.13.
 
 Then build the embedding model once. This step alone needs torch, so it has its own
 requirements file; the app never imports them:
 
 ```powershell
-pip install --index-url https://download.pytorch.org/whl/cpu torch
+pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
 pip install -r requirements-export.txt
 python backend/scripts/export_onnx.py
 ```

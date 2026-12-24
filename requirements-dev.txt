@@ -1,0 +1,4 @@
+# For running the tests: the app's requirements plus the test tools. Not in the Docker image.
+-r requirements.txt
+pytest==9.2.0
+PyYAML==6.0.4

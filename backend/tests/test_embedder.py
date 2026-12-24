@@ -1,6 +1,7 @@
 """The ONNX embedder: pooling, normalisation, batching and order, with a fake model and tokenizer
 (the real model is never loaded in tests). And: nothing the app runs imports torch."""
 import ast
+import re
 import json
 from types import SimpleNamespace
 
@@ -106,3 +107,22 @@ def test_runtime_requirements_have_no_torch_and_export_ones_do():
     assert {"onnxruntime", "tokenizers", "numpy"} <= runtime
     assert not runtime & {"torch", "transformers", "sentence-transformers"}
     assert {"torch", "transformers", "onnx"} <= names("requirements-export.txt")
+
+
+def test_every_requirement_is_pinned_and_test_tools_stay_out_of_the_app():
+    def lines(file):
+        return [line.strip() for line in (config.ROOT / file).read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.strip().startswith("#")]
+
+    for file in ("requirements.txt", "requirements-dev.txt", "requirements-export.txt"):
+        for line in lines(file):
+            assert line == "-r requirements.txt" or re.fullmatch(r"[A-Za-z0-9_.-]+(\[[a-z,]+\])?==[0-9][0-9A-Za-z.+-]*", line), \
+                f"{file}: {line}"
+    runtime = {line.split("==")[0].split("[")[0].lower() for line in lines("requirements.txt")}
+    dev = lines("requirements-dev.txt")
+    assert "-r requirements.txt" in dev and {"pytest", "pyyaml"} <= {d.split("==")[0].lower() for d in dev}
+    assert not runtime & {"pytest", "pyyaml"}
+    # The export's shared packages match the app's, so the ONNX model is checked with the same runtime.
+    export = dict(line.split("==") for line in lines("requirements-export.txt"))
+    pinned = {line.split("==")[0].split("[")[0]: line.split("==")[1] for line in lines("requirements.txt")}
+    assert all(export[name] == pinned[name] for name in ("onnxruntime", "tokenizers", "numpy"))
