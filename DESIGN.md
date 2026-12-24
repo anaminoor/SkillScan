@@ -69,13 +69,15 @@ buttons to Scan and to the sample data.
 - A skip link ("Skip to content") is the first thing Tab reaches.
 
 ## Pages
-1. Home: a large animated radar (SVG: rings, crosshair, a rotating sweep and
-   blips that fade in and out as the sweep passes; static with reduced motion);
+1. Home: a large interactive radar (SVG: rings, crosshair, a rotating sweep and
+   skill blips that light as the sweep passes; static with reduced motion);
    tagline "Find the gap. Close it."; buttons "Start scan" (to #/scan) and a
    prominent "Try sample data" (loads the mock results, then opens Results);
-   how it works in 3 steps (Upload, Match, Close the gap); feature cards
-   (Ranked matches, Skill radar, Resume vs job diff, Bullet rewriter, Roadmap,
-   Never invents); the privacy promise.
+   a "Try it" strip (switch skills on and off, watch sample jobs rescore); how
+   it works in 3 steps (Upload, Match, Close the gap); feature cards (Ranked
+   matches, Skill radar, Resume vs job diff, Bullet rewriter, Roadmap, Never
+   invents); a stats row (jobs indexed, skills in them, scan time); the privacy
+   promise. Its effects are described under Motion, Home.
 
    Privacy notices (Home's promise, the Scan lede, About's privacy list) never
    hardcode a provider. They always say "Scanning sends nothing to an AI provider",
@@ -202,11 +204,7 @@ eighth of the screen above the bottom edge, then is no longer watched.
 - Buttons (.btn): a light band sweeps across once (250ms) on hover or keyboard
   focus, and they press in slightly while held (scale 0.97). Disabled buttons do
   neither.
-- Feature cards (Home): the four corner brackets extend along both edges and the
-  card's icon acts out its meaning: RANKED's ring fills, RADAR's sweep turns,
-  DIFF's lines light up in pairs, BULLETS' line rewrites itself, ROADMAP's bars
-  rise, HONEST's check draws. Feature cards are not controls, so they take no
-  keyboard focus; the effect is decoration only and nothing depends on it.
+- Feature cards (Home): see Motion, Home.
 - Nav links: an underline draws in from the left (scaleX) on hover or focus;
   the current page keeps its full underline.
 - Skill chips on Results (Top gaps and Your skills): hovering or focusing a chip
@@ -218,8 +216,66 @@ eighth of the screen above the bottom edge, then is no longer watched.
   or Missing list highlights its point on the chart (Chart.js active point and
   tooltip), and hovering a point on the chart highlights its skill in the list.
   The list items are focusable for this.
-- Home hero: a faint grid layer behind the hero drifts up to 10px with the mouse
-  (transform on a layer of its own, once per frame), against the still page grid.
+
+### Home (js/hero.js, js/tryit.js, js/pages/home.js)
+One main effect per section, so the page feels polished and not noisy. Every
+hover effect also runs on keyboard focus and, on touch screens, on a tap. The
+headline and "Start scan" show at once: Home has no fade-in and the boot intro
+does not cover it (see Signature animations). Hero effects run in one
+requestAnimationFrame loop that stops while the hero is off screen or the tab
+is hidden, and never starts under reduced motion.
+
+- Hero radar (the main effect): the sweep turns on its own; with the pointer
+  over the radar it eases round to point at it, and turns on again when the
+  pointer leaves. Blips light as the sweep passes and fade over about 2.5s;
+  blips within reach of the pointer brighten and show their skill name
+  (PYTHON, DOCKER, SQL...). A click (or tap) sends a ping ring out from that
+  point, and every blip the ring passes lights with its name. By keyboard the
+  radar is one tab stop: arrow keys step from blip to blip (the sweep follows,
+  the name shows, a visually hidden status line reads it out), Enter or Space
+  pings from the selected blip, Esc clears. Screen readers get a label listing
+  the found and missing skills.
+- Spotlight: a soft green glow follows the pointer across the hero and shows
+  the grid inside it (two gradients on the hero's background, centred by CSS
+  variables and repainted only when the glow moves; a separate layer moved by
+  transform stalled scrolling in testing). With no pointer it rests on the radar.
+- "Start scan": with the pointer near it, it pulls toward the pointer, 6px at
+  most, and four corner brackets close in on it and lock like a target. Keyboard
+  focus locks the brackets without the pull.
+- Logo (on Home): hovering or focusing the logo runs one fast radar sweep over
+  its mark (0.6s).
+- Try it strip, under the hero: 8 skill chips (toggle buttons, aria-pressed) and
+  3 sample jobs from mock_data.json, labelled "Sample jobs". Each toggle rescores
+  the jobs at once in the browser with the app's own formula and weights (high
+  3, medium 2, low 1; score = weighted share of required skills held). The
+  browser leaves out half credit for related skills, which none of these chips
+  earns for these jobs: a test compares every combination with
+  analyzer.score_skills. A score ring
+  shows the best of the three; each job card lists its required skills, lit
+  when held, so cards never change size. A visually hidden status line reads
+  the best match. It ends with a "Scan your real resume" button.
+- How it works: hovering, focusing or tapping a step plays its small preview
+  once: a file drops into the tray (Upload), the radar finds three blips
+  (Match), a gap in a bar closes (Close the gap). The scroll-drawn rail stays.
+- Feature cards: a slight 3D tilt toward the pointer (3 degrees at most) and a
+  glow that follows the pointer along the border; the icons still act out their
+  meaning (RANKED's ring fills, RADAR's sweep turns, DIFF's lines light, BULLETS'
+  line rewrites, ROADMAP's bars rise, HONEST's check draws). The corner brackets
+  stay still. Cards take keyboard focus (the border lights, no tilt); a tap
+  lights the border where it landed. The Bullet rewriter card holds a
+  before/after slider (a native range input: drag, arrow keys or tap) over a
+  fictional bullet whose rewrite only rephrases it: no new skill, tool or number
+  (a test runs it through the app's own rewrite check).
+- Stats row: jobs indexed and the distinct skills those jobs ask for, both read
+  from GET /api/jobs when the page opens (a dash if the index is unavailable),
+  and the scan time as the README states it. Each stat is a button: hover,
+  focus or tap shows a short explanation (also its accessible description);
+  Esc closes it. Space for the numbers is reserved, so nothing shifts as they
+  arrive.
+- Reduced motion: the radar and logo sweep stand still, the spotlight rests on
+  the radar, nothing pulls, tilts or plays; previews show their end frame. What
+  carries information still works without movement: blip names near the
+  pointer or keyboard selection, the Try it scores, the slider and the stats.
 
 ### Signature animations
 All of them are off under prefers-reduced-motion: the final state shows at once
@@ -228,8 +284,9 @@ and nothing moves. None of them blocks input.
 - Boot intro (js/boot.js): on page load, an overlay types three short terminal
   lines, then the logo mark assembles (corners slide in, rings grow, the sweep
   turns in, blips pop) and SKILLSCAN appears letter by letter; then it fades.
-  At most 2.5s, once per page load (not on route changes). Any key, click or
-  tap skips it, and a "[ press any key to skip ]" hint says so. The page is
+  At most 2.5s, once per page load (not on route changes), and not when the
+  site opens on Home, whose headline and "Start scan" must show at once. Any
+  key, click or tap skips it, and a "[ press any key to skip ]" hint says so. The page is
   already rendered underneath; the overlay is aria-hidden. The lines claim
   nothing that is not true ("mode: in memory · nothing stored").
 - Live scan radar (js/scanradar.js), beside the log on Scan (above the log in
@@ -256,6 +313,7 @@ and nothing moves. None of them blocks input.
   its card appears. Best and average scores count up too.
 - Page transition: on each route change (not the first page) a thin green
   scan line sweeps down the screen while the new page fades in (about 0.4s).
+  Home does not fade in, so its headline is there at once.
 - Job cards on Results tilt slightly toward the pointer (at most 4 degrees)
   with a soft glow under it; only with a mouse or pen (hover-capable pointer).
 

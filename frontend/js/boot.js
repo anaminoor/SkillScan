@@ -1,6 +1,7 @@
 /* Boot intro, once per page load: three terminal lines type out, the logo mark assembles and the
    name appears, then it fades. At most 2.5s; any key, click or tap skips it. The page is already
-   rendered underneath, and the overlay is aria-hidden. Nothing at all under reduced motion. */
+   rendered underneath, and the overlay is aria-hidden. Nothing at all under reduced motion, or
+   when the site opens on Home (DESIGN.md). */
 (function () {
   const { el, svg, reducedMotion } = window.SS;
 
@@ -45,8 +46,13 @@
     return el("div", { class: "boot-word" }, letters);
   }
 
+  /** The site opens on Home: its headline and "Start scan" must show at once, so no intro. */
+  function onHome() {
+    return (location.hash.replace(/^#/, "").split("?")[0] || "/") === "/";
+  }
+
   function run() {
-    if (reducedMotion()) return;
+    if (reducedMotion() || onHome()) return;
     const term = el("div", { class: "boot-term" });
     const logo = el("div", { class: "boot-logo" }, [mark(), word()]);
     const overlay = el("div", { class: "boot", "aria-hidden": "true" }, [

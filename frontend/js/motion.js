@@ -265,34 +265,10 @@
     draw();
   }
 
-  /* ---------- Home hero: the grid drifts with the mouse ---------- */
-
-  const DRIFT_PX = 10;
-  function heroDrift(hero) {
-    const layer = hero.querySelector(".hero-grid");
-    if (!layer) return;
-    let frame = 0;
-    hero.addEventListener("pointermove", (e) => {
-      if (!FINE.matches || REDUCE.matches || e.pointerType === "touch") return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const box = hero.getBoundingClientRect();
-        const x = ((e.clientX - box.left) / box.width - 0.5) * 2; // -1..1
-        const y = ((e.clientY - box.top) / box.height - 0.5) * 2;
-        layer.style.transform = `translate3d(${(-x * DRIFT_PX).toFixed(1)}px, ${(-y * DRIFT_PX).toFixed(1)}px, 0)`;
-      });
-    });
-    hero.addEventListener("pointerleave", () => {
-      cancelAnimationFrame(frame);
-      layer.style.transform = "";
-    });
-  }
-
   // Page parts with behaviour of their own, set up as each page renders.
   router.onChange(() => {
     const view = document.getElementById("view");
     view.querySelectorAll(".steps-wrap").forEach(stepsRail);
-    view.querySelectorAll(".hero").forEach(heroDrift);
   });
 
   window.SS = Object.assign(window.SS || {}, { tilt });
