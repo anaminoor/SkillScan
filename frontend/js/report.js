@@ -277,18 +277,22 @@
 
     // 1. Summary
     const best = matches.reduce((a, m) => (!a || m.score > a.score ? m : a), null);
+    const sampled = matches.filter((m) => !SS.isYours(m)).length;
     const avg = matches.length ? Math.round(matches.reduce((t, m) => t + m.score, 0) / matches.length) : 0;
     const summary = [sectionRow("Summary"),
       textRow(sample
-        ? "Made from SkillScan's sample data (a fictional resume), not from your resume. Scan your own resume for a real report."
-        : "Made from your latest scan. It leaves out your resume's full text: only skills, scores, gaps and bullets.",
+        ? "Made from the sample data: a fictional resume ranked against SkillScan's sample job postings (fictional " +
+          "companies). Scan your own resume for a report of yours."
+        : "Made from your latest scan, ranked against SkillScan's sample job postings (fictional companies, not live " +
+          "listings). It leaves out your resume's full text.",
       9.5, "normal", sample ? COLOR.amber : COLOR.muted, 0, 3)];
     if (best) {
       summary.push(fieldRow("Best match", `${best.title}, ${best.company}: ${best.score} / 100 (${SS.verdict(best.score)})` +
         (SS.isYours(best) ? ", your pasted job" : ""), { col: 34, style: "bold" }));
     }
     summary.push(
-      fieldRow("Jobs analysed", matches.length ? `${matches.length} (average score ${avg})` : "0", { col: 34 }),
+      fieldRow("Jobs analysed", matches.length ? `${sampled} sample ${sampled === 1 ? "job" : "jobs"}` +
+        `${sampled < matches.length ? " and your pasted job" : ""} (average score ${avg})` : "0", { col: 34 }),
       fieldRow("Top skill gaps", gaps.length
         ? gaps.slice(0, TOP_GAPS).map((g) => `${clean(g.skill)} (${g.jobs.length} of ${matches.length} jobs)`).join(", ")
         : "none across these jobs", { col: 34 }),

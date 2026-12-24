@@ -30,6 +30,15 @@ Every text colour passes WCAG AA (4.5:1) on both --bg and --surface.
 - Keyboard: every control is a real button or link, focus is always visible,
   and after a page change focus moves to the page's heading
 
+## Wording
+- The jobs are 46 sample postings for fictional companies, written for this
+  project. Wherever the site names them (Home, Scan, Results, Jobs, About, the PDF)
+  it says "sample job postings" or "sample jobs", never "real jobs".
+- A scan makes "no LLM call": it uses a small local embedding model. Never say a
+  scan uses "no AI". Only "Tailor my bullets" calls an LLM.
+- Copy is plain and specific: say what happens and with what, once per page;
+  no filler ("Everything you need"), no exclamations.
+
 ## Site structure
 One HTML shell (frontend/index.html) and a vanilla JS hash router. No framework,
 no build step, no signup or login.
@@ -76,15 +85,16 @@ buttons to Scan and to the sample data.
    a "Try it" strip (switch skills on and off, watch sample jobs rescore); how
    it works in 3 steps (Upload, Match, Close the gap); feature cards (Ranked
    matches, Skill radar, Resume vs job diff, Bullet rewriter, Roadmap, Never
-   invents); a stats row (jobs indexed, skills in them, scan time); the privacy
+   invents); a stats row (sample jobs, skills in them, scan time); the privacy
    promise. Its effects are described under Motion, Home.
 
    Privacy notices (Home's promise, the Scan lede, About's privacy list) never
-   hardcode a provider. They always say "Scanning sends nothing to an AI provider",
-   then name the one the server uses, from GET /api/provider ("'Tailor my bullets'
-   on a job sends only that job's selected bullets (1 to 3 lines) to Groq
-   (openai/gpt-oss-120b)..."), or say that nothing leaves the server in demo mode.
-   Until the answer arrives they say "...to the AI provider the server uses".
+   hardcode a provider. They always say "A scan makes no LLM call: a small embedding
+   model on the server reads your resume", then name the one the
+   server uses, from GET /api/provider ("'Tailor my bullets' sends only that job's
+   1-3 bullets to Groq (openai/gpt-oss-120b)..."), or say that nothing leaves the
+   server in demo mode. Until the answer arrives they say "...to the LLM provider
+   the server uses".
 2. Scan: terminal-style drop zone for the resume (required), and an optional
    "Target a specific job" box for a pasted job description. After upload,
    stream real pipeline steps as a log; errors show in the same log
@@ -92,7 +102,9 @@ buttons to Scan and to the sample data.
    opens Results. If a live scan is still running after 5 seconds, a short note
    under the buttons says the free server is slow, with a "Try sample data" link
    (a link-styled button): it drops that scan and loads the sample instead.
-3. Results: a summary panel (jobs ranked, best score, average score, skills
+3. Results: a lede naming what was ranked ("The 10 closest of SkillScan's sample
+   job postings (fictional companies, not live listings)"), a summary panel (jobs
+   ranked, best score, average score, skills
    found, the top 3 gaps across jobs) and the ranked job
    cards with match rings (0-100), as a grid. A pasted job is pinned first,
    labelled [ YOUR JOB ]. A card is a link to its Job Detail. Buttons: Roadmap,
@@ -100,7 +112,7 @@ buttons to Scan and to the sample data.
 4. Job Detail: back link to Results, and at the top a "Tailor my bullets ↓" button
    (hidden when no bullets match) that scrolls to the bullet rewriter and moves
    focus to its "Tailor my bullets" button, or to the panel once tailored; it
-   never starts the AI request itself. Score ring and verdict, stats (matched,
+   never starts the LLM request itself. Score ring and verdict, stats (matched,
    missing, critical gaps); skill radar (Chart.js); three skill lists: MATCHED
    (green), PARTIAL (amber, half credit with why) and MISSING (red, by
    importance, with a suggestion); the resume vs JD diff; the bullet rewriter;
@@ -110,24 +122,27 @@ buttons to Scan and to the sample data.
    need it, then by the sum of its importance weights (high 3, medium 2, low 1).
    Each row: rank, skill, a bar of jobs needing it, highest importance, the
    first suggestion, and the job titles as links to their Job Detail.
-6. Jobs: every indexed job from GET /api/jobs (no resume data in that call).
+6. Jobs ("Browse the sample jobs"): every indexed job from GET /api/jobs (no
+   resume data in that call); the lede says they are sample postings for
+   fictional companies, not live listings.
    Search (title, company, skill; "/" focuses it), filters for location and
    skill, and sort (title, company, most skills). With a result in memory, jobs
    that were analysed show their score and link to their Job Detail. Loading
    shows skeleton cards; an error says what to do.
-7. About: how scoring works (the weights, half credit, a worked example), the
-   never-invent rule and the checks behind it, privacy, and the evaluation
-   results (the table from the README).
+7. About: what the jobs are (samples), how scoring works (the weights, half
+   credit, a worked example), the never-invent rule and the checks behind it,
+   privacy, and the evaluation results (the README's 4-row table; every method
+   is in docs/evaluation.md).
 
 ## Components (unchanged from the single-page UI)
 - Match ring: SVG circle, filled to the score; >= 70 green, >= 45 amber, else red.
 - Diff view: resume vs JD split pane, matched phrases green, partial amber,
   missing requirements underlined red; hovering or focusing a phrase lights its
   pair on the other side.
-- Bullet rewriter: a scan asks no AI, so the panel first lists the job's 1-3
+- Bullet rewriter: a scan makes no LLM call, so the panel first lists the job's 1-3
   relevant bullets labelled AS WRITTEN, a "Tailor my bullets" button and a note
   ("Sends only these 3 lines to Groq, nothing else from your resume"). In demo
-  mode (no AI provider) and for the sample data on any server, the bullets show
+  mode (no LLM provider) and for the sample data on any server, the bullets show
   as written first, and the button then reveals saved EXAMPLE OUTPUT (blue tag,
   read and copy only) from data/example_rewrites.json, with a note that starts
   "Example output:" and says where it came from and that nothing is sent: for
@@ -140,7 +155,7 @@ buttons to Scan and to the sample data.
   in memory per job, so coming back never asks again. Then: original (dim) vs
   suggested (bright), copy button, accept/reject, label [ REWORDED ] from your
   resume. A bullet left as it is shows once, labelled [ ALREADY RELEVANT ] or
-  [ KEPT AS WRITTEN ]. If the AI is busy, rate-limited or unreachable, only
+  [ KEPT AS WRITTEN ]. If the LLM is busy, rate-limited or unreachable, only
   this panel shows the message in red with a Retry button; the rest of the page
   is untouched. When the server's daily cap is used up, the message says when
   tailoring is back, with no Retry button.
@@ -163,7 +178,8 @@ weaker scores). Every page has a footer: the site link, the date, "Page n of N" 
 REPORT in the header of every page and in the title.
 
 Contents, in order:
-1. Summary: best match (job, company, score), jobs analysed, the top skill gaps
+1. Summary: a line saying the jobs are SkillScan's sample job postings (fictional
+   companies), best match (job, company, score), jobs analysed, the top skill gaps
    (as Roadmap ranks them) and the skills found, with skills still being learned.
 2. Top jobs: your pasted job (if any) and the 5 best ranked jobs. Each shows its
    score and verdict, matched, partial (with why) and missing skills (with
@@ -302,7 +318,7 @@ is hidden, and never starts under reduced motion.
   (a test runs it through the app's own rewrite check). Words swap whole as the
   handle moves, never cut mid-word: left of the handle the original's words
   that end before it, right of it the rewrite's words that start after it.
-- Stats row: "Jobs indexed" and "Skills these jobs ask for" (distinct skills), both read
+- Stats row: "Sample jobs" and "Skills these jobs ask for" (distinct skills), both read
   from GET /api/jobs when the page opens (a dash if the index is unavailable),
   and the scan time measured on the live site, as the README states it. Each stat is a button: hover,
   focus or tap shows a short explanation (also its accessible description);

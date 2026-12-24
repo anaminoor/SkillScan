@@ -1,20 +1,15 @@
-/* About: how scoring works, the never-invent rule, privacy and the evaluation results.
-   The evaluation numbers are copied from the README's Evaluation section; update both together. */
+/* About: the sample jobs, how scoring works, the never-invent rule, privacy and the evaluation.
+   The evaluation numbers are copied from the README's Key results (docs/evaluation.md has every
+   method); update them together. */
 (function () {
   const { el, tag, shell, router, countable } = window.SS;
 
-  // README.md, "Results (means over 12 resumes)". best: the column's best value, shown bold.
+  // README.md, "Ranking (means over 12 labeled resumes)". The last row is the app now.
   const EVAL = [
-    ["Baseline: embeddings", "0.762", "0.533", "0.827", "0.839"],
-    ["Baseline: keywords (taxonomy skill overlap)", "0.851", "0.633", "0.844", "0.870"],
-    ["+ negation: embeddings", "0.786", "0.567", "0.827", "0.840"],
-    ["+ negation: keywords", "0.851", "0.633", "0.844", "0.863"],
-    ["Hybrid: reciprocal rank fusion of both", "0.843", "0.633", "0.894", "0.868"],
-    ["Embeddings top 10, re-sorted by skill score", "0.843", "0.650", "0.827", "0.826"],
-    ["Hybrid top 10, re-sorted by skill score (the app before)", "0.870", "0.683", "0.894", "0.829"],
-    ["+ taxonomy from the jobs' stored skills: keywords", "0.900", "0.683", "0.844", "0.882"],
-    ["+ taxonomy: hybrid", "0.855", "0.650", "0.902", "0.873"],
-    ["+ taxonomy: hybrid top 10, re-sorted by skill score (the app now)", "0.916", "0.700", "0.902", "0.903", true],
+    ["First run: embeddings only", "0.762", "0.533", "0.827", "0.839"],
+    ["First run: skill overlap only", "0.851", "0.633", "0.844", "0.870"],
+    ["+ negation, hybrid of both", "0.843", "0.633", "0.894", "0.868"],
+    ["SkillScan now: + extended skills list, top 10 re-sorted by score", "0.916", "0.700", "0.902", "0.903", true],
   ];
   const BEST = ["0.916", "0.700", "0.902", "0.903"];
 
@@ -30,7 +25,7 @@
     const head = ["Method", "nDCG@5", "P@5", "R@10", "MRR"];
     // The numbers count up from 0.000 as the table comes into view (motion.js).
     return el("div", { class: "table-wrap", "data-reveal": "" }, [el("table", { class: "eval" }, [
-      el("caption", { class: "label", text: "Means over 12 labeled resumes and 46 jobs" }),
+      el("caption", { class: "label", text: "Means over 12 labeled resumes and the 46 sample jobs" }),
       el("thead", {}, [el("tr", {}, head.map((h) => el("th", { scope: "col", text: h })))]),
       el("tbody", {}, EVAL.map(([name, ...rest]) => {
         const now = rest[4] === true;
@@ -47,14 +42,19 @@
       el("div", { class: "page-head" }, [el("div", {}, [
         tag("ABOUT"),
         el("h1", { text: "How SkillScan works" }),
-        el("p", { class: "lede", text: "What the score means, why suggestions never invent anything, what happens " +
-          "to your resume, and how well the ranking does on labeled data." }),
+        el("p", { class: "lede", text: "The jobs, the score, the rewrite checks, your resume's privacy, and how well " +
+          "the ranking does." }),
       ])]),
 
+      section("jobs-title", "JOBS", "The jobs are samples", [
+        p("SkillScan ranks resumes against 46 sample job postings for fictional companies, written for this " +
+          "project. They are not live listings: use the results to see which skills such jobs ask for, not to find openings."),
+      ]),
+
       section("score-title", "SCORING", "How scoring works", [
-        p("Retrieval picks the 10 jobs to analyse. It fuses two rankings, embedding similarity and the overlap of " +
-          "known skills, and is never shown as a score. Phrases such as \"no experience with React\" are ignored."),
-        p("The score is the weighted share of a job's required skills that your resume has. It needs no AI call."),
+        p("A scan makes no LLM call. A small local embedding model (all-MiniLM-L6-v2) and the overlap of known " +
+          "skills each rank the jobs, and the two rankings are fused to pick 10. \"No experience with React\" is ignored."),
+        p("The score is the weighted share of a job's required skills that your resume has:"),
         el("div", { class: "table-wrap" }, [el("table", { class: "weights" }, [
           el("thead", {}, [el("tr", {}, [el("th", { scope: "col", text: "Importance" }), el("th", { scope: "col", text: "Weight" })])]),
           el("tbody", {}, [["high", "3"], ["medium", "2"], ["low", "1"]].map(([k, w]) =>
@@ -74,8 +74,8 @@
       ]),
 
       section("never-title", "NEVER INVENTS", "Suggestions only reword what you wrote", [
-        p("The AI is asked to reword your own bullets toward a job. Every suggestion is then checked in code, " +
-          "and rejected if it:"),
+        p("\"Tailor my bullets\" asks an LLM to reword your own bullets toward a job. Each suggestion is checked " +
+          "in code and rejected if it:"),
         ul([
           "adds a number, a skill, or any new word beyond small connectors and a few equivalent verbs (built / developed);",
           "drops a word that limits the claim, such as \"helped\", \"learning\", \"student project\" or \"not\";",
@@ -91,25 +91,22 @@
           "Progress messages and errors never contain its text.",
           "The result comes back only to you, and stays in this tab only: not in browser storage, gone on reload.",
           shell.providerNote("li"),
-          "The PDF report is built in your browser and downloaded straight to you: nothing is sent to the server for it. It leaves out your resume's full text.",
+          "The PDF report is built in your browser and sent nowhere. It leaves out your resume's full text.",
         ]),
       ]),
 
       section("numbers-title", "NUMBERS", "Where the numbers come from", [
         ul([
-          "Scan time, 2–8 s (Home): measured on the live site, on Render's free plan with a tenth of a CPU, in " +
-            "December 2026: about 2 s for a short resume and 7 s for a two-page one. The first visit after 15 quiet " +
-            "minutes adds about a minute while the server wakes.",
-          "The evaluation below: computed offline on the developer's laptop. It depends only on the code, the model, " +
-            "the 46 jobs and the labels, so the live site ranks the same way.",
-          "Memory use and laptop timings in the README (scans under a second, a 245 MB peak): measured on the " +
-            "developer's laptop, not on the live server.",
+          "Scan time, 2–8 s: measured on the live site (Render's free plan, a tenth of a CPU) in December 2026.",
+          "The evaluation below: computed on the developer's laptop. It depends only on the code, the model, the " +
+            "jobs and the labels, so the live site ranks the same way.",
+          "Memory use (a 245 MB peak) and laptop timings: measured on the developer's laptop.",
         ]),
       ]),
 
       section("eval-title", "EVALUATION", "How well the ranking does", [
-        p("Offline, on 12 fictional resumes labeled against the 46 jobs (2 = strong fit, 1 = partial). " +
-          "The labels were frozen before any results were read."),
+        p("12 fictional resumes, each labeled against the 46 sample jobs (2 = strong fit, 1 = partial) before " +
+          "any results were read."),
         evalTable(),
         ul([
           "nDCG@5: ranking quality of the top 5, graded (a strong fit counts three times a partial one).",
@@ -120,8 +117,8 @@
           tag("LIMITS"),
           el("span", { class: "msg", text: "Small and synthetic: one resume can move a mean by about 0.08, so treat " +
             "these as directional. The labels were drafted by an AI assistant and reviewed by hand, and partly count " +
-            "listed requirements, which favours skill-based methods. The skills list was extended from the " +
-            "same 46 jobs the eval ranks, so its gain may be smaller on other job data." }),
+            "listed requirements, which favours skill-based methods. The skills list was extended from these same " +
+            "jobs, so the gain may be smaller on other postings. The project's evaluation notes list every method measured." }),
         ])]),
       ]),
     ]));

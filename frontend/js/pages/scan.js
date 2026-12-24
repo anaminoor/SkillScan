@@ -2,7 +2,7 @@
    scan runs its screen is kept, so leaving and coming back shows the same log and radar. A result
    that arrives while you are on another page is kept and announced, not jumped to; a failure is
    announced and its log shown once when you come back.
-   A scan is quick (no AI request), so its real progress events arrive almost at once. The radar
+   A scan is quick (no LLM request), so its real progress events arrive almost at once. The radar
    replays them in order, STEP_MS apart, then holds on the result for HOLD_MS before Results opens:
    never more than MAX_REPLAY_MS after the result arrived. "Skip" or Esc opens Results at once.
    Under reduced motion there is no replay. */

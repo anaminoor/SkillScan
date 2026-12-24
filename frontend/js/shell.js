@@ -40,7 +40,7 @@
     const list = el("ul", { class: "nav-links", id: "nav-links" }, links);
     const nav = el("nav", { class: "nav", "aria-label": "Main" }, [list]);
     const mode = el("span", { id: "mode", text: "LIVE" });
-    const badge = el("div", { class: "status", title: "LIVE: real analyses. MOCK DATA: the sample results." }, [el("i"), mode]);
+    const badge = el("div", { class: "status", title: "LIVE: a scan of your resume. MOCK DATA: the sample results." }, [el("i"), mode]);
     const toggle = el("button", {
       class: "menu-toggle", type: "button", "aria-expanded": "false", "aria-controls": "nav-links",
     }, ["[ ", el("b", { text: "MENU" }), " ]"]);
@@ -122,19 +122,19 @@
     wireSkip();
   }
 
-  const SCAN_SENDS_NOTHING = "Scanning sends nothing to an AI provider: your resume is read on the server.";
-  const PROVIDER_UNKNOWN = `${SCAN_SENDS_NOTHING} "Tailor my bullets" on a job sends only that job's selected ` +
-    "bullets (1 to 3 lines) to the AI provider the server uses.";
+  const SCAN_SENDS_NOTHING = "A scan makes no LLM call: a small embedding model on the server reads your resume.";
+  const PROVIDER_UNKNOWN = `${SCAN_SENDS_NOTHING} "Tailor my bullets" sends only that job's 1-3 bullets ` +
+    "to the LLM provider the server uses.";
 
-  /** What happens to resume text, naming the AI provider the server actually uses (GET /api/provider). */
+  /** What happens to resume text, naming the LLM provider the server actually uses (GET /api/provider). */
   function providerText(info) {
     if (!info) return PROVIDER_UNKNOWN;
     if (!info.sends_resume) {
-      return `${SCAN_SENDS_NOTHING} This server runs in demo mode with no AI provider, so nothing ever leaves it.`;
+      return `${SCAN_SENDS_NOTHING} This server is in demo mode with no LLM, so nothing leaves it.`;
     }
     const model = info.model ? ` (${info.model})` : "";
-    return `${SCAN_SENDS_NOTHING} "Tailor my bullets" on a job sends only that job's selected bullets ` +
-      `(1 to 3 lines) to ${info.name}${model}; ${info.name}'s data terms apply.`;
+    return `${SCAN_SENDS_NOTHING} "Tailor my bullets" sends only that job's 1-3 bullets ` +
+      `to ${info.name}${model}; ${info.name}'s data terms apply.`;
   }
 
   /** An element (`tagName`, such as "li" or "span") holding providerText, filled in once the server says. */

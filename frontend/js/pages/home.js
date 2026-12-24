@@ -296,13 +296,13 @@
       });
       return { li, value };
     };
-    const jobs = item("jobs", "Jobs indexed",
-      "Job postings in the search index, counted live from the server. A scan ranks your resume against them.");
+    const jobs = item("jobs", "Sample jobs",
+      "Sample job postings for fictional companies, written for this project and counted live from the server.");
     const skills = item("skills", "Skills these jobs ask for",
-      "Different skills those jobs ask for, counted live. SkillScan spots each one in a resume, aliases included (Postgres, JS).");
+      "Different skills those jobs ask for, counted live. Each is spotted in a resume by name or alias (Postgres, JS).");
     const time = item("time", "Scan time",
-      "Measured on the live site (Render's free plan): about 2 s for a short resume, 7 s for a two-page one. " +
-      "A scan makes no AI call; tailoring bullets is a separate step. The first visit after a quiet spell adds about a minute while the server wakes.");
+      "Measured on the live site: about 2 s for a one-page resume, 7 s for two pages. A scan makes no LLM call: " +
+      "it uses a small local embedding model. After a quiet spell the first visit takes about a minute.");
     time.value.textContent = SCAN_TIME;
     loadJobs().then((data) => {
       jobs.value.textContent = String(data.count);
@@ -334,12 +334,12 @@
       el("div", { class: "hero" }, [
         el("div", { class: "hero-bg", "aria-hidden": "true" }, [el("div", { class: "hero-spot" })]),
         el("div", { class: "hero-copy" }, [
-          tag("SKILLSCAN", "resume vs real jobs"),
+          tag("SKILLSCAN", "resume vs sample jobs"),
           el("h1", { class: "tagline" }, ["Find the gap. ", el("span", { text: "Close it." })]),
-          el("p", { class: "lede", text: "Upload your resume to rank it against real job postings, see the skills " +
-            "each one is missing, and get your own bullets reworded for the job. Nothing is made up." }),
+          el("p", { class: "lede", text: "Rank your resume against sample job postings (fictional companies), see the " +
+            "skills each job asks for that you lack, and get your own bullets reworded. Nothing is made up." }),
           el("div", { class: "buttons" }, [sample, start]),
-          el("p", { class: "hint", text: "The sample needs no upload and no API key." }),
+          el("p", { class: "hint", text: "The sample needs no upload." }),
           el("p", { class: "sample-error hidden", role: "alert" }),
         ]),
         radar(),
@@ -349,17 +349,17 @@
 
       el("section", { class: "block", "aria-labelledby": "how-title" }, [
         tag("HOW IT WORKS"),
-        el("h2", { id: "how-title", text: "Three steps, about a minute", "data-reveal": "" }),
+        el("h2", { id: "how-title", text: "Three steps", "data-reveal": "" }),
         steps([
           step(1, "Upload", "Drop a PDF, DOCX or .txt resume. Paste a job description too if you have one in mind."),
-          step(2, "Match", "SkillScan finds the closest jobs and scores each one by the skills it asks for and you have."),
-          step(3, "Close the gap", "See what is missing, what to learn first, and your own bullets reworded for each job."),
+          step(2, "Match", "SkillScan finds the closest sample jobs and scores each by the skills it asks for and you have."),
+          step(3, "Close the gap", "See what is missing, what to learn first, and your bullets reworded for a job."),
         ]),
       ]),
 
       el("section", { class: "block", "aria-labelledby": "feat-title" }, [
         tag("FEATURES"),
-        el("h2", { id: "feat-title", text: "Everything a scan gives you", "data-reveal": "" }),
+        el("h2", { id: "feat-title", text: "What a scan shows", "data-reveal": "" }),
         el("div", { class: "features", "data-reveal-group": "" }, [
           feature("RANKED", "Ranked matches", "Each job scored 0 to 100 by the weighted share of its required skills you cover."),
           feature("RADAR", "Skill radar", "Your skills against the job's on one chart: have, half credit, missing."),

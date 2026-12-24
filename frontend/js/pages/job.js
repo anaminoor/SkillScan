@@ -68,7 +68,7 @@
   }
 
   /** "Tailor my bullets ↓": scrolls to the rewriter and focuses its button (or the panel, once
-      tailored). It only moves the view; the AI request starts from the rewriter's own button. */
+      tailored). It only moves the view; the LLM request starts from the rewriter's own button. */
   function jumpButton(panel) {
     return el("button", { class: "btn ghost jump-tailor", type: "button", text: "Tailor my bullets ↓",
       "aria-controls": panel.id, onclick: () => {

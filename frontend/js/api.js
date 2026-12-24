@@ -1,13 +1,13 @@
 /* Data access: the live analysis (POST /api/analyze, streamed as server-sent events), one job's
    bullet rewrite (POST /api/rewrite), the sample data (GET /api/mock), the job list (GET /api/jobs)
-   and the AI provider in use (GET /api/provider). Nothing is stored: results live only in the open page. */
+   and the LLM provider in use (GET /api/provider). Nothing is stored: results live only in the open page. */
 (function () {
   const PASTED_JOB_ID = "pasted";
   // The same limits as the server (backend/parser.py MAX_BYTES, backend/uploads.py MAX_JD_CHARS).
   const MAX_BYTES = 5 * 1024 * 1024;
   const MAX_JD_CHARS = 50000;
   const FILE_TYPES = [".pdf", ".docx", ".txt"];
-  // A scan makes no AI request, and while it works the server sends a keep-alive comment every
+  // A scan makes no LLM request, and while it works the server sends a keep-alive comment every
   // 15 s (main.KEEPALIVE_SECONDS), however slow its CPU, so a longer silence means the
   // connection is gone.
   const SILENCE_LIMIT_MS = 60000;
@@ -54,7 +54,7 @@
   /** A problem the server would report, caught before uploading; same codes and words. */
   let providerAsked = null;
 
-  /** Which AI provider gets resume text: {provider, name, model, sends_resume}. Asked once per load. */
+  /** Which LLM provider gets resume text: {provider, name, model, sends_resume}. Asked once per load. */
   function loadProvider() {
     providerAsked = providerAsked || fetch("/api/provider")
       .then((res) => {

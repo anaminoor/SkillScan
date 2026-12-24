@@ -132,10 +132,10 @@
     let running = false;
     const setRunning = (on) => { running = on; if (hooks && hooks.running) hooks.running(on); };
 
-    const title = el("h1", { id: "up-title", text: "Scan your resume against real jobs" });
+    const title = el("h1", { id: "up-title", text: "Scan your resume against the sample jobs" });
     const lede = el("p", { class: "lede" }, [
-      "Upload your resume to rank it against job postings and see your skill gaps. " +
-        "Your resume is processed in memory and never stored. ",
+      "Rank your resume against SkillScan's sample job postings (fictional companies) and see your skill gaps. " +
+        "It stays in memory and is never stored. ",
       window.SS.shell.providerNote("span"),
     ]);
 
@@ -161,7 +161,7 @@
 
     const run = el("button", { class: "btn", type: "button", text: "Run scan" });
     const sample = el("button", { class: "btn ghost", type: "button", text: "Use sample data" });
-    const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
+    const sampleHint = el("span", { class: "sample-hint", text: "no upload needed" });
     const logPanel = el("div", { class: "log panel hidden" });
     const log = makeLog(logPanel);
     const slowNote = el("p", { class: "slow-note hidden", role: "status" });

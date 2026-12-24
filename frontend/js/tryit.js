@@ -105,7 +105,7 @@
     return el("section", { class: "block tryit", "aria-labelledby": "try-title" }, [
       tag("TRY IT", "no upload needed"),
       el("h2", { id: "try-title", text: "Switch a skill on, watch the jobs rescore" }),
-      el("p", { class: "try-lede", text: "Pick the skills you have. Each job is scored the way a real scan scores it: " +
+      el("p", { class: "try-lede", text: "Pick the skills you have. Each job is scored the way a scan scores it: " +
         "the weighted share of its required skills you hold, where high importance counts 3, medium 2 and low 1." }),
       el("div", { class: "try-grid" }, [
         el("div", { class: "try-left panel" }, [
@@ -114,7 +114,7 @@
         ]),
         el("div", { class: "try-right" }, [tag("SAMPLE JOBS", "from the demo data"), list]),
       ]),
-      el("div", { class: "try-end" }, [el("a", { class: "btn solid", href: "#/scan", text: "Scan your real resume" })]),
+      el("div", { class: "try-end" }, [el("a", { class: "btn solid", href: "#/scan", text: "Scan your own resume" })]),
       status,
     ]);
   }

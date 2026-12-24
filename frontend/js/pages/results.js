@@ -39,7 +39,7 @@
               skillChip(g.skill, `chip bad imp-${g.top}`),
               el("span", { class: "dim", text: ` needed by ${g.jobs.length} of ${scored.length}` }),
             ])))
-            : el("p", { class: "dim", text: "No missing skills. Nice." }),
+            : el("p", { class: "dim", text: "No missing skills across these jobs." }),
           gaps.length ? el("a", { class: "more", href: "#/roadmap", text: "Full roadmap →" }) : null,
         ]),
         el("div", {}, [
@@ -148,6 +148,10 @@
         el("div", {}, [
           tag("RESULTS", `${yours ? "your job + " : ""}${ranked} ${ranked === 1 ? "job" : "jobs"} ranked`),
           el("h1", { text: "Your matches" }),
+          el("p", { class: "lede", text: state.how.live === false
+            ? `Sample data: a fictional resume ranked against ${ranked} sample job postings (fictional companies).`
+            : `The ${ranked} closest of SkillScan's sample job postings (fictional companies, not live listings)` +
+              `${yours ? ", plus the job you pasted" : ""}.` }),
         ]),
         el("div", { class: "head-actions" }, [
           el("a", { class: "btn ghost", href: "#/roadmap", text: "Roadmap" }),

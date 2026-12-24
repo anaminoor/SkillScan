@@ -42,8 +42,8 @@
         el("div", {}, [
           tag("ROADMAP", `${gaps.length} ${gaps.length === 1 ? "skill" : "skills"} across ${total} ${total === 1 ? "job" : "jobs"}`),
           el("h1", { text: "What to learn next" }),
-          el("p", { class: "lede", text: "Skills your matched jobs ask for and your resume does not show, " +
-            "most-needed first. Ties go to the skill the jobs rate as more important." }),
+          el("p", { class: "lede", text: "Skills your matched jobs ask for that your resume does not show, " +
+            "most-needed first, then by importance." }),
         ]),
         el("div", { class: "head-actions" }, [
           el("a", { class: "btn ghost", href: "#/results", text: "Results" }),

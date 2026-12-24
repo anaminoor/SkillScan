@@ -66,10 +66,10 @@
     const field = (label, control, id) => el("div", { class: "filter-field" }, [el("label", { class: "label", for: id, text: label }), control]);
     root.append(el("section", { class: "page jobs" }, [
       el("div", { class: "page-head" }, [el("div", {}, [
-        tag("JOBS", "the index SkillScan matches against"),
-        el("h1", { text: "Browse all jobs" }),
-        el("p", { class: "lede", text: "Every job posting in the index, with the skills each one asks for. " +
-          "Press / to search." }),
+        tag("JOBS", "the sample jobs SkillScan matches against"),
+        el("h1", { text: "Browse the sample jobs" }),
+        el("p", { class: "lede", text: "Sample job postings for fictional companies, written for this project, not live " +
+          "listings. Each shows the skills it asks for. Press / to search." }),
       ])]),
       el("div", { class: "filters panel" }, [
         field("Search", search, "job-q"), field("Location", location, "job-loc"),

@@ -56,14 +56,21 @@ def test_the_logo_is_served_from_assets():
         assert (FRONTEND / "assets" / name).is_file()
 
 
-def test_about_page_evaluation_matches_the_readme():
-    readme = _source(config.ROOT / "README.md")
-    table = readme.split("### Results (means over 12 resumes)", 1)[1].split("\n\n", 2)[1]
+def _table_rows(text, heading):
+    """The numbers of each row in the Markdown table right under `heading`."""
+    table = text.split(heading, 1)[1].split("\n\n", 2)[1]
     rows = [line for line in table.splitlines() if re.match(r"\| \S", line) and not line.startswith("| Method")]
+    return [tuple(re.sub(r"\*", "", c).strip() for c in row.strip("|").split("|")[1:5]) for row in rows]
+
+
+def test_about_page_evaluation_matches_the_readme_and_the_full_results():
+    readme = _table_rows(_source(config.ROOT / "README.md"), "### Ranking (means over 12 labeled resumes)")
     about = _source(FRONTEND / "js" / "pages" / "about.js")
     ours = re.findall(r'\["[^"]+", "([\d.]+)", "([\d.]+)", "([\d.]+)", "([\d.]+)"', about)
-    theirs = [tuple(re.sub(r"\*", "", c).strip() for c in row.strip("|").split("|")[1:5]) for row in rows]
-    assert ours == theirs
+    assert ours == readme and len(readme) == 4
+    # Each short row is one of the measured runs in docs/evaluation.md, the last one the app now.
+    full = _table_rows(_source(config.ROOT / "docs" / "evaluation.md"), "## Results (means over 12 resumes)")
+    assert all(row in full for row in readme) and readme[-1] == full[-1]
 
 
 def test_the_live_radar_handles_every_stage_the_server_sends():
@@ -341,6 +348,7 @@ def test_the_sample_pdf_has_every_section_a_footer_and_says_it_is_a_sample(tmp_p
                     "Tailored bullets", "No bullets were tailored", "Roadmap: skills to learn"):
         assert heading in text, heading
     assert reader.metadata.title == "SkillScan sample report"
+    assert "sample job postings" in " ".join(text.split())
     for n, page in enumerate(pages, 1):  # every page: marked as a sample, and the footer
         assert "SAMPLE REPORT" in page
         assert f"Page {n} of {len(pages)}" in page
@@ -429,3 +437,48 @@ def test_the_markdown_report_is_gone():
     for doc in ("README.md", "DESIGN.md"):
         assert "Markdown" not in _source(config.ROOT / doc), doc
     assert "The PDF report is built in your browser" in _code(FRONTEND / "js" / "pages" / "about.js")
+
+
+
+# ---------- Honest wording (DESIGN.md, Wording) ----------
+
+TEXTS = [*SCRIPTS, FRONTEND / "index.html", config.ROOT / "README.md", *sorted((config.ROOT / "docs").glob("*.md"))]
+
+
+def test_the_jobs_are_called_samples_never_real_jobs():
+    for path in TEXTS:
+        text = _source(path)
+        assert not re.search(r"real (job|posting)", text, flags=re.I), path.name
+    for path in ("pages/home.js", "upload.js", "pages/results.js", "pages/jobs.js", "pages/about.js", "report.js"):
+        assert "sample job postings" in _code(FRONTEND / "js" / path).lower(), path
+    assert "**46 sample job postings**" in _source(config.ROOT / "README.md")
+
+
+def test_a_scan_is_said_to_make_no_llm_call_not_to_use_no_ai():
+    for path in TEXTS:
+        text = _source(path)
+        assert not re.search(r"\bno AI\b|without AI|AI call|AI request|AI provider", text), path.name
+    assert "A scan makes no LLM call: a small embedding model on the server reads your resume." in \
+        _code(FRONTEND / "js" / "shell.js")
+    assert "A scan makes no LLM call" in _source(config.ROOT / "README.md")
+
+
+def test_the_readme_is_short_and_the_rest_is_in_docs():
+    readme = _source(config.ROOT / "README.md")
+    assert len(readme.split()) < 700
+    for heading in ("## What it does", "## How it works", "## Key results", "## Limitations", "## Quick setup",
+                    "## Privacy", "## Built with Claude Code"):
+        assert heading in readme, heading
+    assert "https://skillscan-os1h.onrender.com" in readme and "(docs/screenshots/home.png)" in readme
+    assert "- [x]" not in readme and "Phase " not in readme  # no phase checklist
+    for link in re.findall(r"\]\((docs/[^)#]+)", readme):
+        assert (config.ROOT / link).is_file(), link
+    for doc in ("setup", "how-it-works", "evaluation", "deployment", "privacy"):
+        assert f"(docs/{doc}.md)" in readme
+    # Links between the docs point at files and headings that exist.
+    docs = config.ROOT / "docs"
+    for path in docs.glob("*.md"):
+        for target, anchor in re.findall(r"\]\(([\w./-]*\.md|)#([\w-]+)\)", _source(path)):
+            text = _source(docs / target if target else path)
+            slugs = {re.sub(r"[^\w\- ]", "", h).strip().lower().replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, flags=re.M)}
+            assert anchor in slugs, (path.name, target, anchor)
