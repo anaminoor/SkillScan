@@ -482,3 +482,13 @@ def test_the_readme_is_short_and_the_rest_is_in_docs():
             text = _source(docs / target if target else path)
             slugs = {re.sub(r"[^\w\- ]", "", h).strip().lower().replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, flags=re.M)}
             assert anchor in slugs, (path.name, target, anchor)
+
+
+
+def test_about_links_the_full_evaluation_on_github_in_a_new_tab():
+    about = _code(FRONTEND / "js" / "pages" / "about.js")
+    assert 'const EVAL_NOTES = "https://github.com/anaminoor/SkillScan/blob/main/docs/evaluation.md";' in about
+    assert (config.ROOT / "docs" / "evaluation.md").is_file()
+    link = about.split('el("a", { href: EVAL_NOTES', 1)[1].split("]),", 1)[0]
+    assert 'target: "_blank", rel: "noopener noreferrer"' in link
+    assert "\"The project's evaluation notes\"" in link and "(opens in a new tab)" in link

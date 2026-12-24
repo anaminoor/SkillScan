@@ -131,8 +131,10 @@ buttons to Scan and to the sample data.
    shows skeleton cards; an error says what to do.
 7. About: what the jobs are (samples), how scoring works (the weights, half
    credit, a worked example), the never-invent rule and the checks behind it,
-   privacy, and the evaluation results (the README's 4-row table; every method
-   is in docs/evaluation.md).
+   privacy, and the evaluation results (the README's 4-row table). Its LIMITS note
+   links "The project's evaluation notes" to docs/evaluation.md on GitHub, every
+   method measured, in a new tab (rel noopener noreferrer, and screen readers
+   hear "opens in a new tab").
 
 ## Components (unchanged from the single-page UI)
 - Match ring: SVG circle, filled to the score; >= 70 green, >= 45 amber, else red.

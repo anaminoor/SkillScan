@@ -12,6 +12,8 @@
     ["SkillScan now: + extended skills list, top 10 re-sorted by score", "0.916", "0.700", "0.902", "0.903", true],
   ];
   const BEST = ["0.916", "0.700", "0.902", "0.903"];
+  // Every method measured, on the public repo (opens in a new tab).
+  const EVAL_NOTES = "https://github.com/anaminoor/SkillScan/blob/main/docs/evaluation.md";
 
   function section(id, name, title, body) {
     return el("section", { class: "block about-block", "aria-labelledby": id, "data-reveal": "" },
@@ -115,10 +117,16 @@
         ]),
         el("div", { class: "notices" }, [el("div", { class: "notice-item" }, [
           tag("LIMITS"),
-          el("span", { class: "msg", text: "Small and synthetic: one resume can move a mean by about 0.08, so treat " +
-            "these as directional. The labels were drafted by an AI assistant and reviewed by hand, and partly count " +
-            "listed requirements, which favours skill-based methods. The skills list was extended from these same " +
-            "jobs, so the gain may be smaller on other postings. The project's evaluation notes list every method measured." }),
+          el("span", { class: "msg" }, [
+            "Small and synthetic: one resume can move a mean by about 0.08, so treat these as directional. The " +
+              "labels were drafted by an AI assistant and reviewed by hand, and partly count listed requirements, " +
+              "which favours skill-based methods. The skills list was extended from these same jobs, so the gain " +
+              "may be smaller on other postings. ",
+            el("a", { href: EVAL_NOTES, target: "_blank", rel: "noopener noreferrer" }, [
+              "The project's evaluation notes", el("span", { class: "sr-only", text: " (opens in a new tab)" }),
+            ]),
+            " list every method measured.",
+          ]),
         ])]),
       ]),
     ]));
