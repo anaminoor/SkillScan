@@ -13,6 +13,19 @@
 }
 .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .head-actions .btn { margin-top: 0; }
+/* Download PDF: the button, and under it a message with Retry when the PDF could not be made */
+.report-action { display: contents; } /* its button sits with the others; the message gets its own line */
+.report-btn[aria-busy="true"] { cursor: progress; opacity: 0.8; }
+.report-error {
+  order: 99; flex: 1 0 100%;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2);
+  color: var(--danger); font-family: var(--font-mono); font-size: var(--fs-small);
+}
+.report-error p { margin: 0; max-width: 46ch; }
+@media (min-width: 721px) { /* wide: the buttons stay at the right, the message under them */
+  .head-actions:has(.report-error:not(.hidden)), .report-error { justify-content: flex-end; }
+  .report-error p { text-align: right; }
+}
 .page .section-title { margin: var(--sp-6) 0 var(--sp-3); font-size: var(--fs-label); font-weight: 400; }
 
 /* prominent button: filled accent */

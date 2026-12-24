@@ -96,7 +96,7 @@ buttons to Scan and to the sample data.
    found, the top 3 gaps across jobs) and the ranked job
    cards with match rings (0-100), as a grid. A pasted job is pinned first,
    labelled [ YOUR JOB ]. A card is a link to its Job Detail. Buttons: Roadmap,
-   Download report, New scan.
+   Download PDF, New scan.
 4. Job Detail: back link to Results, and at the top a "Tailor my bullets ↓" button
    (hidden when no bullets match) that scrolls to the bullet rewriter and moves
    focus to its "Tailor my bullets" button, or to the panel once tailored; it
@@ -145,13 +145,37 @@ buttons to Scan and to the sample data.
   is untouched. When the server's daily cap is used up, the message says when
   tailoring is back, with no Retry button.
 
-## Download report
-A button on Results and Job Detail builds a Markdown file in the browser (Blob
-and a temporary object URL, revoked straight after) and downloads it as
-skillscan-report.md. Nothing is sent to the server. It holds: the date, live or
-sample, your skills, each job's score with matched, partial and missing skills,
-the bullet suggestions with your accept/reject choice, and the roadmap. It does
-not include the full resume text.
+## Download report (PDF)
+A "Download PDF" button on Results, Job Detail and Roadmap builds an A4 PDF in the
+browser and downloads it at once as SkillScan_Report_YYYY-MM-DD.pdf (local date):
+no print dialog, nothing sent to the server, nothing kept in browser storage. The
+PDF library (vendor/jspdf.umd.min.js, MIT) and its font (vendor/fonts/, DejaVu
+Sans cut to Latin, Greek, Cyrillic and common symbols) load only on the first
+click, so pages stay light. While it builds the button says "Preparing PDF..."
+(disabled, aria-busy); if it fails, a red message under it says so, with a Retry
+button.
+
+Print design: white page, dark text, real selectable text (never an image). The
+logo mark is drawn in vector at the top left with "SkillScan report"; accents are
+small and green (section rules, the score of a strong match; amber and red for
+weaker scores). Every page has a footer: the site link, the date, "Page n of N" and
+"Scores are guidance, not hiring decisions." The sample data's PDF says SAMPLE
+REPORT in the header of every page and in the title.
+
+Contents, in order:
+1. Summary: best match (job, company, score), jobs analysed, the top skill gaps
+   (as Roadmap ranks them) and the skills found, with skills still being learned.
+2. Top jobs: your pasted job (if any) and the 5 best ranked jobs. Each shows its
+   score and verdict, matched, partial (with why) and missing skills (with
+   importance), and a suggestion for each high-importance gap.
+3. Tailored bullets: only jobs whose bullets were tailored in this tab, each
+   original with its suggestion (and your accept/reject choice); otherwise one
+   line says none were tailored.
+4. Roadmap: the 10 missing skills most jobs need, with how many jobs, the
+   highest importance and a suggestion.
+The full resume text is never included. Long text wraps. A job's block never
+splits across pages when it fits on one; a heading is never left alone at the
+foot of a page.
 
 ## Motion
 

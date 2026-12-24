@@ -91,7 +91,7 @@
           "Progress messages and errors never contain its text.",
           "The result comes back only to you, and stays in this tab only: not in browser storage, gone on reload.",
           shell.providerNote("li"),
-          "The downloadable report is built in your browser. It leaves out your resume's full text.",
+          "The PDF report is built in your browser and downloaded straight to you: nothing is sent to the server for it. It leaves out your resume's full text.",
         ]),
       ]),
 

@@ -379,7 +379,7 @@
           el("li", { text: "Never written to disk or logged on the server." }),
           el("li", { text: "Results stay in this tab only: not in browser storage, gone on reload." }),
           el("li", { text: "No signup, no login, no analytics." }),
-          el("li", { text: "The report you download is made in your browser." }),
+          el("li", { text: "The PDF report you download is made in your browser." }),
           shell.providerNote("li"),
         ]),
         el("a", { class: "more", href: "#/about", text: "How scoring and privacy work →" }),

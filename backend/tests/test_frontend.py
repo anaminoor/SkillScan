@@ -284,3 +284,148 @@ def test_about_says_which_numbers_are_live_and_which_are_from_the_laptop():
     about = _code(FRONTEND / "js" / "pages" / "about.js")
     assert "Where the numbers come from" in about and "measured on the live site" in about
     assert "developer's laptop" in about
+
+
+# ---------- Download PDF (DESIGN.md, Download report) ----------
+
+VENDOR = FRONTEND / "vendor"
+PDF_HARNESS = r"""
+const fs = require("fs"), path = require("path"), vm = require("vm");
+const front = process.argv[1];
+const F = (p) => path.join(front, p);
+const { jsPDF } = require(F("vendor/jspdf.umd.min.js"));
+global.window = { SS: { el() {}, tag() {}, PASTED_JOB_ID: "pasted" } };
+for (const f of ["js/match.js", "js/report.js"]) vm.runInThisContext(fs.readFileSync(F(f), "utf8"), { filename: f });
+const fonts = { normal: fs.readFileSync(F("vendor/fonts/DejaVuSans.ttf")).toString("base64"),
+  bold: fs.readFileSync(F("vendor/fonts/DejaVuSans-Bold.ttf")).toString("base64") };
+const { state, out } = JSON.parse(fs.readFileSync(0, "utf8"));
+const doc = window.SS.makePdf(jsPDF, fonts, state, { now: new Date(2026, 0, 5) });
+fs.writeFileSync(out, Buffer.from(doc.output("arraybuffer")));
+console.log(JSON.stringify({ pages: doc.getNumberOfPages(), name: window.SS.reportFileName(new Date(2026, 0, 5)) }));
+"""
+
+
+def _pdf(state, tmp_path):
+    """The report as the browser builds it (same jsPDF, font and code, run in Node): its pages' text."""
+    import json
+    import subprocess
+
+    from pypdf import PdfReader
+
+    out = tmp_path / "report.pdf"
+    ran = subprocess.run(["node", "-e", PDF_HARNESS, str(FRONTEND)], input=json.dumps({"state": state, "out": str(out)}),
+                         capture_output=True, text=True, encoding="utf-8", timeout=120, check=True)
+    info = json.loads(ran.stdout)
+    reader = PdfReader(out)
+    assert len(reader.pages) == info["pages"]
+    assert reader.pages[0].mediabox.width == pytest.approx(595.28, abs=0.1)  # A4: 210 x 297 mm
+    assert reader.pages[0].mediabox.height == pytest.approx(841.89, abs=0.1)
+    return info, [p.extract_text() for p in reader.pages], reader
+
+
+def _mock():
+    import json
+    return json.loads((config.ROOT / "mock_data.json").read_text(encoding="utf-8"))
+
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="needs node to build the PDF")
+
+
+@needs_node
+def test_the_sample_pdf_has_every_section_a_footer_and_says_it_is_a_sample(tmp_path):
+    data = _mock()
+    info, pages, reader = _pdf({"data": data, "how": {"live": False, "jdSent": False}, "decisions": {}, "tailored": {}}, tmp_path)
+    assert info["name"] == "SkillScan_Report_2026-01-05.pdf"
+    text = "\n".join(pages)
+    for heading in ("Summary", "BEST MATCH", "JOBS ANALYSED", "TOP SKILL GAPS", "SKILLS FOUND", "Top 5 jobs",
+                    "Tailored bullets", "No bullets were tailored", "Roadmap: skills to learn"):
+        assert heading in text, heading
+    assert reader.metadata.title == "SkillScan sample report"
+    for n, page in enumerate(pages, 1):  # every page: marked as a sample, and the footer
+        assert "SAMPLE REPORT" in page
+        assert f"Page {n} of {len(pages)}" in page
+        assert "Scores are guidance, not hiring decisions." in page
+        assert "skillscan-os1h.onrender.com" in page and "2026-01-05" in page
+    ranked = sorted(data["matches"], key=lambda m: -m["score"])
+    assert all(m["title"] in text for m in ranked[:5]) and ranked[5]["title"] not in text.split("Roadmap")[0]
+    assert "To close the important gaps" in text and "Move one project's database from SQLite to PostgreSQL." in text
+    # Never the resume itself: its name and headings are not copied.
+    assert "ALEX MORGAN" not in text and "Computer Science undergraduate" not in text
+
+
+@needs_node
+def test_the_pdf_shows_accents_arrows_and_tailored_bullets_and_wraps_long_text(tmp_path):
+    data = _mock()
+    job = data["matches"][1]
+    job["title"] = "Ingénieur données → Plateforme (Zürich, Łódź, São Paulo) " * 3
+    job["company"] = "Société Ünïcode"
+    data["resume_skills"] += ["Анализ данных", "Μηχανική μάθηση", "naïve Bayes"]
+    tailored = [{"original": "Built a classifier for José Müller’s lab", "suggested": "Trained a classifier → José Müller’s lab",
+                 "status": "tailored", "reason": "r"},
+                {"original": "Analysed sales data", "suggested": "Analysed sales data", "status": "relevant", "reason": "Already relevant."}]
+    state = {"data": data, "how": {"live": True, "jdSent": False}, "decisions": {f"{job['job_id']}:0": "accepted"},
+             "tailored": {job["job_id"]: tailored}}
+    _, pages, reader = _pdf(state, tmp_path)
+    text = " ".join(" ".join(pages).split())
+    for word in ("Ingénieur données → Plateforme", "Zürich, Łódź, São Paulo", "Société Ünïcode", "Анализ данных",
+                 "Μηχανική μάθηση", "naïve Bayes", "José Müller’s lab", "Trained a classifier → José Müller’s lab"):
+        assert word in text, word
+    assert "SAMPLE REPORT" not in text and reader.metadata.title == "SkillScan report"
+    bullets = text.split("Tailored bullets")[1].split("Roadmap")[0]
+    assert "ORIGINAL Built a classifier" in bullets and "SUGGESTED" in bullets and "you accepted it" in bullets
+    assert "RELEVANT Analysed sales data" in bullets
+    # Only the tailored job has a bullets block; the scan's own untailored bullets are left out.
+    assert all(m["bullets"][0]["original"] not in bullets for m in data["matches"] if m is not job and m["bullets"])
+
+
+@needs_node
+def test_a_job_taller_than_a_page_flows_on_and_short_jobs_never_split(tmp_path):
+    data = _mock()
+    data["matches"][0]["partial_skills"] = [{"skill": f"Skill {i}", "basis": "related", "via": "Python"} for i in range(400)]
+    _, pages, _ = _pdf({"data": data, "how": {"live": True, "jdSent": False}, "decisions": {}, "tailored": {}}, tmp_path)
+    assert len(pages) >= 3 and "Skill 399 (via Python)" in "".join(pages)
+    for m in data["matches"][1:5]:  # each other job's block is whole on one page
+        homes = [i for i, p in enumerate(pages) if m["title"] in p]
+        assert homes and all(m["company"] in pages[i] and "MISSING" in pages[i] for i in homes[:1]), m["title"]
+
+
+def test_the_pdf_library_and_font_are_vendored_with_their_licences():
+    lib = _source(VENDOR / "jspdf.umd.min.js")
+    assert "jsPDF - PDF Document creation from JavaScript" in lib[:400] and "Version 4.2.1" in lib[:400]
+    assert "Permission is hereby granted, free of charge" in _source(VENDOR / "LICENSE-jsPDF.txt")
+    assert "Bitstream Vera" in _source(VENDOR / "fonts" / "LICENSE-DejaVu.txt")
+    for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+        assert (VENDOR / "fonts" / name).stat().st_size < 250_000  # cut down from about 750 KB
+    readme = _source(config.ROOT / "README.md")
+    assert "jsPDF 4.2.1 (MIT)" in readme and "DejaVu Sans" in readme
+
+
+def test_the_pdf_library_loads_only_on_click_and_sends_nothing():
+    html = _source(FRONTEND / "index.html")
+    assert "jspdf" not in html.lower()  # not loaded with the page
+    report = _code(FRONTEND / "js" / "report.js")
+    assert 'const LIB_SRC = "vendor/jspdf.umd.min.js";' in report
+    assert '"vendor/fonts/DejaVuSans.ttf"' in report and '"vendor/fonts/DejaVuSans-Bold.ttf"' in report
+    # Its only requests are those static files: nothing goes to the API, by any means.
+    assert re.findall(r"\bfetch\(([^)]*)\)", report) == ["src"]
+    assert not re.search(r"XMLHttpRequest|sendBeacon|WebSocket|/api/|\bapi\.", report)
+    assert "doc.output(\"blob\")" in report and "URL.revokeObjectURL" in report and ".print(" not in report
+    assert "SkillScan_Report_${localDate(now || new Date())}.pdf" in report
+
+
+def test_the_download_button_says_it_is_working_and_offers_retry():
+    report = _code(FRONTEND / "js" / "report.js")
+    assert 'const TEXT = "Download PDF";' in report and 'button.textContent = "Preparing PDF...";' in report
+    assert 'role: "alert"' in report and 'text: "Retry", onclick: run' in report
+    assert "button.disabled = true" in report and 'setAttribute("aria-busy", "true")' in report
+    for page in ("results.js", "job.js", "roadmap.js"):
+        assert "reportButton(state)" in _code(FRONTEND / "js" / "pages" / page)
+
+
+def test_the_markdown_report_is_gone():
+    for path in SCRIPTS:
+        code = _source(path)
+        assert "skillscan-report.md" not in code and "text/markdown" not in code, path.name
+    for doc in ("README.md", "DESIGN.md"):
+        assert "Markdown" not in _source(config.ROOT / doc), doc
+    assert "The PDF report is built in your browser" in _code(FRONTEND / "js" / "pages" / "about.js")

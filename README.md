@@ -28,7 +28,7 @@ no API key; the header badge says LIVE or MOCK DATA.
 
 The site is one HTML page with a hash router: Home, Scan, Results, Job Detail,
 Roadmap, Jobs and About (see `DESIGN.md`). Results stay in the open tab only,
-never in browser storage, and "Download report" builds a Markdown file in the
+never in browser storage, and "Download PDF" builds the report as a PDF in the
 browser.
 
 - [x] Phase 1: project scaffold (FastAPI app, config, tests)
@@ -62,7 +62,10 @@ browser.
   then by importance.
 - **Jobs**: browse the whole job index with search, location and skill filters and sorting;
   jobs from your scan show their score.
-- **Download report**: a Markdown summary of the scan, made in your browser (no resume text).
+- **Download PDF**: an A4 report of the scan, made in your browser and saved as
+  `SkillScan_Report_YYYY-MM-DD.pdf`: a summary, the top 5 jobs with their gaps and how to close
+  them, the bullets you tailored, and the roadmap. Nothing is sent to the server and the full
+  resume text is left out. The PDF library loads only when you press the button.
 - **Phone-sized screens**: every page fits a 420px-wide screen, with a menu button for the
   navigation.
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
@@ -86,7 +89,9 @@ on your resume. They never invent experience.
 - Python, FastAPI
 - all-MiniLM-L6-v2 embeddings, run with ONNX Runtime (no torch at run time), and ChromaDB (vector store)
 - An LLM for bullet suggestions (and, in `seed_jobs.py`, job skills): Groq (`openai/gpt-oss-120b`) by default, or the Claude or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key. Scans use the skills taxonomy instead.
-- Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
+- Plain HTML/CSS/JS with Chart.js and, for the PDF report, jsPDF 4.2.1 (MIT) with the
+  DejaVu Sans font (cut to Latin, Greek, Cyrillic and common symbols), all vendored in
+  `frontend/vendor/` with their licences
 
 ## Setup (Windows)
 
