@@ -58,13 +58,19 @@ def test_ambient_variables_are_used_when_the_env_file_does_not_set_them(tmp_path
     assert gemini_key_seen(tmp_path, ambient="from-environment") == "from-environment"
 
 
-def test_the_docker_image_never_gets_a_key_file_and_uses_cpu_torch():
+def test_the_docker_image_never_gets_a_key_file_and_has_no_torch():
     dockerfile = (config.ROOT / "Dockerfile").read_text(encoding="utf-8")
     ignored = (config.ROOT / ".dockerignore").read_text(encoding="utf-8").split()
     assert ".env" in ignored and ".env.*" in ignored
     copies = [line for line in dockerfile.splitlines() if line.startswith(("COPY", "ADD"))]
     assert copies and not any(".env" in line or line.split()[1] == "." for line in copies)
     assert "test ! -e .env" in dockerfile  # the build fails if one got in anyway
-    assert "download.pytorch.org/whl/cpu" in dockerfile and "--skills-from" in dockerfile
-    assert "HF_HUB_OFFLINE=1" in dockerfile and "USER app" in dockerfile
+    assert "--skills-from" in dockerfile and "USER app" in dockerfile
+    # torch (CPU-only) exists only in the stage that exports the ONNX model; the image gets the
+    # model files from it, never its packages.
+    stages = dockerfile.split("\nFROM ")
+    export, final = stages[1], stages[-1]
+    assert "AS export" in export and "download.pytorch.org/whl/cpu" in export and "export_onnx.py" in export
+    assert "torch" not in final.replace("no torch", "") and "COPY --from=export" in final
+    assert "COPY --from=deps /opt/venv" in final and "requirements-export" not in final
 

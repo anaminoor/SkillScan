@@ -27,7 +27,7 @@ class ModelMissing(RuntimeError):
 
 
 class OnnxEmbedder:
-    def __init__(self, folder: str | Path, name: str):
+    def __init__(self, folder: str | Path, name: str, threads: int = 0):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
@@ -52,6 +52,9 @@ class OnnxEmbedder:
         options = ort.SessionOptions()
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         options.log_severity_level = 3  # warnings and up only; ORT logs no inputs either way
+        if threads:
+            options.intra_op_num_threads = threads
+            options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"])
         self.inputs = {i.name for i in self.session.get_inputs()}
 

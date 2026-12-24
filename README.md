@@ -32,7 +32,8 @@ browser.
 - [x] Multi-page site: Home, Scan, Results, Job Detail, Roadmap, Jobs (GET /api/jobs), About, 404; downloadable report
 - [x] Signature animations: boot intro, live scan radar on the real progress events, score reveal, page transitions, card tilt
 - [x] Fast scans: no LLM call in a scan; bullets are tailored per job on request (`POST /api/rewrite`)
-- [x] Deployment prep: Dockerfile (CPU-only torch, model and index built in), rate limits behind a proxy, a daily rewrite cap, memory measured, hosts compared (see [Deployment](#deployment))
+- [x] Deployment prep: Dockerfile (model and index built in), rate limits behind a proxy, a daily rewrite cap, memory measured, hosts compared (see [Deployment](#deployment))
+- [x] Small memory: embeddings run on ONNX Runtime, not torch: about 245 MB at peak instead of 590 MB ([Memory](#memory))
 - [ ] Deployment
 
 ## Features
@@ -71,7 +72,7 @@ on your resume. They never invent experience.
 ## Tech stack
 
 - Python, FastAPI
-- sentence-transformers (embeddings) and ChromaDB (vector store)
+- all-MiniLM-L6-v2 embeddings, run with ONNX Runtime (no torch at run time), and ChromaDB (vector store)
 - An LLM for bullet suggestions (and, in `seed_jobs.py`, job skills): Groq (`openai/gpt-oss-120b`) by default, or the Claude or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key. Scans use the skills taxonomy instead.
 - Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
 
@@ -85,6 +86,22 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
+
+Then build the embedding model once. This step alone needs torch, so it has its own
+requirements file; the app never imports them:
+
+```powershell
+pip install --index-url https://download.pytorch.org/whl/cpu torch
+pip install -r requirements-export.txt
+python backend/scripts/export_onnx.py
+```
+
+It downloads `sentence-transformers/all-MiniLM-L6-v2` (or uses the Hugging Face cache),
+exports its transformer to `models/all-MiniLM-L6-v2-onnx/model.onnx` (86 MB, gitignored)
+with the model's own `tokenizer.json`, and checks a few texts against the original, failing
+if any cosine is below 0.99999. `backend/embedder.py` then does what sentence-transformers
+did: the same tokenizer, cut at 256 tokens, mean pooling over the real tokens, L2
+normalisation. You can uninstall torch afterwards.
 
 Open `.env` and pick an LLM provider with `LLM_PROVIDER`. Only the provider named there
 is ever called; the code for the others stays unused.
@@ -110,8 +127,8 @@ Open http://127.0.0.1:8000 and upload a resume, or click "Try sample data" (no k
 
 At startup the server opens the job index and loads the embedding model, so the
 first analysis does not wait for them. It logs how long that took, for example
-`startup took 37.0s: loaded the embedding model and a job index of 46 jobs`
-(most of it reading the model from disk the first time).
+`startup took 4.8s: loaded the embedding model and a job index of 46 jobs` (4-11 s to ready on
+this machine; 17-42 s with torch).
 
 Run the tests with `pytest`. They use the `mock` provider only, so no key or network is needed.
 
@@ -125,7 +142,7 @@ python backend/scripts/seed_jobs.py
 python backend/scripts/try_retriever.py path\to\resume.pdf
 ```
 
-The first run downloads the embedding model (`all-MiniLM-L6-v2`). Retrieval runs
+It needs the exported embedding model (see [Setup](#setup-windows)). Retrieval runs
 on your machine and makes no LLM call.
 
 Seeding also extracts each job's required skills, with an importance of high,
@@ -170,7 +187,7 @@ prints the resume text.
 ## Evaluation
 
 `eval/` measures how well retrieval ranks the 46 jobs against 12 labeled resumes.
-It runs offline (no API key, no network); it needs the job index and the cached
+It runs offline (no API key, no network); it needs the job index and the exported
 embedding model.
 
 ```powershell
@@ -272,9 +289,10 @@ relevant bullets as written (`"status": "original"`), each with the skills named
 project's heading (`project_skills`), ready for `POST /api/rewrite`. Missing skills come with
 a generic tip. `notices` is kept for clients and is empty for a scan.
 
-Over 5 runs of the fictional `eval/resumes/ml_student.txt` through the API (December 2026,
-this machine, embedding model already loaded), a scan took 0.76 s median (0.75-0.92 s),
-almost all of it the local embedding model. With the LLM in the scan it took 13.5 s.
+Over 7 runs of the fictional `eval/resumes/ml_student.txt` through the API (December 2026,
+this machine, embedding model already loaded), a scan took 0.15-0.17 s median with ONNX
+Runtime (0.21 s with torch; see [Memory](#memory)). With the LLM in the scan, as it once
+was, it took 13.5 s.
 
 Send `Accept: text/event-stream` to get progress as server-sent events while it
 runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."), then one
@@ -446,18 +464,44 @@ Prepared but not deployed yet.
 
 ### Memory
 
-Measured on this Windows 11 machine (Python 3.13, torch 2.15 CPU, one uvicorn process),
-reading the server process's working set every 20 ms:
+Measured on this Windows 11 laptop (Python 3.13, one uvicorn process), reading the server
+process's working set every 20 ms. "Before" is sentence-transformers on torch 2.15 (CPU);
+"after" is ONNX Runtime 1.32. The two versions were run alternately, three times each for
+the normal scans and twice for the largest ones, to share the machine's ups and downs:
 
-| Moment | Resident memory |
-|---|---|
-| After startup (index opened, embedding model loaded; 26 s to ready) | 555 MB |
-| Peak over 7 scans of the fictional resume (5 plain, 2 with a pasted job) | 588 MB |
+| Moment | Before (torch) | After (ONNX Runtime) |
+|---|---|---|
+| Startup to ready (index opened, model loaded) | 17-42 s | 4-11 s |
+| Memory after startup | 555 MB | 227 MB (256 MB at its peak while loading) |
+| Peak over 7 scans of the fictional resume (5 plain, 2 with a pasted job) | 586-589 MB | **244-245 MB** |
+| Peak over 7 of the largest scans (a 40,000-character resume, cut to the 30,000 read, and a 16,000-character job) | 673-675 MB | **299 MB** |
+| Scan time, median of 7 (fictional resume) | 0.21 s | 0.15-0.17 s |
+| Scan time, median of 7 (largest) | 3.7-3.8 s | 3.3 s |
 
-Windows also reports 1.25-1.4 GB of committed (reserved) memory, most of it never touched.
-A scan adds only about 33 MB; the rest is torch and the model. Docker is not installed here,
-so the Linux image is not measured yet. Expect the same order: plan for **1 GB**. A 512 MB
-instance is below the measured peak.
+The laptop (on battery, Balanced power plan) slowed down for minutes at a time during these
+runs, and then both versions took several times longer. The startup times include every
+run. The scan times leave out the runs made in those spells: one per version of the
+normal scans (0.8 s before, 1.7 s after), and one ONNX run of the largest (median 5.7 s,
+with one scan of 25 s).
+
+The embeddings are the same as before. Texts embedded both ways: the 86 that building the
+index and running the eval embed, plus the 46 jobs, the 12 eval resumes and 10 edge cases
+(empty, accented and Chinese text, 3,000 characters with no spaces, 600 words, cut at 256
+tokens). The token
+ids matched exactly, the lowest cosine similarity was 0.99999988 and the largest difference
+in any component 2.0e-7. Rebuilt with the ONNX model, the index gives the eval identical
+results to `eval/results/taxonomy_jobs.json`, for every metric of every resume, with all
+cores or with one thread.
+
+ONNX Runtime keeps a memory pool as large as its largest batch, so `embedder.py` embeds 8
+texts at a time: a batch of 32 long texts peaked near 1 GB, while 8 stays under 340 MB.
+Turning the pool off saved little more and made long scans 8 times slower. Linux reports
+memory a little differently and Docker is not installed here, so the image is not measured
+yet. Plan on 512 MB, not less.
+
+`EMBEDDING_THREADS` sets the threads ONNX Runtime may use (0, the default, means one per
+core). On a host with a fraction of a CPU, set it to 1: a container sees all the host's
+cores, not its share of them, and extra threads only wait for one another.
 
 ### Docker
 
@@ -466,15 +510,18 @@ docker build -t skillscan .
 docker run -p 8000:8000 -e LLM_PROVIDER=groq -e GROQ_API_KEY=<your key> skillscan
 ```
 
-The `Dockerfile` installs CPU-only torch from PyTorch's CPU index first and pins it, so
-sentence-transformers cannot pull the CUDA build. The build then downloads the embedding
-model and builds the job index from the skills saved in `backend/data/indexed_skills.json`
-(`seed_jobs.py --skills-from`: no LLM and no key), so the container starts with
-everything local and runs with `HF_HUB_OFFLINE=1`. `.env` is never copied:
-`.dockerignore` leaves it out, and the build fails if one is present. Keys come from the
-host's environment at run time. It runs as a non-root user, listens on `PORT` (8000 by
-default) and has a health check on `/api/health`. **It has not been built or run yet**:
-Docker is not available on this machine.
+The `Dockerfile` has three stages. The first installs CPU-only torch (from PyTorch's CPU
+index) and `requirements-export.txt`, downloads the model and runs
+`backend/scripts/export_onnx.py`, which checks the ONNX model against torch. The second
+installs `requirements.txt`, and fails if torch or sentence-transformers got in. The final
+image takes the virtual environment from the second and only the model files from the
+first, so it has no torch. It then builds the job index from the skills saved in
+`backend/data/indexed_skills.json` (`seed_jobs.py --skills-from`: no LLM and no key), so
+the container starts with everything local and never reaches the network for the model.
+`.env` is never copied: `.dockerignore` leaves it out, and the build fails if one is
+present. Keys come from the host's environment at run time. It runs as a non-root user,
+listens on `PORT` (8000 by default) and has a health check on `/api/health`. **It has not
+been built or run yet**: Docker is not available on this machine.
 
 After changing `backend/data/jobs.json`, re-seed, then save the skills again with
 `python backend/scripts/seed_jobs.py --export-skills backend/data/indexed_skills.json`.
@@ -482,22 +529,31 @@ A test fails until the file matches the jobs.
 
 ### Hosts
 
-Compared in December 2026 against the measured ~600 MB (limits change; check before choosing):
+Free tiers with about 512 MB, checked against each host's own pricing and docs pages on
+24 December 2026 (limits change; check again before choosing). The app's own startup,
+4-11 s here on 12 cores, comes on top of each host's wake-up time, and on a tenth of a
+CPU it is likely to be several times longer; that is not measured.
 
-| Host | Memory | Sleeps when idle? | Cost | Fit |
-|---|---|---|---|---|
-| Google Cloud Run | Set per instance, 512 MiB to 32 GiB | Scales to zero with no minimum instances; the next request waits for a cold start (20-40 s here: torch and the model load) | Free tier each month: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests, billed only while handling requests. Needs a billing account | **Fits, and free at demo traffic.** At 1 GiB that is 100 busy hours a month, and a scan takes about 1 s |
-| Hugging Face Spaces (CPU basic) | 16 GB, 2 vCPU, 50 GB disk that is not kept | Yes, after a period without visits (48 h, says the `huggingface_hub` documentation) | The hardware is free, but its docs now say Docker Spaces need a paid plan: PRO, $9 a month | Fits easily, but not free for a Docker app |
-| Fly.io | 1 GB on shared-cpu-1x | Optional auto-stop; a stopped machine bills only its disk | $6.70 a month running all the time (Ashburn) | Fits; cheap if it may sleep |
-| Railway (Hobby) | Pay per use, about $10 per GB a month | No: Hobby services run all the time | $5 a month, with $5 of usage included | Fits, about $10 a month at 1 GB |
-| Render (free) | 512 MB, a fraction of a CPU | Yes, after 15 minutes; about a minute to wake | Free; $7 a month for 512 MB always on | Too small |
-| Koyeb (free) | 512 MB, 0.1 vCPU | Yes, after an hour | Free, one instance, card needed | Too small |
+| Host (free tier) | Memory and CPU | Card needed? | Sleeps after | First visit after sleep | Other limits | Fit |
+|---|---|---|---|---|---|---|
+| Render (Free web service) | 512 MB, 0.1 CPU | Not for the free service, as far as the docs say (a payment method matters only for going over the free bandwidth) | 15 minutes with no incoming traffic | About a minute (a loading page shows) | 750 instance hours a month; may be restarted at any time; files on disk are lost on spin-down | **Fits (peak ~300 MB).** No card; slow first visit |
+| Koyeb (Free instance) | 512 MB, 0.1 vCPU, 2 GB disk | Yes: a card, checked with a $29 hold that is then released | 1 hour with no traffic; cannot be changed | Not given for the free instance; 1-5 s for "deep sleep" in general, plus the app's startup | One free service per organization, in Frankfurt or Washington, D.C. | **Fits.** Stays up longest, but needs a card |
+| Railway (Free plan) | Up to 1 vCPU and 0.5 GB per service | No | 5-10 minutes without *outgoing* traffic | Not stated | $5 of usage a month; services stop when it runs out; no custom domain | **Fits, tightly** (299 MB peak of 512) |
+| Fly.io (Free plan) | Machine size not stated for the free plan; the smallest preset is 256 MB | $1 of credit with no card, for 7 days; $5 a month once a card is added | Configurable auto-stop; with the no-card credit, every machine stops after 5 minutes of running | Not stated | Up to 3 machines; past the $5 the whole month is billed | Fits with a card, at 512 MB |
+| Google Cloud Run | Set per instance (512 MiB or more) | Yes: the free tier needs a billing account | Scales to zero when idle (no minimum instances) | Not stated: the app's own startup, about 4 s here | Each month 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests free | Fits; needs a billing account |
+| Northflank (Sandbox) | Not stated on the pricing page ("Limited") | Yes: "a valid payment method is required" | Never: always on | No sleep | 2 services, 2 jobs, 1 database; up to $20 of resources a month; not for production | Unknown memory; card needed |
+| Hugging Face Spaces (CPU basic) | 16 GB, 2 vCPU | Docker Spaces now need PRO, $9 a month | After an unstated time without visits | Not stated | Disk is not kept | Not free for a Docker app |
 
-The pick for a demo is Cloud Run at 1 GiB with no minimum instances: free at this traffic,
-and its only cost is the cold start after an idle spell. Fly.io is the cheap choice
-without cold starts, if a machine is left running. On any host, set `TRUSTED_PROXY_HOPS`
-or `CLIENT_IP_HEADER` (see [API](#api)) to how its proxy passes the client address, and
-keep one instance, since the rate limits and the daily cap live in the process.
+The pick for a free demo with no card is **Render**: the measured peak (245 MB for normal
+scans, about 300 MB for the largest) leaves room in 512 MB, and the cost is about a minute
+on the first visit after 15 idle minutes. **Koyeb** stays awake for an hour after each visit,
+which suits a demo shown in one sitting, but needs a card. On both, set
+`EMBEDDING_THREADS=1`. With 0.1 CPU a scan is several times slower than here, and the
+largest one (3.3 s here) could pass `ANALYZE_DEADLINE_SECONDS` (30 s). Measure it after
+deploying, and raise the deadline or lower the resume limit if needed. On any host, set
+`TRUSTED_PROXY_HOPS` or `CLIENT_IP_HEADER` (see [API](#api)) to how its proxy passes the
+client address, and keep one instance, since the rate limits and the daily cap live in the
+process.
 
 ## Privacy
 

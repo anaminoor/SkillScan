@@ -63,7 +63,7 @@ def chunk_text(text: str, limit: int = CHUNK_CHARS) -> list[str]:
 def _load_model(name: str):
     from backend.embedder import OnnxEmbedder  # onnxruntime: loaded only when needed
 
-    return OnnxEmbedder(config.EMBEDDING_MODEL_DIR, name)
+    return OnnxEmbedder(config.EMBEDDING_MODEL_DIR, name, threads=config.EMBEDDING_THREADS)
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:

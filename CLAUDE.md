@@ -6,7 +6,8 @@ and tailored bullet suggestions.
 
 ## Stack
 - Backend: Python, FastAPI
-- Embeddings: sentence-transformers; vector store: ChromaDB
+- Embeddings: all-MiniLM-L6-v2 on ONNX Runtime (backend/embedder.py; no torch at
+  run time, model exported by backend/scripts/export_onnx.py); vector store: ChromaDB
 - LLM: Groq (main), Claude API or Gemini API, behind backend/llm.py (LLM_PROVIDER
   in .env; "mock" provider for tests and demo with no key)
 - Frontend: custom dark "Terminal Radar" UI (see DESIGN.md)
@@ -49,8 +50,8 @@ and tailored bullet suggestions.
   ranking agreement between retriever output and the labels.
 
 ## Deployment
-- Before deploying, measure the memory footprint (sentence-transformers and
-  torch are heavy) and confirm it fits the target host.
+- Before deploying, measure the memory footprint (about 245 MB peak with ONNX
+  Runtime on Windows; torch was 590 MB) and confirm it fits the target host.
 
 ## Git
 - Never add Co-Authored-By, Claude-Session or "Generated with Claude" lines to

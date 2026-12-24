@@ -1,0 +1,11 @@
+# Only for backend/scripts/export_onnx.py, which turns the embedding model into ONNX once.
+# The app itself never imports these. Install CPU-only torch first to skip the CUDA build:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+#   pip install -r requirements-export.txt
+torch>=2.2
+transformers>=4.40
+onnx>=1.16
+onnxruntime>=1.17
+tokenizers>=0.15
+numpy>=1.26
+huggingface_hub>=0.23

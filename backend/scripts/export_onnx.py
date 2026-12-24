@@ -33,7 +33,7 @@ CHECK_TEXTS = [
 ]
 
 
-def reference(texts, folder):
+def reference(texts):
     """Embeddings the old way: sentence-transformers if installed, else the same steps in torch."""
     try:
         from sentence_transformers import SentenceTransformer
@@ -95,7 +95,7 @@ def check(out: Path, tolerance: float) -> float:
     from backend.embedder import OnnxEmbedder
 
     new = OnnxEmbedder(out, NAME).encode(CHECK_TEXTS)
-    old = np.asarray(reference(CHECK_TEXTS, out))
+    old = np.asarray(reference(CHECK_TEXTS))
     worst = float(np.min(np.sum(new * old, axis=1)))
     if worst < 1 - tolerance:
         raise SystemExit(f"ONNX embeddings differ: lowest cosine {worst:.7f} (tolerance {tolerance})")

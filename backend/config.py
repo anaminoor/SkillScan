@@ -53,6 +53,9 @@ GROQ_TPM = int(_number("GROQ_TPM", 8000))
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 # Analyses one client IP may start per minute; 0 turns the limit off.
 RATE_LIMIT_PER_MINUTE = int(_number("RATE_LIMIT_PER_MINUTE", 5))
+# Threads ONNX Runtime may use to embed; 0 = its default (one per core it sees). Set 1 on hosts
+# with a fraction of a CPU: a container sees the host's cores, not its share of them.
+EMBEDDING_THREADS = max(0, int(_number("EMBEDDING_THREADS", 0)))
 # Seconds one analysis may take (it makes no LLM call) before it gives up with an error.
 ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 30)
 # Bullet rewrites (POST /api/rewrite, one job each) one client IP may ask for per minute; 0 = no limit.
