@@ -1,0 +1,14 @@
+# Never in the image: secrets, local state, and what the app does not need to run.
+.env
+.env.*
+**/.env
+.git
+.venv
+venv
+chroma_db
+**/__pycache__
+**/*.pyc
+.pytest_cache
+backend/tests
+eval
+docs

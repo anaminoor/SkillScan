@@ -1,0 +1,215 @@
+{
+ "source": "eval/resumes/ml_student.txt (a fictional resume)",
+ "provider": "Groq",
+ "model": "openai/gpt-oss-120b",
+ "reasoning_effort": "medium",
+ "made": "24 December 2026",
+ "jobs": {
+  "j_001": {
+   "title": "ML Engineer Intern",
+   "bullets": [
+    {
+     "original": "Built an image classifier using PyTorch to sort leaf photos into 5 disease classes",
+     "suggested": "Built a PyTorch image classifier to sort leaf photos into 5 disease classes",
+     "reason": "Reworded for a job that asks for PyTorch.",
+     "project_skills": [
+      "PyTorch"
+     ]
+    },
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and Pandas and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python, Pandas.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    },
+    {
+     "original": "Used data augmentation to improve accuracy on a small dataset",
+     "suggested": "Used data augmentation with PyTorch to improve accuracy on a small dataset",
+     "reason": "Reworded for a job that asks for PyTorch.",
+     "project_skills": [
+      "PyTorch"
+     ]
+    }
+   ]
+  },
+  "j_026": {
+   "title": "Vue Developer Intern",
+   "bullets": [
+    {
+     "original": "Created a task management website for students with deadlines and filters",
+     "suggested": "Built an HTML/CSS/JavaScript task management website for students with deadlines and filters",
+     "reason": "Reworded for a job that asks for JavaScript, HTML, CSS.",
+     "project_skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+     ]
+    }
+   ]
+  },
+  "j_046": {
+   "title": "Software Engineering Intern",
+   "bullets": [
+    {
+     "original": "Created a task management website for students with deadlines and filters",
+     "suggested": "Built a JavaScript task management website for students with deadlines and filters",
+     "reason": "Reworded for a job that asks for JavaScript.",
+     "project_skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+     ]
+    },
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_016": {
+   "title": "Django Web Developer",
+   "bullets": [
+    {
+     "original": "Created a task management website for students with deadlines and filters",
+     "suggested": "Built an HTML/CSS/JavaScript task management website for students with deadlines and filters",
+     "reason": "Reworded for a job that asks for HTML, CSS, JavaScript.",
+     "project_skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+     ]
+    },
+    {
+     "original": "Helped a team of three plan and track weekly milestones",
+     "suggested": "Helped a team plan and track weekly milestones",
+     "reason": "Reworded for this job.",
+     "project_skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+     ]
+    },
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_015": {
+   "title": "Backend Developer (Python)",
+   "bullets": [
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_008": {
+   "title": "Data Analyst",
+   "bullets": [
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and Pandas and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python, Pandas.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_023": {
+   "title": "Full-Stack Developer",
+   "bullets": [
+    {
+     "original": "Created a task management website for students with deadlines and filters",
+     "suggested": "Built a task management website for students with deadlines and filters using CSS and JavaScript",
+     "reason": "Reworded for a job that asks for CSS, JavaScript.",
+     "project_skills": [
+      "HTML",
+      "CSS",
+      "JavaScript"
+     ]
+    },
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_002": {
+   "title": "Machine Learning Engineer",
+   "bullets": [
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_007": {
+   "title": "Data Scientist",
+   "bullets": [
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and Pandas and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python, Pandas.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  },
+  "j_011": {
+   "title": "Data Engineer",
+   "bullets": [
+    {
+     "original": "Analyzed a public sales dataset and presented findings as charts",
+     "suggested": "Analyzed a public sales dataset with Python and presented findings as charts",
+     "reason": "Reworded for a job that asks for Python.",
+     "project_skills": [
+      "Data analysis",
+      "Python",
+      "Pandas"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -180,7 +180,7 @@ def test_requests_and_tokens_are_metered(groq):
     with llm.metering(totals):
         llm.generate_json(PROMPT, Profile)
         llm.generate_json(PROMPT, Profile)
-    assert totals == {"requests": 2, "prompt_tokens": 600, "completion_tokens": 100}
+    assert totals == {"sent": 2, "requests": 2, "prompt_tokens": 600, "completion_tokens": 100}
 
 
 def test_the_token_limit_comes_from_groq_once_it_says(groq):
@@ -269,3 +269,12 @@ def test_under_groqs_limit_a_long_resume_is_cut_to_fit_one_request(groq):
     parser.extract_profile("Python " * 10_000)
     sent = groq.payloads[0]["messages"][1]["content"]
     assert len(sent) <= len(parser._PROMPT) + cut
+
+
+def test_a_refused_request_counts_as_sent_but_not_answered(groq):
+    """The daily rewrite cap counts what was sent: Groq counts a refused request too."""
+    groq.replies = [refused(400, "bad request")]
+    totals: dict = {}
+    with llm.metering(totals), pytest.raises(llm.LLMError):
+        llm.generate_json(PROMPT, Profile)
+    assert totals["sent"] == 1 and totals["requests"] == 0

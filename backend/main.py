@@ -34,7 +34,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from backend import config, llm, parser, pipeline, retriever, rewriter
-from backend.ratelimit import RateLimiter
+from backend.clientip import client_ip
+from backend.ratelimit import DailyCap, RateLimiter
 from backend.schemas import RewriteRequest
 from backend.uploads import UploadError, read_form
 
@@ -111,6 +112,7 @@ def create_app() -> FastAPI:
                            allow_headers=["Content-Type", "Accept"])
     app.state.limiter = RateLimiter(config.RATE_LIMIT_PER_MINUTE)
     app.state.rewrite_limiter = RateLimiter(config.RATE_LIMIT_REWRITES_PER_MINUTE)
+    app.state.rewrite_cap = DailyCap(config.REWRITES_PER_DAY)
 
     @app.middleware("http")
     async def revalidate_frontend(request: Request, call_next):
@@ -152,7 +154,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/analyze")
     async def analyze(request: Request):
-        wait = request.app.state.limiter.check(request.client.host if request.client else "unknown")
+        wait = request.app.state.limiter.check(client_ip(request))
         if wait:
             seconds = max(1, math.ceil(wait))
             return error(429, "rate_limited", f"Too many analyses from your address. Try again in {seconds} seconds.",
@@ -194,7 +196,7 @@ def create_app() -> FastAPI:
 
     @app.post("/api/rewrite")
     async def rewrite(request: Request):
-        wait = request.app.state.rewrite_limiter.check(request.client.host if request.client else "unknown")
+        wait = request.app.state.rewrite_limiter.check(client_ip(request))
         if wait:
             seconds = max(1, math.ceil(wait))
             return error(429, "rate_limited", f"Too many rewrites from your address. Try again in {seconds} seconds.",
@@ -212,6 +214,16 @@ def create_app() -> FastAPI:
             return error(422, "bad_request", f"The request is not valid ({', '.join(fields)}).")
 
         who = llm.provider_label() or "The AI"
+        cap = request.app.state.rewrite_cap
+        until_reset = cap.take()
+        if until_reset:
+            log.info("rewrite refused: the daily cap of %d is reached", cap.limit)
+            hours = max(1, math.ceil(until_reset / 3600))
+            return error(429, "daily_cap",
+                         f"Today's AI rewrites are used up: this server allows {cap.limit} a day, to stay within "
+                         f"{who}'s free limit. Scanning still works. Tailoring is back in about {hours} "
+                         f"{'hour' if hours == 1 else 'hours'} (at 00:00 UTC).",
+                         {"Retry-After": str(math.ceil(until_reset))})
         started = time.monotonic()
         usage: dict = {}
 
@@ -222,15 +234,17 @@ def create_app() -> FastAPI:
 
         try:
             bullets = await asyncio.to_thread(tailor)
-        except rewriter.Unavailable as e:
+        except Exception as e:
+            if not usage.get("sent"):
+                cap.give_back()  # nothing was sent to the LLM, so none of today's allowance was used
+            if not isinstance(e, rewriter.Unavailable):
+                log.error("rewrite failed (%s)", type(e).__name__)
+                return error(500, "internal", "Something went wrong while rewording. Try again.")
             log.info("rewrite unavailable in %.1fs (%s): %d requests", time.monotonic() - started,
                      "rate-limited" if e.rate_limited else "unavailable", usage.get("requests", 0))
             if e.rate_limited:
                 return error(503, "llm_busy", f"{who} is at its rate limit. Try again in a minute.")
             return error(503, "llm_unavailable", f"{who} could not reword your bullets right now. Try again later.")
-        except Exception as e:
-            log.error("rewrite failed (%s)", type(e).__name__)
-            return error(500, "internal", "Something went wrong while rewording. Try again.")
         log.info("rewrite done in %.1fs: %d bullets, %d reworded; %d LLM requests, %d prompt and %d answer tokens",
                  time.monotonic() - started, len(bullets), sum(b.status == "reworded" for b in bullets),
                  usage.get("requests", 0), usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))

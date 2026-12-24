@@ -268,3 +268,42 @@ def test_keyword_sets_refresh_when_jobs_change(index):
     assert index.keyword_scores("Rust")["d"] > 0
     index.reset()
     assert index.keyword_scores("Rust") == {}
+
+
+def test_saved_skills_rebuild_the_same_index_without_the_llm(tmp_path, monkeypatch, capsys):
+    """--export-skills then --skills-from (as the Docker build does): same skills, same keys, no LLM."""
+    source = tmp_path / "jobs.json"
+    rows = [{"job_id": "1", "title": "ML intern", "company": "C", "description": "Python and PyTorch."},
+            {"job_id": "2", "title": "Analyst", "company": "D", "description": "SQL reports."}]
+    source.write_text(json.dumps(rows))
+    jobs, _ = seed_jobs.load_jobs(source)
+    jobs[0].required_skills = [RequiredSkill(skill="Model Evaluation", importance="high")]  # as if from the LLM
+    retriever.JobIndex().add(jobs, skills_keys={"1": "key-from-the-llm"})
+    saved = tmp_path / "saved.json"
+    assert seed_jobs.main(["--export-skills", str(saved)]) == 0
+    before = [j.model_dump() for j in retriever.JobIndex().all_jobs()]
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("asked the LLM")
+    monkeypatch.setattr(seed_jobs.job_skills.llm, "generate_json", refuse)
+    retriever.JobIndex().reset()
+    assert seed_jobs.main(["--source", str(source), "--skills-from", str(saved)]) == 0
+    assert [j.model_dump() for j in retriever.JobIndex().all_jobs()] == before
+    assert retriever.JobIndex().skills_keys() == {"1": "key-from-the-llm", "2": ""}
+    assert "2 jobs from saved.json, 0 by keyword" in capsys.readouterr().out
+
+    rows[0]["description"] = "Python, PyTorch and Docker."  # edited since the export
+    source.write_text(json.dumps(rows))
+    assert seed_jobs.main(["--source", str(source), "--skills-from", str(saved)]) == 0
+    edited = {j.job_id: j for j in retriever.JobIndex().all_jobs()}["1"]
+    assert "Model Evaluation" not in [s.skill for s in edited.required_skills]  # keyword skills instead
+    assert "1 by keyword" in capsys.readouterr().out
+
+
+def test_the_saved_skills_cover_every_bundled_job_as_it_is_now():
+    """The Docker build's index gets every job's stored skills only while this holds: after editing
+    jobs.json, re-seed and run seed_jobs.py --export-skills backend/data/indexed_skills.json."""
+    saved = json.loads((config.ROOT / "backend" / "data" / "indexed_skills.json").read_text(encoding="utf-8"))
+    jobs, _ = seed_jobs.load_jobs(seed_jobs.DEFAULT_SOURCE)
+    assert {j.job_id: seed_jobs.posting_hash(j) for j in jobs} == {k: v["posting"] for k, v in saved.items()}
+    assert all(v["required_skills"] for v in saved.values())

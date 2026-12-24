@@ -1,0 +1,1882 @@
+{
+ "j_001": {
+  "posting": "162f826efcd2a51e",
+  "skills_key": "73855259a4bd25db7653",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "PyTorch",
+    "importance": "high"
+   },
+   {
+    "skill": "scikit-learn",
+    "importance": "medium"
+   },
+   {
+    "skill": "Pandas",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Model Evaluation",
+    "importance": "medium"
+   },
+   {
+    "skill": "Docker",
+    "importance": "low"
+   },
+   {
+    "skill": "Computer Vision",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_002": {
+  "posting": "66e58a004b6efe37",
+  "skills_key": "13fd5487f43c788cf686",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "XGBoost",
+    "importance": "high"
+   },
+   {
+    "skill": "LightGBM",
+    "importance": "high"
+   },
+   {
+    "skill": "scikit-learn",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Docker",
+    "importance": "high"
+   },
+   {
+    "skill": "CI/CD",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "Demand Forecasting",
+    "importance": "medium"
+   },
+   {
+    "skill": "Model Drift Monitoring",
+    "importance": "medium"
+   },
+   {
+    "skill": "MLOps",
+    "importance": "low"
+   },
+   {
+    "skill": "Healthcare Data",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_003": {
+  "posting": "3f4a09b096d313de",
+  "skills_key": "3b4af5f82a7d181cbf7f",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "PyTorch",
+    "importance": "high"
+   },
+   {
+    "skill": "Computer Vision",
+    "importance": "high"
+   },
+   {
+    "skill": "OpenCV",
+    "importance": "medium"
+   },
+   {
+    "skill": "Object Detection",
+    "importance": "medium"
+   },
+   {
+    "skill": "Linear algebra",
+    "importance": "medium"
+   },
+   {
+    "skill": "Statistics",
+    "importance": "medium"
+   },
+   {
+    "skill": "C++",
+    "importance": "low"
+   },
+   {
+    "skill": "CUDA",
+    "importance": "low"
+   },
+   {
+    "skill": "ROS",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_004": {
+  "posting": "87493c5f971c7cbc",
+  "skills_key": "acf486f89a0d0c8ee640",
+  "required_skills": [
+   {
+    "skill": "NLP",
+    "importance": "high"
+   },
+   {
+    "skill": "Hugging Face",
+    "importance": "high"
+   },
+   {
+    "skill": "PyTorch",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "spaCy",
+    "importance": "high"
+   },
+   {
+    "skill": "Model Fine-Tuning",
+    "importance": "high"
+   },
+   {
+    "skill": "FastAPI",
+    "importance": "medium"
+   },
+   {
+    "skill": "Model Evaluation",
+    "importance": "medium"
+   },
+   {
+    "skill": "Precision and Recall",
+    "importance": "medium"
+   },
+   {
+    "skill": "LLMs",
+    "importance": "low"
+   },
+   {
+    "skill": "RAG",
+    "importance": "low"
+   },
+   {
+    "skill": "Embeddings",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_005": {
+  "posting": "a90dc92b2418db8e",
+  "skills_key": "7cbbbb688f4f3688288f",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Docker",
+    "importance": "high"
+   },
+   {
+    "skill": "Kubernetes",
+    "importance": "high"
+   },
+   {
+    "skill": "CI/CD",
+    "importance": "high"
+   },
+   {
+    "skill": "AWS",
+    "importance": "high"
+   },
+   {
+    "skill": "GitHub Actions",
+    "importance": "medium"
+   },
+   {
+    "skill": "ML Pipelines",
+    "importance": "medium"
+   },
+   {
+    "skill": "Experiment Tracking",
+    "importance": "medium"
+   },
+   {
+    "skill": "Model Monitoring",
+    "importance": "medium"
+   },
+   {
+    "skill": "Airflow",
+    "importance": "low"
+   },
+   {
+    "skill": "Terraform",
+    "importance": "low"
+   },
+   {
+    "skill": "Prometheus",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_006": {
+  "posting": "1f5ace7690221f51",
+  "skills_key": "26c47076f4ce9c0cb410",
+  "required_skills": [
+   {
+    "skill": "Retrieval-Augmented Generation (RAG)",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "FastAPI",
+    "importance": "high"
+   },
+   {
+    "skill": "Large Language Models (LLMs)",
+    "importance": "high"
+   },
+   {
+    "skill": "Prompt Engineering",
+    "importance": "high"
+   },
+   {
+    "skill": "Vector Databases",
+    "importance": "medium"
+   },
+   {
+    "skill": "ChromaDB",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "LLM Evaluation",
+    "importance": "medium"
+   },
+   {
+    "skill": "API Development",
+    "importance": "medium"
+   },
+   {
+    "skill": "LangChain",
+    "importance": "low"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_007": {
+  "posting": "71f09a62756c6856",
+  "skills_key": "dc771f6ddccd5c9720ef",
+  "required_skills": [
+   {
+    "skill": "A/B testing",
+    "importance": "high"
+   },
+   {
+    "skill": "Statistics",
+    "importance": "high"
+   },
+   {
+    "skill": "Hypothesis testing",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Pandas",
+    "importance": "medium"
+   },
+   {
+    "skill": "NumPy",
+    "importance": "medium"
+   },
+   {
+    "skill": "scikit-learn",
+    "importance": "medium"
+   },
+   {
+    "skill": "Predictive modeling",
+    "importance": "medium"
+   },
+   {
+    "skill": "Data visualization",
+    "importance": "low"
+   },
+   {
+    "skill": "Tableau",
+    "importance": "low"
+   },
+   {
+    "skill": "Time series analysis",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_008": {
+  "posting": "51404ff8d01ba2d6",
+  "skills_key": "8aacf82d6e25ad031c2f",
+  "required_skills": [
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Pandas",
+    "importance": "high"
+   },
+   {
+    "skill": "Excel",
+    "importance": "high"
+   },
+   {
+    "skill": "Tableau",
+    "importance": "high"
+   },
+   {
+    "skill": "Data Cleaning",
+    "importance": "medium"
+   },
+   {
+    "skill": "A/B testing",
+    "importance": "low"
+   },
+   {
+    "skill": "Statistics",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_009": {
+  "posting": "16e2914c2d32a1fe",
+  "skills_key": "24bdf3205cb0a6c0d9ab",
+  "required_skills": [
+   {
+    "skill": "Power BI",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Dimensional Modeling",
+    "importance": "high"
+   },
+   {
+    "skill": "Excel",
+    "importance": "medium"
+   },
+   {
+    "skill": "Snowflake",
+    "importance": "low"
+   },
+   {
+    "skill": "dbt",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_010": {
+  "posting": "7d8324c83cb9adf9",
+  "skills_key": "d23002bc7e8b2044435c",
+  "required_skills": [
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Excel",
+    "importance": "high"
+   },
+   {
+    "skill": "Statistics",
+    "importance": "high"
+   },
+   {
+    "skill": "Funnel Analysis",
+    "importance": "medium"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   },
+   {
+    "skill": "Looker",
+    "importance": "low"
+   },
+   {
+    "skill": "A/B testing",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_011": {
+  "posting": "24bd1fb8f1a3ff7e",
+  "skills_key": "28091d51e82436c001af",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "ETL",
+    "importance": "high"
+   },
+   {
+    "skill": "Apache Spark",
+    "importance": "high"
+   },
+   {
+    "skill": "Airflow",
+    "importance": "high"
+   },
+   {
+    "skill": "Kafka",
+    "importance": "high"
+   },
+   {
+    "skill": "AWS",
+    "importance": "high"
+   },
+   {
+    "skill": "Batch Processing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Stream Processing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Data Quality",
+    "importance": "medium"
+   },
+   {
+    "skill": "dbt",
+    "importance": "low"
+   },
+   {
+    "skill": "Linux",
+    "importance": "low"
+   },
+   {
+    "skill": "Git",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_012": {
+  "posting": "f38f9a5158935429",
+  "skills_key": "89a12c3e8abc315a20e2",
+  "required_skills": [
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "dbt",
+    "importance": "high"
+   },
+   {
+    "skill": "BigQuery",
+    "importance": "medium"
+   },
+   {
+    "skill": "Snowflake",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   },
+   {
+    "skill": "Looker",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_013": {
+  "posting": "848cff929996996e",
+  "skills_key": "9397a08022d3938de426",
+  "required_skills": [
+   {
+    "skill": "PostgreSQL",
+    "importance": "high"
+   },
+   {
+    "skill": "MySQL",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL performance tuning",
+    "importance": "high"
+   },
+   {
+    "skill": "Database Backup & Recovery",
+    "importance": "medium"
+   },
+   {
+    "skill": "Database Replication",
+    "importance": "medium"
+   },
+   {
+    "skill": "Linux",
+    "importance": "medium"
+   },
+   {
+    "skill": "Bash scripting",
+    "importance": "medium"
+   },
+   {
+    "skill": "Oracle",
+    "importance": "low"
+   },
+   {
+    "skill": "Redis",
+    "importance": "low"
+   },
+   {
+    "skill": "AWS",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_014": {
+  "posting": "163213d565582a1f",
+  "skills_key": "1e8535dd5c379d3f885f",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "NumPy",
+    "importance": "high"
+   },
+   {
+    "skill": "Pandas",
+    "importance": "high"
+   },
+   {
+    "skill": "SciPy",
+    "importance": "high"
+   },
+   {
+    "skill": "Statistics",
+    "importance": "high"
+   },
+   {
+    "skill": "Time series analysis",
+    "importance": "high"
+   },
+   {
+    "skill": "Statistical modeling",
+    "importance": "high"
+   },
+   {
+    "skill": "Linear algebra",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Backtesting",
+    "importance": "medium"
+   },
+   {
+    "skill": "C++",
+    "importance": "low"
+   },
+   {
+    "skill": "Machine Learning",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_015": {
+  "posting": "97922a2e0807b3be",
+  "skills_key": "a16c2a592c20e3271b45",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "FastAPI",
+    "importance": "high"
+   },
+   {
+    "skill": "PostgreSQL",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "Docker",
+    "importance": "medium"
+   },
+   {
+    "skill": "CI/CD",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Linux",
+    "importance": "medium"
+   },
+   {
+    "skill": "Automated Testing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Redis",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_016": {
+  "posting": "6364ad6b334a6e59",
+  "skills_key": "7fa02377440db934cc44",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Django",
+    "importance": "high"
+   },
+   {
+    "skill": "PostgreSQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "HTML",
+    "importance": "medium"
+   },
+   {
+    "skill": "CSS",
+    "importance": "medium"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "medium"
+   },
+   {
+    "skill": "pytest",
+    "importance": "medium"
+   },
+   {
+    "skill": "Celery",
+    "importance": "low"
+   },
+   {
+    "skill": "Redis",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_017": {
+  "posting": "d1cf527ca19127e5",
+  "skills_key": "78bdfddc1595ee68e635",
+  "required_skills": [
+   {
+    "skill": "Java",
+    "importance": "high"
+   },
+   {
+    "skill": "Spring Boot",
+    "importance": "high"
+   },
+   {
+    "skill": "Microservices",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "MySQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "JUnit",
+    "importance": "medium"
+   },
+   {
+    "skill": "Kafka",
+    "importance": "low"
+   },
+   {
+    "skill": "Kubernetes",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_018": {
+  "posting": "6216e5def179573e",
+  "skills_key": "4a1c60d4a9bf7c515f8a",
+  "required_skills": [
+   {
+    "skill": "Go",
+    "importance": "high"
+   },
+   {
+    "skill": "gRPC",
+    "importance": "high"
+   },
+   {
+    "skill": "Kubernetes",
+    "importance": "high"
+   },
+   {
+    "skill": "Docker",
+    "importance": "medium"
+   },
+   {
+    "skill": "Linux",
+    "importance": "medium"
+   },
+   {
+    "skill": "Terraform",
+    "importance": "low"
+   },
+   {
+    "skill": "Prometheus",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_019": {
+  "posting": "e7052112f89f6103",
+  "skills_key": "fa710341aba882e2dbf5",
+  "required_skills": [
+   {
+    "skill": "Node.js",
+    "importance": "high"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "Express",
+    "importance": "high"
+   },
+   {
+    "skill": "MongoDB",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "high"
+   },
+   {
+    "skill": "GraphQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Jest",
+    "importance": "medium"
+   },
+   {
+    "skill": "Automated Testing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Redis",
+    "importance": "low"
+   },
+   {
+    "skill": "AWS Lambda",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_020": {
+  "posting": "fc33976721d10cfa",
+  "skills_key": "b0e74d07f01c44d78c9f",
+  "required_skills": [
+   {
+    "skill": ".NET",
+    "importance": "high"
+   },
+   {
+    "skill": "C#",
+    "importance": "high"
+   },
+   {
+    "skill": "ASP.NET",
+    "importance": "high"
+   },
+   {
+    "skill": "Web APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Unit testing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Azure",
+    "importance": "low"
+   },
+   {
+    "skill": "Angular",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_021": {
+  "posting": "02d4ed62746d88e9",
+  "skills_key": "a1ca441bcbd392ff66c1",
+  "required_skills": [
+   {
+    "skill": "Ruby",
+    "importance": "high"
+   },
+   {
+    "skill": "Ruby on Rails",
+    "importance": "high"
+   },
+   {
+    "skill": "PostgreSQL",
+    "importance": "high"
+   },
+   {
+    "skill": "HTML",
+    "importance": "medium"
+   },
+   {
+    "skill": "CSS",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Software Testing",
+    "importance": "medium"
+   },
+   {
+    "skill": "Query Optimization",
+    "importance": "medium"
+   },
+   {
+    "skill": "Redis",
+    "importance": "low"
+   },
+   {
+    "skill": "React",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_022": {
+  "posting": "78c9b0dd20fbc55d",
+  "skills_key": "6c51478a6b1fe01978fa",
+  "required_skills": [
+   {
+    "skill": "PHP",
+    "importance": "high"
+   },
+   {
+    "skill": "MySQL",
+    "importance": "high"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "medium"
+   },
+   {
+    "skill": "jQuery",
+    "importance": "medium"
+   },
+   {
+    "skill": "HTML",
+    "importance": "medium"
+   },
+   {
+    "skill": "CSS",
+    "importance": "medium"
+   },
+   {
+    "skill": "Linux",
+    "importance": "low"
+   },
+   {
+    "skill": "Nginx",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_023": {
+  "posting": "bb882392b368d40d",
+  "skills_key": "b8672d94e2bfb295a60f",
+  "required_skills": [
+   {
+    "skill": "React",
+    "importance": "high"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "CSS",
+    "importance": "high"
+   },
+   {
+    "skill": "Node.js",
+    "importance": "high"
+   },
+   {
+    "skill": "GraphQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Jest",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_024": {
+  "posting": "8eb130efa6d0a628",
+  "skills_key": "593055b21679d8797655",
+  "required_skills": [
+   {
+    "skill": "React",
+    "importance": "high"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "high"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "HTML",
+    "importance": "medium"
+   },
+   {
+    "skill": "CSS",
+    "importance": "medium"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "Jest",
+    "importance": "medium"
+   },
+   {
+    "skill": "Cypress",
+    "importance": "medium"
+   },
+   {
+    "skill": "Web Performance",
+    "importance": "medium"
+   },
+   {
+    "skill": "Accessibility",
+    "importance": "medium"
+   },
+   {
+    "skill": "Next.js",
+    "importance": "low"
+   },
+   {
+    "skill": "Figma",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_025": {
+  "posting": "ef19c87a20a78acc",
+  "skills_key": "336d7baf66c41f7e40d0",
+  "required_skills": [
+   {
+    "skill": "Angular",
+    "importance": "high"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "HTML",
+    "importance": "medium"
+   },
+   {
+    "skill": "CSS",
+    "importance": "medium"
+   },
+   {
+    "skill": "Bootstrap",
+    "importance": "medium"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "Unit testing",
+    "importance": "medium"
+   },
+   {
+    "skill": "WebSockets",
+    "importance": "low"
+   },
+   {
+    "skill": ".NET",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_026": {
+  "posting": "2670660bbb093744",
+  "skills_key": "e61a696c2ac77c28ee4d",
+  "required_skills": [
+   {
+    "skill": "JavaScript",
+    "importance": "high"
+   },
+   {
+    "skill": "HTML",
+    "importance": "high"
+   },
+   {
+    "skill": "CSS",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "high"
+   },
+   {
+    "skill": "Vue",
+    "importance": "medium"
+   },
+   {
+    "skill": "Tailwind CSS",
+    "importance": "low"
+   },
+   {
+    "skill": "Vite",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_027": {
+  "posting": "a7f12765b17d0efb",
+  "skills_key": "8fd97bcf0b825e297697",
+  "required_skills": [
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "React",
+    "importance": "high"
+   },
+   {
+    "skill": "CSS",
+    "importance": "high"
+   },
+   {
+    "skill": "Figma",
+    "importance": "high"
+   },
+   {
+    "skill": "Testing",
+    "importance": "high"
+   },
+   {
+    "skill": "Svelte",
+    "importance": "low"
+   },
+   {
+    "skill": "Webpack",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_028": {
+  "posting": "0c02e346b5714d0a",
+  "skills_key": "9cc85b7c23ace22208c4",
+  "required_skills": [
+   {
+    "skill": "Swift",
+    "importance": "high"
+   },
+   {
+    "skill": "SwiftUI",
+    "importance": "high"
+   },
+   {
+    "skill": "Xcode",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "high"
+   },
+   {
+    "skill": "Core Data",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "high"
+   },
+   {
+    "skill": "Unit testing",
+    "importance": "low"
+   },
+   {
+    "skill": "Figma",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_029": {
+  "posting": "1bab9c8bbcd245ae",
+  "skills_key": "c49f30f5055b3090b930",
+  "required_skills": [
+   {
+    "skill": "Kotlin",
+    "importance": "high"
+   },
+   {
+    "skill": "Android",
+    "importance": "high"
+   },
+   {
+    "skill": "Jetpack Compose",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "high"
+   },
+   {
+    "skill": "Unit testing",
+    "importance": "high"
+   },
+   {
+    "skill": "Java",
+    "importance": "low"
+   },
+   {
+    "skill": "Gradle",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_030": {
+  "posting": "a860c6353cce4f41",
+  "skills_key": "6cdaedcd08049b4fddcc",
+  "required_skills": [
+   {
+    "skill": "Flutter",
+    "importance": "high"
+   },
+   {
+    "skill": "Dart",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "State management",
+    "importance": "medium"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Android",
+    "importance": "low"
+   },
+   {
+    "skill": "iOS",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_031": {
+  "posting": "fe6e2b48a3538fe1",
+  "skills_key": "64af3c4e6f827582f279",
+  "required_skills": [
+   {
+    "skill": "React Native",
+    "importance": "high"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "high"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "Swift",
+    "importance": "low"
+   },
+   {
+    "skill": "Kotlin",
+    "importance": "low"
+   },
+   {
+    "skill": "SQLite",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_032": {
+  "posting": "cb6da041141cfe94",
+  "skills_key": "817ecd025257cfbd1fde",
+  "required_skills": [
+   {
+    "skill": "Kubernetes",
+    "importance": "high"
+   },
+   {
+    "skill": "Docker",
+    "importance": "high"
+   },
+   {
+    "skill": "Terraform",
+    "importance": "high"
+   },
+   {
+    "skill": "AWS",
+    "importance": "high"
+   },
+   {
+    "skill": "CI/CD",
+    "importance": "high"
+   },
+   {
+    "skill": "Bash scripting",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "high"
+   },
+   {
+    "skill": "Prometheus",
+    "importance": "low"
+   },
+   {
+    "skill": "Grafana",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_033": {
+  "posting": "61c94f4133da7101",
+  "skills_key": "c93bd185bd8b7d118f0a",
+  "required_skills": [
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Networking",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Go",
+    "importance": "high"
+   },
+   {
+    "skill": "Kubernetes",
+    "importance": "high"
+   },
+   {
+    "skill": "Prometheus",
+    "importance": "high"
+   },
+   {
+    "skill": "Grafana",
+    "importance": "high"
+   },
+   {
+    "skill": "Ansible",
+    "importance": "low"
+   },
+   {
+    "skill": "System design",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_034": {
+  "posting": "62c9582684e78556",
+  "skills_key": "7e0f9b0a7129a51a88f1",
+  "required_skills": [
+   {
+    "skill": "AWS",
+    "importance": "high"
+   },
+   {
+    "skill": "Azure",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Networking",
+    "importance": "high"
+   },
+   {
+    "skill": "TCP/IP",
+    "importance": "high"
+   },
+   {
+    "skill": "Bash scripting",
+    "importance": "high"
+   },
+   {
+    "skill": "PowerShell",
+    "importance": "high"
+   },
+   {
+    "skill": "Terraform",
+    "importance": "low"
+   },
+   {
+    "skill": "Cloud Certification",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_035": {
+  "posting": "a63c21b2fecc8c5d",
+  "skills_key": "88b54cad4aa1ab7ba930",
+  "required_skills": [
+   {
+    "skill": "Cybersecurity",
+    "importance": "high"
+   },
+   {
+    "skill": "Networking",
+    "importance": "high"
+   },
+   {
+    "skill": "TCP/IP",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Cloud Security",
+    "importance": "low"
+   },
+   {
+    "skill": "AWS",
+    "importance": "low"
+   },
+   {
+    "skill": "Azure",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_036": {
+  "posting": "14439ae3f770f3bb",
+  "skills_key": "49c4e94e12eb0202109d",
+  "required_skills": [
+   {
+    "skill": "Switches",
+    "importance": "high"
+   },
+   {
+    "skill": "Routers",
+    "importance": "high"
+   },
+   {
+    "skill": "Firewalls",
+    "importance": "high"
+   },
+   {
+    "skill": "TCP/IP",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   },
+   {
+    "skill": "Ansible",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_037": {
+  "posting": "5eba400d6ce28b27",
+  "skills_key": "e94adff2c7fbebbd525e",
+  "required_skills": [
+   {
+    "skill": "Selenium",
+    "importance": "high"
+   },
+   {
+    "skill": "Cypress",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "pytest",
+    "importance": "high"
+   },
+   {
+    "skill": "Java",
+    "importance": "high"
+   },
+   {
+    "skill": "JUnit",
+    "importance": "high"
+   },
+   {
+    "skill": "Postman",
+    "importance": "high"
+   },
+   {
+    "skill": "CI/CD",
+    "importance": "high"
+   },
+   {
+    "skill": "Docker",
+    "importance": "low"
+   },
+   {
+    "skill": "SQL",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_038": {
+  "posting": "8e54cba9f3a4bfe6",
+  "skills_key": "fa675d3880414f586f36",
+  "required_skills": [
+   {
+    "skill": "SQL",
+    "importance": "high"
+   },
+   {
+    "skill": "Web applications",
+    "importance": "high"
+   },
+   {
+    "skill": "Jira",
+    "importance": "high"
+   },
+   {
+    "skill": "Selenium",
+    "importance": "low"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_039": {
+  "posting": "94f1af4f824ab54f",
+  "skills_key": "49008b58806eb3332ffa",
+  "required_skills": [
+   {
+    "skill": "C",
+    "importance": "high"
+   },
+   {
+    "skill": "C++",
+    "importance": "high"
+   },
+   {
+    "skill": "Embedded systems",
+    "importance": "high"
+   },
+   {
+    "skill": "Microcontrollers",
+    "importance": "high"
+   },
+   {
+    "skill": "Debugging",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "medium"
+   },
+   {
+    "skill": "Verilog",
+    "importance": "low"
+   },
+   {
+    "skill": "Arduino",
+    "importance": "low"
+   },
+   {
+    "skill": "Raspberry Pi",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_040": {
+  "posting": "a342ca42ef7cd620",
+  "skills_key": "524e5e4d5ad51ba404ce",
+  "required_skills": [
+   {
+    "skill": "C++",
+    "importance": "high"
+   },
+   {
+    "skill": "Data structures and algorithms",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Networking",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "low"
+   },
+   {
+    "skill": "CUDA",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_041": {
+  "posting": "322d33fd12070fd9",
+  "skills_key": "725c05666e108664f6fc",
+  "required_skills": [
+   {
+    "skill": "ROS",
+    "importance": "high"
+   },
+   {
+    "skill": "C++",
+    "importance": "high"
+   },
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Linux",
+    "importance": "high"
+   },
+   {
+    "skill": "Linear algebra",
+    "importance": "high"
+   },
+   {
+    "skill": "OpenCV",
+    "importance": "low"
+   },
+   {
+    "skill": "Embedded systems",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_042": {
+  "posting": "4f5519f9add54975",
+  "skills_key": "6e08ca7c153c7188a3d4",
+  "required_skills": [
+   {
+    "skill": "Unity",
+    "importance": "high"
+   },
+   {
+    "skill": "C#",
+    "importance": "high"
+   },
+   {
+    "skill": "OOP",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "high"
+   },
+   {
+    "skill": "Unreal Engine",
+    "importance": "low"
+   },
+   {
+    "skill": "Shader programming",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_043": {
+  "posting": "5ef2b6e0788a89be",
+  "skills_key": "19826db03db93bb38543",
+  "required_skills": [
+   {
+    "skill": "Solidity",
+    "importance": "high"
+   },
+   {
+    "skill": "Blockchain",
+    "importance": "high"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "medium"
+   },
+   {
+    "skill": "TypeScript",
+    "importance": "medium"
+   },
+   {
+    "skill": "Node.js",
+    "importance": "medium"
+   },
+   {
+    "skill": "Security review",
+    "importance": "low"
+   },
+   {
+    "skill": "React",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_044": {
+  "posting": "f8e6ca0b082e9565",
+  "skills_key": "60e56791d4b690855028",
+  "required_skills": [
+   {
+    "skill": "Salesforce",
+    "importance": "high"
+   },
+   {
+    "skill": "Apex",
+    "importance": "high"
+   },
+   {
+    "skill": "REST APIs",
+    "importance": "medium"
+   },
+   {
+    "skill": "SQL",
+    "importance": "medium"
+   },
+   {
+    "skill": "Agile",
+    "importance": "medium"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "low"
+   },
+   {
+    "skill": "Jira",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_045": {
+  "posting": "60a53421b9129222",
+  "skills_key": "bbdde2e437672b775175",
+  "required_skills": [
+   {
+    "skill": "Windows troubleshooting",
+    "importance": "high"
+   },
+   {
+    "skill": "Networking",
+    "importance": "high"
+   },
+   {
+    "skill": "PowerShell",
+    "importance": "low"
+   },
+   {
+    "skill": "Linux",
+    "importance": "low"
+   }
+  ]
+ },
+ "j_046": {
+  "posting": "f51e6e4cee941374",
+  "skills_key": "a022a90c0b99a852cd3c",
+  "required_skills": [
+   {
+    "skill": "Python",
+    "importance": "high"
+   },
+   {
+    "skill": "Java",
+    "importance": "high"
+   },
+   {
+    "skill": "JavaScript",
+    "importance": "high"
+   },
+   {
+    "skill": "Data structures and algorithms",
+    "importance": "high"
+   },
+   {
+    "skill": "Git",
+    "importance": "high"
+   },
+   {
+    "skill": "SQL",
+    "importance": "low"
+   },
+   {
+    "skill": "Docker",
+    "importance": "low"
+   },
+   {
+    "skill": "Agile",
+    "importance": "low"
+   },
+   {
+    "skill": "Scrum",
+    "importance": "low"
+   }
+  ]
+ }
+}

@@ -106,7 +106,8 @@
           tag("LIMITS"),
           el("span", { class: "msg", text: "Small and synthetic: one resume can move a mean by about 0.08, so treat " +
             "these as directional. The labels were drafted by an AI assistant and reviewed by hand, and partly count " +
-            "listed requirements, which favours skill-based methods." }),
+            "listed requirements, which favours skill-based methods. The skills list was extended from the " +
+            "same 46 jobs the eval ranks, so its gain may be smaller on other job data." }),
         ])]),
       ]),
     ]));

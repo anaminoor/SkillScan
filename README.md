@@ -32,6 +32,7 @@ browser.
 - [x] Multi-page site: Home, Scan, Results, Job Detail, Roadmap, Jobs (GET /api/jobs), About, 404; downloadable report
 - [x] Signature animations: boot intro, live scan radar on the real progress events, score reveal, page transitions, card tilt
 - [x] Fast scans: no LLM call in a scan; bullets are tailored per job on request (`POST /api/rewrite`)
+- [x] Deployment prep: Dockerfile (CPU-only torch, model and index built in), rate limits behind a proxy, a daily rewrite cap, memory measured, hosts compared (see [Deployment](#deployment))
 - [ ] Deployment
 
 ## Features
@@ -60,6 +61,9 @@ browser.
   ALREADY RELEVANT (only a word swap was possible) or KEPT AS WRITTEN. The answer is kept in
   the tab's memory, so a job is never asked twice. If the AI is busy or rate-limited, only
   that panel says so, with a Retry button; the rest of the page keeps working.
+  In demo mode (`LLM_PROVIDER=mock`) the button shows **Example output** instead: real Groq
+  rewrites of the fictional sample resume's bullets for the 10 jobs that best fit it, saved
+  in `frontend/data/example_rewrites.json` after passing the checks. It makes no API call.
 
 **Rule for suggestions:** suggested bullets only reword content that is already
 on your resume. They never invent experience.
@@ -239,6 +243,10 @@ in the top 10. **MRR** is the mean of 1 / rank of the first strong fit.
   embeddings, and part of the hybrid's gain may come from this rather than from better matching.
 - **One embedding model** (all-MiniLM-L6-v2), with no tuning of the fusion constant or the
   weights. They were fixed before the run, so nothing was fitted to the eval set.
+- **The skills list was built from the eval's own jobs.** Change 4 added to the taxonomy every
+  skill stored for the 46 indexed jobs, and those are the same 46 jobs the eval ranks. The eval
+  resumes were not consulted, but the taxonomy now covers these jobs' wording better than it
+  would cover new postings, so part of change 4's gain may not carry over to other job data.
 - **Keyword skill extraction**, as the app itself now uses: the eval measures exactly what a
   scan does.
 
@@ -306,16 +314,29 @@ Errors are JSON, `{"error": "a message for people", "code": "..."}`:
 | 413 | `too_large` | A file over 5 MB, or a job description over the limit. |
 | 415 | `unsupported_type`, `bad_request` | Not a PDF, DOCX or .txt file, or not a multipart form. |
 | 422 | `scanned_pdf`, `password_protected`, `empty`, `no_text`, `unreadable` | The file has no readable text. |
-| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` analyses (5 by default) from one IP in a minute. `Retry-After` says when to try again. |
+| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` analyses (5 by default), or `RATE_LIMIT_REWRITES_PER_MINUTE` rewrites (10), from one client in a minute. `Retry-After` says when to try again. |
+| 429 | `daily_cap` | Rewrite only: the server's `REWRITES_PER_DAY` (40, all clients together) is used up. The message says scanning still works and when tailoring is back (00:00 UTC); `Retry-After` gives the seconds. The panel shows no Retry button. |
 | 503 | `no_jobs`, `index_unavailable` | No job index to compare against. |
 | 503 | `llm_busy`, `llm_unavailable` | Rewrite only: the LLM is at its rate limit, or could not be used. Only the bullet panel shows it, with a Retry button. |
 | 504 | `timeout` | The scan passed `ANALYZE_DEADLINE_SECONDS` (30). |
 | 500 | `internal` | Anything else. |
 
-The rate limit is kept per process and keyed by the client's IP address as the
-server sees it. Behind a proxy, every client may share the proxy's address.
-Browser pages from other origins may call the API only if listed in
-`CORS_ORIGINS`.
+The rate limits and the daily cap are kept per process, in memory (a restart resets
+them). Rate limits are keyed by the client's IP address. Behind a host's proxy every
+request comes from the proxy, so say how to find the client:
+
+- `TRUSTED_PROXY_HOPS=N`: N proxies in front of the app each append to `X-Forwarded-For`,
+  so the client is the Nth entry from the right. Anything a client writes into the header
+  itself lands further left and is ignored, so it cannot pick another address. A chain
+  shorter than N, or an entry that is not an IP address, falls back to the TCP peer.
+  The default, 0, never reads the header.
+- `CLIENT_IP_HEADER=Fly-Client-IP` (for example): a header the host sets and overwrites
+  on every request. Use it only on such a host; it wins over `TRUSTED_PROXY_HOPS`.
+
+Set N to what the host really has (1 for a single load balancer). Too high, and a
+client's forged entry would be believed. The Docker image runs uvicorn with
+`--no-proxy-headers`, so these settings are the only place forwarded headers are read.
+Browser pages from other origins may call the API only if listed in `CORS_ORIGINS`.
 
 `GET /api/jobs` lists every indexed job for browsing: `{"count": 46, "jobs": [{"job_id",
 "title", "company", "location", "required_skills"}]}`. It returns no job descriptions
@@ -390,8 +411,26 @@ key reported 8,000 tokens a minute and 100 requests a day (`x-ratelimit-*` heade
   rate-limited, the bullet panel says so and offers Retry. Scripts such as
   `seed_jobs.py` retry up to 4 times. A wait over 60 seconds (the daily limit) is not
   waited out.
-- Most answer tokens are the model's hidden reasoning; `GROQ_REASONING_EFFORT=low`
-  spends fewer.
+- Most answer tokens are the model's hidden reasoning. `GROQ_REASONING_EFFORT=low`
+  spends fewer, but it was measured and not kept (below).
+- `REWRITES_PER_DAY` (40) caps the server's rewrites per UTC day, all clients together,
+  below Groq's 100 requests a day: a rewrite is 1-2 requests (up to 4 with retries).
+  A request that was sent counts even if it failed; one never sent does not.
+
+**Reasoning effort, measured.** Five jobs of the fictional `ml_student.txt`, each tailored
+once at `medium` and once at `low`, alternating, 50 seconds apart so that no run waited for
+the token limit (December 2026):
+
+| Effort | Time per rewrite (median, mean) | Requests | Tokens per rewrite | Rewrites passing the checks | Bullets reworded |
+|---|---|---|---|---|---|
+| `medium` | 4.3 s, 3.9 s | 8 | 3,013 (1,695 prompt, 1,319 answer) | 14 of 15 (93%) | 10 of 12 |
+| `low` | 3.2 s, 3.0 s | 9 | 2,412 (1,829 prompt, 583 answer) | 14 of 17 (82%) | 9 of 12 |
+
+`low` was 0.9 s faster and used 20% fewer tokens, but more of its rewrites failed the
+checks (it added words such as "project" and "manage", and turned "to improve" into
+"Improved"), so it needed more second asks and reworded one bullet fewer. The rule set
+beforehand was to keep `low` only if the pass rate held. It did not, so rewrites stay on
+`medium`. Five jobs is a small sample: the difference is 3 rejected rewrites against 1.
 - A higher Groq plan raises the limits; set `GROQ_TPM` to its tokens per minute.
 
 Before this change a scan asked Groq for the resume's skills and every job's rewrites:
@@ -400,6 +439,65 @@ Before this change a scan asked Groq for the resume's skills and every job's rew
 
 Switching providers does not touch the job index: the jobs' stored skills are kept and
 used as they are. Only running `seed_jobs.py` again would ask the new provider.
+
+## Deployment
+
+Prepared but not deployed yet.
+
+### Memory
+
+Measured on this Windows 11 machine (Python 3.13, torch 2.15 CPU, one uvicorn process),
+reading the server process's working set every 20 ms:
+
+| Moment | Resident memory |
+|---|---|
+| After startup (index opened, embedding model loaded; 26 s to ready) | 555 MB |
+| Peak over 7 scans of the fictional resume (5 plain, 2 with a pasted job) | 588 MB |
+
+Windows also reports 1.25-1.4 GB of committed (reserved) memory, most of it never touched.
+A scan adds only about 33 MB; the rest is torch and the model. Docker is not installed here,
+so the Linux image is not measured yet. Expect the same order: plan for **1 GB**. A 512 MB
+instance is below the measured peak.
+
+### Docker
+
+```powershell
+docker build -t skillscan .
+docker run -p 8000:8000 -e LLM_PROVIDER=groq -e GROQ_API_KEY=<your key> skillscan
+```
+
+The `Dockerfile` installs CPU-only torch from PyTorch's CPU index first and pins it, so
+sentence-transformers cannot pull the CUDA build. The build then downloads the embedding
+model and builds the job index from the skills saved in `backend/data/indexed_skills.json`
+(`seed_jobs.py --skills-from`: no LLM and no key), so the container starts with
+everything local and runs with `HF_HUB_OFFLINE=1`. `.env` is never copied:
+`.dockerignore` leaves it out, and the build fails if one is present. Keys come from the
+host's environment at run time. It runs as a non-root user, listens on `PORT` (8000 by
+default) and has a health check on `/api/health`. **It has not been built or run yet**:
+Docker is not available on this machine.
+
+After changing `backend/data/jobs.json`, re-seed, then save the skills again with
+`python backend/scripts/seed_jobs.py --export-skills backend/data/indexed_skills.json`.
+A test fails until the file matches the jobs.
+
+### Hosts
+
+Compared in December 2026 against the measured ~600 MB (limits change; check before choosing):
+
+| Host | Memory | Sleeps when idle? | Cost | Fit |
+|---|---|---|---|---|
+| Google Cloud Run | Set per instance, 512 MiB to 32 GiB | Scales to zero with no minimum instances; the next request waits for a cold start (20-40 s here: torch and the model load) | Free tier each month: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests, billed only while handling requests. Needs a billing account | **Fits, and free at demo traffic.** At 1 GiB that is 100 busy hours a month, and a scan takes about 1 s |
+| Hugging Face Spaces (CPU basic) | 16 GB, 2 vCPU, 50 GB disk that is not kept | Yes, after a period without visits (48 h, says the `huggingface_hub` documentation) | The hardware is free, but its docs now say Docker Spaces need a paid plan: PRO, $9 a month | Fits easily, but not free for a Docker app |
+| Fly.io | 1 GB on shared-cpu-1x | Optional auto-stop; a stopped machine bills only its disk | $6.70 a month running all the time (Ashburn) | Fits; cheap if it may sleep |
+| Railway (Hobby) | Pay per use, about $10 per GB a month | No: Hobby services run all the time | $5 a month, with $5 of usage included | Fits, about $10 a month at 1 GB |
+| Render (free) | 512 MB, a fraction of a CPU | Yes, after 15 minutes; about a minute to wake | Free; $7 a month for 512 MB always on | Too small |
+| Koyeb (free) | 512 MB, 0.1 vCPU | Yes, after an hour | Free, one instance, card needed | Too small |
+
+The pick for a demo is Cloud Run at 1 GiB with no minimum instances: free at this traffic,
+and its only cost is the cold start after an idle spell. Fly.io is the cheap choice
+without cold starts, if a machine is left running. On any host, set `TRUSTED_PROXY_HOPS`
+or `CLIENT_IP_HEADER` (see [API](#api)) to how its proxy passes the client address, and
+keep one instance, since the rate limits and the daily cap live in the process.
 
 ## Privacy
 
@@ -431,16 +529,23 @@ used as they are. Only running `seed_jobs.py` again would ask the new provider.
 
 ## Screenshots
 
-These were taken before scans stopped using the AI: the fallback banner they show is
-gone, and Job Detail now has the "Tailor my bullets" button. A live analysis of a
-fictional resume with Gemini, with a pasted job pinned first as [ YOUR JOB ].
+Taken on 24 December 2026 with the app as it is now (Groq, the fictional
+`eval/resumes/ml_student.txt` and a made-up pasted job, pinned first as [ YOUR JOB ]).
 
-![Desktop results: ranked jobs with the pasted job first, the selected job's score, skills and radar, and its skill gaps](docs/screenshots/desktop-results.png)
+Results: the summary, top gaps and your skills, then the ranked job cards:
 
-The live progress log, with a pasted job description to target:
+![Desktop results: 11 jobs ranked, best 89, the top gaps CI/CD, PostgreSQL and A/B testing, the resume's skills, and the job cards with the pasted job first](docs/screenshots/desktop-results.png)
 
-![Desktop upload screen: the resume loaded, a pasted job description and the progress log mid-run](docs/screenshots/desktop-progress.png)
+The scan: the radar's final picture after replaying the real events, with the progress log
+and the pasted job description below:
 
-On a phone, the selected job comes first and the job list shows its top 3:
+![Desktop scan page: the resume loaded, a pasted job description, the progress log, and the radar marked DONE with View results and Skip buttons](docs/screenshots/desktop-progress.png)
 
-<img src="docs/screenshots/mobile-results.png" width="320" alt="Phone results: the fallback notice, then the selected job's score, stats and skills">
+Job Detail after "Tailor my bullets": each original bullet and its rewording for this job
+(one Groq request):
+
+![Job Detail: the resume vs job diff, then three bullets, each with its original, the reworded version, and Copy, Accept and Reject buttons](docs/screenshots/desktop-tailored.png)
+
+On a phone (420 px wide):
+
+<img src="docs/screenshots/mobile-results.png" width="320" alt="Phone results: the summary with jobs ranked, best and average score, skills found, the top gaps and the resume's skills">

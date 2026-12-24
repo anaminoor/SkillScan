@@ -4,10 +4,34 @@
    panel says so, with a retry button.
    A tailored bullet shows original (dim) vs suggested (bright), copy, accept/reject, and its
    status: REWORDED; or, shown once with nothing to accept, ALREADY RELEVANT (the only rewording
-   would have swapped a word) or KEPT AS WRITTEN (none passed the checks, or the AI gave up). */
+   would have swapped a word) or KEPT AS WRITTEN (none passed the checks, or the AI gave up).
+   In demo mode (no AI provider) the button shows saved EXAMPLE OUTPUT instead: real rewrites of
+   the fictional sample resume's bullets that passed the checks (data/example_rewrites.json).
+   It makes no API call and sends nothing. */
 (function () {
   const { el, store } = window.SS;
   const inFlight = new Map(); // "jobId" -> { state, promise }: one request per job at a time
+  const showingExample = new WeakMap(); // state -> Set of job ids whose example is open
+  let examplesAsked = null;
+
+  /** The saved example rewrites, fetched once (a static file: no API call, nothing sent). */
+  function loadExamples() {
+    examplesAsked = examplesAsked || fetch("data/example_rewrites.json")
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .catch((e) => {
+        examplesAsked = null;
+        throw e;
+      });
+    return examplesAsked;
+  }
+
+  function opened(state) {
+    if (!showingExample.has(state)) showingExample.set(state, new Set());
+    return showingExample.get(state);
+  }
 
   async function copyText(text) {
     try {
@@ -81,6 +105,51 @@
     ]);
   }
 
+  /** A saved example: the sample resume's bullet and its real rewrite, to read and copy only. */
+  function example(b) {
+    const copy = el("button", { class: "mini", type: "button", text: "Copy" });
+    copy.addEventListener("click", async () => {
+      const ok = await copyText(b.suggested);
+      copy.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    });
+    return el("div", { class: "item bullet sample-output fade-in" }, [
+      el("div", { class: "label" }, ["ORIGINAL · sample resume"]),
+      el("div", { class: "orig", text: b.original }),
+      el("div", { class: "label tag sample-output" }, ["[ ", el("b", { text: "EXAMPLE OUTPUT" }), " ]"]),
+      el("p", { class: "sugg", text: b.suggested }),
+      el("div", { class: "sug", text: b.reason }),
+      el("div", { class: "actions" }, [copy]),
+    ]);
+  }
+
+  /** Demo mode's panel for one job: its saved example output, or why there is none. */
+  function demoExample(box, m, state, paint) {
+    const status = el("p", { class: "tailor-status", role: "status", "aria-live": "polite", text: "Loading the example..." });
+    box.replaceChildren(status);
+    loadExamples().then((saved) => {
+      const job = saved.jobs[m.job_id];
+      const back = el("button", { class: "btn ghost", type: "button", text: "Show my bullets as written",
+        onclick: () => { opened(state).delete(m.job_id); paint(); } });
+      if (!job) {
+        status.textContent = `No example output is saved for this job. Examples cover the ${Object.keys(saved.jobs).length} ` +
+          "jobs that best fit the sample resume.";
+        box.append(el("div", { class: "tailor-row" }, [back]));
+        return;
+      }
+      status.textContent = "";
+      box.replaceChildren(
+        el("p", { class: "example-note", text: `Example output: a real ${saved.provider} (${saved.model}) rewrite of the ` +
+          `fictional sample resume's bullets for this job, saved on ${saved.made} after passing the same checks. ` +
+          "Demo mode sends nothing anywhere." }),
+        ...job.bullets.map(example),
+        el("div", { class: "tailor-row" }, [back]));
+    }, () => {
+      status.textContent = "The example output could not be loaded. Try again.";
+      opened(state).delete(m.job_id);
+    });
+  }
+
   /** One job's tailoring: shared by every panel for it while the request runs. */
   function request(state, m) {
     const running = inFlight.get(m.job_id);
@@ -109,23 +178,37 @@
         box.append(...bullets.map((b, i) => item(m.job_id, i, b, state.decisions)));
         return;
       }
+      if (opened(state).has(m.job_id)) {
+        demoExample(box, m, state, paint);
+        return;
+      }
       const count = bullets.length;
       const button = el("button", { class: "btn solid tailor", type: "button",
         text: count === 1 ? "Tailor my bullet" : "Tailor my bullets" });
       const note = el("p", { class: "tailor-note", text: `Sends only these ${count} ${count === 1 ? "line" : "lines"} to the AI provider.` });
       const status = el("p", { class: "tailor-status", role: "status", "aria-live": "polite" });
       const problem = el("div", { class: "tailor-error hidden", role: "alert" });
-      window.SS.loadProvider().then((info) => {
+      const provider = window.SS.loadProvider();
+      provider.then((info) => {
         if (!info.sends_resume) {
-          button.disabled = true;
-          note.textContent = "Tailoring needs an AI provider, and this server runs in demo mode.";
+          note.textContent = "Demo mode: shows saved example output from a real run. Nothing is sent.";
         } else {
           note.textContent = `Sends only these ${count} ${count === 1 ? "line" : "lines"} to ${info.name}` +
             `${info.model ? ` (${info.model})` : ""}, nothing else from your resume.`;
         }
       }, () => {});
 
+      /** Demo mode (known only once the provider has answered) shows the saved example instead. */
       function go() {
+        button.disabled = true;
+        provider.then((info) => info.sends_resume, () => true).then((live) => {
+          if (live) return tailorNow();
+          opened(state).add(m.job_id);
+          paint();
+        });
+      }
+
+      function tailorNow() {
         button.disabled = true;
         button.textContent = "Tailoring...";
         box.setAttribute("aria-busy", "true");
@@ -139,17 +222,18 @@
           status.textContent = "";
           button.disabled = false;
           button.textContent = count === 1 ? "Tailor my bullet" : "Tailor my bullets";
-          const retry = el("button", { class: "btn ghost", type: "button", text: "Retry", onclick: go });
+          const capped = e.code === "daily_cap"; // retrying today cannot help
+          if (capped) button.disabled = true;
           problem.replaceChildren(
             el("p", { text: `✗ ${e.message || "Could not reword your bullets."}` }),
             el("p", { class: "dim", text: "Your bullets are shown as written. Nothing else on the page is affected." }),
-            retry);
+            ...(capped ? [] : [el("button", { class: "btn ghost", type: "button", text: "Retry", onclick: tailorNow })]));
           problem.classList.remove("hidden");
         });
       }
       button.addEventListener("click", go);
       box.append(...bullets.map(untailored), el("div", { class: "tailor-row" }, [button, note]), status, problem);
-      if (inFlight.has(m.job_id) && inFlight.get(m.job_id).state === state) go(); // still running from a visit before
+      if (inFlight.has(m.job_id) && inFlight.get(m.job_id).state === state) tailorNow(); // still running from a visit before
     };
     paint();
     return box;

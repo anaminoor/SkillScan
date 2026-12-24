@@ -109,7 +109,7 @@ import time  # noqa: E402
 import pytest  # noqa: E402
 
 from backend import config, llm, main, parser, pipeline, retriever, rewriter, uploads  # noqa: E402
-from backend.ratelimit import RateLimiter  # noqa: E402
+from backend.ratelimit import DailyCap, RateLimiter  # noqa: E402
 from backend.schemas import Advice, Job, RequiredSkill, ResumeProfile  # noqa: E402
 from backend.tests.fakes import fake_embed  # noqa: E402
 
@@ -139,9 +139,12 @@ def api_settings(monkeypatch):
     """A generous rate limit and the default deadline, whatever .env says."""
     limiter, main.app.state.limiter = main.app.state.limiter, RateLimiter(1000)
     rewrites, main.app.state.rewrite_limiter = main.app.state.rewrite_limiter, RateLimiter(1000)
+    cap, main.app.state.rewrite_cap = main.app.state.rewrite_cap, DailyCap(1000)
     monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 90.0)
+    monkeypatch.setattr(config, "TRUSTED_PROXY_HOPS", 0)
+    monkeypatch.setattr(config, "CLIENT_IP_HEADER", "")
     yield
-    main.app.state.limiter, main.app.state.rewrite_limiter = limiter, rewrites
+    main.app.state.limiter, main.app.state.rewrite_limiter, main.app.state.rewrite_cap = limiter, rewrites, cap
 
 
 @pytest.fixture
@@ -184,7 +187,7 @@ def upload(text: str | bytes = RESUME, name: str = "resume.txt", jd: str | None 
 
 
 def analyze(files=None, stream: bool = False, **kwargs):
-    headers = {"Accept": "text/event-stream"} if stream else {}
+    headers = ({"Accept": "text/event-stream"} if stream else {}) | kwargs.pop("headers", {})
     return client.post("/api/analyze", files=files, headers=headers, **kwargs)
 
 
@@ -574,3 +577,39 @@ def test_a_rewrite_logs_its_tokens_but_no_bullet(rewrites, caplog):
     done = [r.getMessage() for r in caplog.records if r.getMessage().startswith("rewrite done")]
     assert done and "LLM requests" in done[0] and "prompt and" in done[0]
     assert CLASSIFIER not in caplog.text and REWORDED not in caplog.text
+
+
+def test_behind_a_proxy_each_client_has_its_own_limit_and_cannot_forge_another(index, monkeypatch):
+    monkeypatch.setattr(config, "TRUSTED_PROXY_HOPS", 1)
+    main.app.state.limiter = RateLimiter(1)
+    via = lambda chain: analyze(upload(), headers={"X-Forwarded-For": chain}).status_code  # noqa: E731
+    assert via("203.0.113.7") == 200
+    assert via("198.51.100.4") == 200  # another client behind the same proxy
+    assert via("9.9.9.9, 203.0.113.7") == 429  # a made-up entry on the left changes nothing
+
+
+def test_the_daily_cap_stops_rewrites_with_a_clear_message(rewrites, monkeypatch):
+    main.app.state.rewrite_cap = DailyCap(1)
+    assert client.post("/api/rewrite", json=REWRITE).status_code == 200
+    asked = []
+    monkeypatch.setattr(llm, "generate_json", lambda *a, **k: asked.append(1))
+    r = client.post("/api/rewrite", json=REWRITE)
+    assert r.status_code == 429 and r.json()["code"] == "daily_cap" and not asked
+    assert "Scanning still works" in r.json()["error"] and "1 a day" in r.json()["error"]
+    assert 0 < int(r.headers["Retry-After"]) <= 86_400
+
+
+@pytest.mark.parametrize("sent, then", [(False, 200), (True, 429)])
+def test_a_failed_rewrite_counts_toward_the_cap_only_if_a_request_was_sent(rewrites, monkeypatch, sent, then):
+    main.app.state.rewrite_cap = DailyCap(1)
+    real = llm.generate_json
+
+    def fail(prompt, schema, fast=False):
+        if sent:
+            llm._sent()  # as the Groq provider does before each request
+        raise llm.LLMError("Groq request failed (HTTP 429)", rate_limited=True)
+
+    monkeypatch.setattr(llm, "generate_json", fail)
+    assert client.post("/api/rewrite", json=REWRITE).status_code == 503
+    monkeypatch.setattr(llm, "generate_json", real)
+    assert client.post("/api/rewrite", json=REWRITE).status_code == then

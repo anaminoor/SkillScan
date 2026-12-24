@@ -33,13 +33,17 @@ def test_defaults_when_nothing_is_set(tmp_path):
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     shutil.copy(Path(config.__file__), package / "config.py")
-    names = ("ANALYZE_DEADLINE_SECONDS", "GEMINI_MODEL", "GEMINI_MODEL_FAST", "GEMINI_THINKING_FAST")
+    names = ("ANALYZE_DEADLINE_SECONDS", "GEMINI_MODEL", "GEMINI_MODEL_FAST", "GEMINI_THINKING_FAST",
+             "GROQ_REASONING_EFFORT", "REWRITES_PER_DAY", "TRUSTED_PROXY_HOPS", "CLIENT_IP_HEADER")
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH" and k not in names}
     run = subprocess.run(
         [sys.executable, "-c", f"from backend import config; print([getattr(config, n) for n in {names!r}])"],
         cwd=tmp_path, env=env, capture_output=True, text=True, check=True,
     )
-    assert run.stdout.strip() == str([30.0, "gemini-3.8-flash", "gemini-3.5-flash-lite", "minimal"])
+    # Forwarded headers are ignored unless a host is configured, and the cap stays under Groq's
+    # 100 requests a day at up to 2 per rewrite.
+    assert run.stdout.strip() == str([30.0, "gemini-3.8-flash", "gemini-3.5-flash-lite", "minimal",
+                                      "medium", 40, 0, ""])
 
 
 def test_env_file_beats_an_ambient_variable(tmp_path):
@@ -52,3 +56,15 @@ def test_ambient_variables_are_used_when_the_env_file_does_not_set_them(tmp_path
     if env_file is not None:
         (tmp_path / ".env").write_text(env_file, encoding="utf-8")
     assert gemini_key_seen(tmp_path, ambient="from-environment") == "from-environment"
+
+
+def test_the_docker_image_never_gets_a_key_file_and_uses_cpu_torch():
+    dockerfile = (config.ROOT / "Dockerfile").read_text(encoding="utf-8")
+    ignored = (config.ROOT / ".dockerignore").read_text(encoding="utf-8").split()
+    assert ".env" in ignored and ".env.*" in ignored
+    copies = [line for line in dockerfile.splitlines() if line.startswith(("COPY", "ADD"))]
+    assert copies and not any(".env" in line or line.split()[1] == "." for line in copies)
+    assert "test ! -e .env" in dockerfile  # the build fails if one got in anyway
+    assert "download.pytorch.org/whl/cpu" in dockerfile and "--skills-from" in dockerfile
+    assert "HF_HUB_OFFLINE=1" in dockerfile and "USER app" in dockerfile
+

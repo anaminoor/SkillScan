@@ -48,3 +48,20 @@ def test_idle_clients_are_forgotten(monkeypatch):
     limiter.check("d")
     limiter.check("e")  # past MAX_CLIENTS: a, b and c have been idle for a whole window
     assert set(limiter._hits) == {"d", "e"}
+
+
+def test_the_daily_cap_counts_every_client_and_resets_at_utc_midnight():
+    clock = Clock()
+    clock.now = 86_400 * 20_000 + 3600  # 01:00 UTC
+    cap = ratelimit.DailyCap(2, clock=clock)
+    assert [cap.take(), cap.take()] == [0, 0] and cap.left == 0
+    assert cap.take() == 23 * 3600  # until 00:00 UTC
+    cap.give_back()  # one that never reached the LLM
+    assert cap.take() == 0 and cap.take() > 0
+    clock.now += 23 * 3600
+    assert cap.take() == 0 and cap.left == 1
+
+
+def test_a_daily_cap_of_zero_is_no_cap():
+    cap = ratelimit.DailyCap(0)
+    assert all(cap.take() == 0 for _ in range(500)) and cap.left is None

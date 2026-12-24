@@ -120,14 +120,19 @@ buttons to Scan and to the sample data.
 - Bullet rewriter: a scan asks no AI, so the panel first lists the job's 1-3
   relevant bullets labelled AS WRITTEN, a "Tailor my bullets" button and a note
   ("Sends only these 3 lines to Groq, nothing else from your resume"). In demo
-  mode the button is disabled and the note says why. Pressing it sends only
+  mode (no AI provider) the button shows saved EXAMPLE OUTPUT instead (blue tag,
+  read and copy only): real rewrites of the fictional sample resume's bullets
+  that passed the checks, from data/example_rewrites.json, with a note saying
+  so and that nothing is sent; "Show my bullets as written" goes back. It makes
+  no API call. A job with no saved example says so. Pressing it sends only
   those bullets (POST /api/rewrite) and shows a status line; the answer is kept
   in memory per job, so coming back never asks again. Then: original (dim) vs
   suggested (bright), copy button, accept/reject, label [ REWORDED ] from your
   resume. A bullet left as it is shows once, labelled [ ALREADY RELEVANT ] or
   [ KEPT AS WRITTEN ]. If the AI is busy, rate-limited or unreachable, only
   this panel shows the message in red with a Retry button; the rest of the page
-  is untouched.
+  is untouched. When the server's daily cap is used up, the message says when
+  tailoring is back, with no Retry button.
 
 ## Download report
 A button on Results and Job Detail builds a Markdown file in the browser (Blob

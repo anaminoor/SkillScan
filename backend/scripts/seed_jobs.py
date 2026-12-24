@@ -17,6 +17,14 @@ Use --no-llm to skip the LLM, or --delay to stay under a rate limit.
 A run asks the LLM only about jobs it has not done yet with the same provider and
 model, so after a run where the LLM was busy, run it again to finish the skipped
 jobs. --fresh asks about every job again.
+
+The skills stored in the index can be saved to a file and the index rebuilt from it
+with no LLM at all (as the Docker build does), giving the same skills:
+
+    python backend/scripts/seed_jobs.py --export-skills backend/data/indexed_skills.json
+    python backend/scripts/seed_jobs.py --skills-from backend/data/indexed_skills.json
+
+A job whose title or description changed since the export gets keyword skills.
 """
 import argparse
 import csv
@@ -174,6 +182,40 @@ def add_skills(jobs: list[Job], use_llm: bool = True, delay: float = 0,
     return keys
 
 
+def posting_hash(job: Job) -> str:
+    """Identifies a posting's text, so saved skills are used only for the posting they came from."""
+    return hashlib.sha256(f"{job.title}\0{job.description}".encode()).hexdigest()[:16]
+
+
+def export_skills(index: retriever.JobIndex, path: Path) -> int:
+    """Save every indexed job's stored skills (and the key of the LLM request they came from) to
+    `path`, by job_id. Returns how many jobs were saved."""
+    keys = index.skills_keys()
+    saved = {job.job_id: {"posting": posting_hash(job), "skills_key": keys.get(job.job_id, ""),
+                          "required_skills": [s.model_dump() for s in job.required_skills]}
+             for job in index.all_jobs()}
+    path.write_text(json.dumps(saved, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return len(saved)
+
+
+def apply_saved_skills(jobs: list[Job], saved: dict) -> tuple[dict[str, str], int]:
+    """Give each job the skills saved for its posting (export_skills); a job with none saved, or
+    whose text changed since, gets keyword skills. Returns ({job_id: skills key}, jobs that
+    used saved skills). Asks no LLM."""
+    keys: dict[str, str] = {}
+    used = 0
+    for job in jobs:
+        entry = saved.get(job.job_id)
+        if entry and entry.get("posting") == posting_hash(job):
+            job.required_skills = [RequiredSkill(**s) for s in entry["required_skills"]]
+            if entry.get("skills_key"):
+                keys[job.job_id] = entry["skills_key"]
+            used += 1
+        else:
+            job.required_skills = job_skills.extract(job.title, job.description, use_llm=False).skills
+    return keys, used
+
+
 def main(argv: list[str] | None = None) -> int:
     args = argparse.ArgumentParser(description="Load job descriptions into the ChromaDB index.")
     args.add_argument("--source", type=Path, default=DEFAULT_SOURCE, help="JSON list or CSV file")
@@ -183,14 +225,31 @@ def main(argv: list[str] | None = None) -> int:
     args.add_argument("--no-llm", action="store_true", help="extract skills by keyword only")
     args.add_argument("--fresh", action="store_true", help="ask the LLM about every job, even ones done before")
     args.add_argument("--delay", type=float, default=0, metavar="SECONDS", help="pause between LLM calls")
+    args.add_argument("--export-skills", type=Path, metavar="FILE", help="save the index's stored skills and stop")
+    args.add_argument("--skills-from", type=Path, metavar="FILE", help="use skills saved by --export-skills; no LLM")
     opts = args.parse_args(argv)
+
+    if opts.export_skills:
+        try:
+            saved = export_skills(retriever.JobIndex(), opts.export_skills)
+        except (OSError, retriever.IndexMismatch) as e:
+            print(f"Could not export the skills: {type(e).__name__}")
+            return 1
+        print(f"Saved the stored skills of {saved} jobs to {opts.export_skills}.")
+        return 0
 
     try:
         # Read everything before touching the index, so a bad file leaves it intact.
         jobs, skipped = load_jobs(opts.source, parse_mapping(opts.map), opts.limit)
         index = retriever.JobIndex()
-        done = {} if opts.fresh or opts.no_llm else index.stored_skills()
-        keys = add_skills(jobs, use_llm=not opts.no_llm, delay=opts.delay, done=done)
+        if opts.skills_from:
+            saved = json.loads(opts.skills_from.read_text(encoding="utf-8"))
+            keys, used = apply_saved_skills(jobs, saved)
+            print(f"Required skills: {used} jobs from {opts.skills_from.name}, {len(jobs) - used} by keyword "
+                  f"(not in it, or their text changed).")
+        else:
+            done = {} if opts.fresh or opts.no_llm else index.stored_skills()
+            keys = add_skills(jobs, use_llm=not opts.no_llm, delay=opts.delay, done=done)
         if not opts.append:
             index.reset()
         added = index.add(jobs, skills_keys=keys)

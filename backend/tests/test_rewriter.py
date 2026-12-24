@@ -429,3 +429,21 @@ def test_all_jobs_share_one_call_and_nothing_to_do_means_none():
     llm.set_mock_response(Advice, reply())
     assert rewriter.advise([job(bullets=(), missing=())]) == ({"j1": []}, {})
     assert llm.mock_call_count(Advice) == 0
+
+
+def test_demo_example_output_passed_the_checks_and_names_real_jobs():
+    """Demo mode shows these as Example output: each must pass check_rewrite (with its project's
+    skills), be more than a word swap, and belong to an indexed job of that title."""
+    import json
+
+    from backend import config
+    from backend.scripts import seed_jobs
+
+    saved = json.loads((config.ROOT / "frontend" / "data" / "example_rewrites.json").read_text(encoding="utf-8"))
+    titles = {job.job_id: job.title for job in seed_jobs.load_jobs(seed_jobs.DEFAULT_SOURCE)[0]}
+    assert saved["jobs"] and "fictional" in saved["source"]
+    for job_id, job in saved["jobs"].items():
+        assert titles[job_id] == job["title"]
+        for b in job["bullets"]:
+            assert rewriter.check_rewrite(b["original"], b["suggested"], b["project_skills"]) == []
+            assert not rewriter.only_swaps(b["original"], b["suggested"])

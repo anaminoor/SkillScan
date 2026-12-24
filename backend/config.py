@@ -57,3 +57,12 @@ ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 30)
 RATE_LIMIT_REWRITES_PER_MINUTE = int(_number("RATE_LIMIT_REWRITES_PER_MINUTE", 10))
 # Seconds the LLM gets for one job's rewrite before it answers "busy, try again".
 REWRITE_DEADLINE_SECONDS = _number("REWRITE_DEADLINE_SECONDS", 45)
+# Rewrites the whole server may make per UTC day, for every client together; 0 = no cap. One
+# rewrite is 1-2 LLM requests (rarely 4 with retries), so 40 stays under Groq's 100 a day.
+REWRITES_PER_DAY = int(_number("REWRITES_PER_DAY", 40))
+# Behind a host's proxy: how many proxies append to X-Forwarded-For in front of the app (0 = none:
+# the headers are ignored and the TCP peer is the client). Never more than the host really has,
+# or a client could pick its own address.
+TRUSTED_PROXY_HOPS = int(_number("TRUSTED_PROXY_HOPS", 0))
+# Or a header the host sets itself and overwrites, such as Fly-Client-IP; empty = not used.
+CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "").strip()

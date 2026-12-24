@@ -205,6 +205,11 @@ class JobIndex:
             if meta.get("skills_key")
         }
 
+    def skills_keys(self) -> dict[str, str]:
+        """{job_id: key of the LLM request its stored skills came from}, "" for keyword skills."""
+        firsts = self._collection.get(where={"chunk": 0}, include=["metadatas"])
+        return {meta["job_id"]: meta.get("skills_key", "") for meta in firsts["metadatas"]}
+
     def all_jobs(self) -> list[Job]:
         """Every job in the index, once each, by job_id. Needs no embedding, so it works whatever
         model the index was built with."""

@@ -101,15 +101,24 @@ def budget(seconds: float) -> Iterator[None]:
 
 @contextmanager
 def metering(totals: dict) -> Iterator[dict]:
-    """Add up this context's provider requests in `totals`: "requests", "prompt_tokens" and
-    "completion_tokens" (tokens as Groq reports them). Counts only, never text."""
-    for name in ("requests", "prompt_tokens", "completion_tokens"):
+    """Add up this context's provider requests in `totals`: "sent" (every request sent, answered
+    or not), "requests" (answered), "prompt_tokens" and "completion_tokens" (tokens as Groq
+    reports them). Counts only, never text."""
+    for name in ("sent", "requests", "prompt_tokens", "completion_tokens"):
         totals.setdefault(name, 0)
     token = _meter.set((totals, threading.Lock()))
     try:
         yield totals
     finally:
         _meter.reset(token)
+
+
+def _sent() -> None:
+    meter = _meter.get()
+    if meter is not None:
+        totals, lock = meter
+        with lock:
+            totals["sent"] += 1
 
 
 def _metered(usage: object) -> None:
@@ -553,6 +562,7 @@ class GroqProvider:
             left = time_left()
             if left is not None and left <= 0:
                 raise TimeoutError("budget spent")  # transient: counts like a timed-out request
+            _sent()
             status, headers, body = _groq_post(
                 {**payload, "model": model}, REQUEST_TIMEOUT if left is None else max(1.0, min(REQUEST_TIMEOUT, left)))
             _groq_window.update(headers)
