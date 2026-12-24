@@ -14,7 +14,6 @@ the embedding ranking and a keyword ranking (overlap of taxonomy skills).
 """
 import json
 import math
-import os
 from collections.abc import Callable
 from functools import lru_cache
 
@@ -62,17 +61,15 @@ def chunk_text(text: str, limit: int = CHUNK_CHARS) -> list[str]:
 
 @lru_cache(maxsize=1)
 def _load_model(name: str):
-    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
-    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-    from sentence_transformers import SentenceTransformer  # heavy (torch): import only when needed
+    from backend.embedder import OnnxEmbedder  # onnxruntime: loaded only when needed
 
-    return SentenceTransformer(name)
+    return OnnxEmbedder(config.EMBEDDING_MODEL_DIR, name)
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
-    """Embed locally with EMBEDDING_MODEL. The first call may download the model."""
+    """Embed locally with EMBEDDING_MODEL, run by ONNX Runtime from EMBEDDING_MODEL_DIR (no download)."""
     model = _load_model(config.EMBEDDING_MODEL)
-    return model.encode(texts, normalize_embeddings=True, show_progress_bar=False).tolist()
+    return model.encode(texts).tolist()
 
 
 def resume_query(resume_text: str) -> str:

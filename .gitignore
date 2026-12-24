@@ -8,3 +8,4 @@ chroma_db/
 .pytest_cache/
 *.pyc
 uploads/
+models/

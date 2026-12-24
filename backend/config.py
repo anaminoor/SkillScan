@@ -33,6 +33,8 @@ GEMINI_MODEL_FALLBACK = os.getenv("GEMINI_MODEL_FALLBACK", "").strip()
 # A relative CHROMA_PATH is relative to the project, not to wherever a script is run from.
 CHROMA_PATH = str(ROOT / os.getenv("CHROMA_PATH", "chroma_db"))
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+# The model exported to ONNX (backend/scripts/export_onnx.py); relative paths are from the project.
+EMBEDDING_MODEL_DIR = str(ROOT / os.getenv("EMBEDDING_MODEL_DIR", f"models/{EMBEDDING_MODEL}-onnx"))
 FRONTEND_DIR = ROOT / "frontend"
 
 
