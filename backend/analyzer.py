@@ -11,7 +11,7 @@ diff view and is never written or logged.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from backend import job_skills, parser, proficiency, retriever, rewriter, skills
+from backend import job_skills, llm, parser, proficiency, retriever, rewriter, skills
 from backend.schemas import (
     WEIGHTS,
     AnalysisResult,
@@ -27,10 +27,21 @@ from backend.schemas import (
 )
 
 CANDIDATE_JOBS = 10
-SKILLS_BY_KEYWORD = Notice(code="skills_by_keyword",
-                           message="The AI could not be used, so your skills were found by keyword matching.")
-REWRITES_UNAVAILABLE = Notice(code="rewrites_unavailable",
-                              message="Bullet rewrites are unavailable right now, so your bullets are shown as written.")
+
+
+def skills_by_keyword(rate_limited: bool = False) -> Notice:
+    """The notice for skills found by keyword, naming the provider in use and why it was not."""
+    who = llm.provider_label() or "The AI"
+    why = "hit its rate limit" if rate_limited else "could not be used"
+    later = " Try again in a minute." if rate_limited else ""
+    return Notice(code="skills_by_keyword", message=f"{who} {why}, so your skills were found by keyword matching.{later}")
+
+
+def rewrites_unavailable(rate_limited: bool = False) -> Notice:
+    who = llm.provider_label() or "The AI"
+    why = "hit its rate limit" if rate_limited else "could not reword your bullets right now"
+    later = " Try again in a minute." if rate_limited else ""
+    return Notice(code="rewrites_unavailable", message=f"{who} {why}, so your bullets are shown as written.{later}")
 
 
 @dataclass
@@ -204,8 +215,9 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
             jd_text=jd_text,
             diff=_diff(resume_text, jd_text, result),
         ))
-    notices = [SKILLS_BY_KEYWORD] if extraction.method == "taxonomy" else []
-    if any(b.reason == rewriter.UNAVAILABLE_REASON for m in matches for b in m.bullets):
-        notices.append(REWRITES_UNAVAILABLE)
+    notices = [skills_by_keyword(extraction.rate_limited)] if extraction.method == "taxonomy" else []
+    reasons = {b.reason for m in matches for b in m.bullets}
+    if reasons & {rewriter.UNAVAILABLE_REASON, rewriter.RATE_LIMITED_REASON}:
+        notices.append(rewrites_unavailable(rewriter.RATE_LIMITED_REASON in reasons))
     return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches,
                           notices=notices)

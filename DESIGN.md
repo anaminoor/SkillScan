@@ -76,6 +76,12 @@ buttons to Scan and to the sample data.
    how it works in 3 steps (Upload, Match, Close the gap); feature cards
    (Ranked matches, Skill radar, Resume vs job diff, Bullet rewriter, Roadmap,
    Never invents); the privacy promise.
+
+   Privacy notices (Home's promise, the Scan lede, About's privacy list) never
+   hardcode a provider: they name the one the server uses, from GET /api/provider
+   ("Your resume's text is sent to Groq (openai/gpt-oss-120b)..."), or say that
+   nothing leaves the server in demo mode. Until the answer arrives they say "If an
+   AI provider is switched on...".
 2. Scan: terminal-style drop zone for the resume (required), and an optional
    "Target a specific job" box for a pasted job description. After upload,
    stream real pipeline steps and notices as a log; errors show in the same log

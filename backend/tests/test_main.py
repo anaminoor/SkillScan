@@ -411,7 +411,7 @@ def test_past_the_deadline_scores_come_back_with_keyword_skills(index, stuck_llm
     else:
         result = r.json()
     assert codes(result) == ["deadline", "skills_by_keyword", "rewrites_unavailable"]
-    assert "bullet rewrites are unavailable right now" in " ".join(n["message"] for n in result["notices"]).lower()
+    assert "could not reword your bullets right now" in " ".join(n["message"] for n in result["notices"]).lower()
     fits = result["matches"][0]
     assert fits["job_id"] == "fits" and fits["score"] == 86
     assert all(b["suggested"] == b["original"] for b in fits["bullets"])
@@ -547,3 +547,33 @@ def test_frontend_files_are_revalidated_on_each_load():
     for path in ("/", "/js/router.js", "/css/pages.css", "/assets/logo-full.svg"):
         assert client.get(path).headers["cache-control"] == "no-cache", path
     assert "no-cache" not in client.get("/api/health").headers.get("cache-control", "")
+
+
+def test_a_rate_limited_groq_is_retried_once_then_the_scan_uses_keywords(index, sleeps, monkeypatch):
+    replies = []
+
+    def limited(payload, timeout):
+        replies.append(payload["model"])
+        return 429, {"retry-after": "2", "x-ratelimit-limit-tokens": "8000"}, {"error": {"message": "Rate limit"}}
+
+    monkeypatch.setattr(config, "LLM_PROVIDER", "groq")
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_" + "x" * 40)
+    monkeypatch.setattr(llm, "_groq_post", limited)
+    found = events(analyze(upload(), stream=True))
+    assert len(replies) == 4 and len(sleeps) == 2  # the profile and the advice: each tried twice
+    assert [d["message"] for k, d in found if k == "notice"] == ["Groq rate-limited, retrying (1/1)..."] * 2
+    kind, result = found[-1]
+    assert kind == "result" and codes(result) == ["skills_by_keyword", "rewrites_unavailable"]
+    messages = [n["message"] for n in result["notices"]]
+    assert all(m.startswith("Groq hit its rate limit") for m in messages)
+    assert result["matches"][0]["job_id"] == "fits" and result["matches"][0]["score"] == 86
+
+
+def test_the_provider_in_use_is_named_for_privacy_notices(monkeypatch):
+    assert client.get("/api/provider").json() == {"provider": "mock", "name": None, "model": None,
+                                                  "sends_resume": False}
+    monkeypatch.setattr(config, "LLM_PROVIDER", "groq")
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_" + "y" * 40)
+    r = client.get("/api/provider")
+    assert r.json() == {"provider": "groq", "name": "Groq", "model": "groq-model", "sends_resume": True}
+    assert "gsk_" not in r.text

@@ -1,7 +1,7 @@
 /* About: how scoring works, the never-invent rule, privacy and the evaluation results.
    The evaluation numbers are copied from the README's Evaluation section; update both together. */
 (function () {
-  const { el, tag, router } = window.SS;
+  const { el, tag, shell, router } = window.SS;
 
   // README.md, "Results (means over 12 resumes)". best: the column's best value, shown bold.
   const EVAL = [
@@ -19,7 +19,8 @@
     return el("section", { class: "block about-block", "aria-labelledby": id }, [tag(name), el("h2", { id, text: title }), ...body]);
   }
   const p = (text) => el("p", { text });
-  const ul = (items) => el("ul", { class: "checks" }, items.map((t) => el("li", { text: t })));
+  const ul = (items) => el("ul", { class: "checks" },
+    items.map((t) => (typeof t === "string" ? el("li", { text: t }) : t))); // or a ready <li>
 
   function evalTable() {
     const head = ["Method", "nDCG@5", "P@5", "R@10", "MRR"];
@@ -84,8 +85,7 @@
           "It is read in memory on the server, never written to disk and never logged.",
           "Progress messages and errors never contain its text.",
           "The result comes back only to you, and stays in this tab only: not in browser storage, gone on reload.",
-          "With Claude or Gemini switched on, its text goes to that provider to read your skills and reword bullets. " +
-            "The provider's data terms apply. In demo mode nothing leaves the machine.",
+          shell.providerNote("li"),
           "The downloadable report is built in your browser. It leaves out your resume's full text.",
         ]),
       ]),

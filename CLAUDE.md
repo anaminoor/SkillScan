@@ -7,8 +7,8 @@ and tailored bullet suggestions.
 ## Stack
 - Backend: Python, FastAPI
 - Embeddings: sentence-transformers; vector store: ChromaDB
-- LLM: Claude API or Gemini API, behind backend/llm.py (LLM_PROVIDER in .env;
-  "mock" provider for tests and demo with no key)
+- LLM: Groq (main), Claude API or Gemini API, behind backend/llm.py (LLM_PROVIDER
+  in .env; "mock" provider for tests and demo with no key)
 - Frontend: custom dark "Terminal Radar" UI (see DESIGN.md)
 
 ## Rules
@@ -24,8 +24,11 @@ and tailored bullet suggestions.
   lines, no error messages containing it). Process in memory only.
 - All LLM calls go through llm.generate_json(prompt, schema, fast). parser.py,
   analyzer.py and every other module must never import an LLM SDK (anthropic,
-  google-genai); only llm.py does (a test enforces this).
-- Provider and models come from .env: LLM_PROVIDER (claude | gemini | mock).
+  google-genai) or call a provider's API (api.groq.com); only llm.py does (a test
+  enforces this).
+- Provider and models come from .env: LLM_PROVIDER (groq | claude | gemini | mock).
+  Only the selected provider is ever called. Groq: GROQ_MODEL (openai/gpt-oss-120b)
+  for both, strict structured output, paced under its per-minute token limit.
   Claude: CLAUDE_MODEL for analysis, CLAUDE_MODEL_FAST (Haiku) for skill
   extraction. Gemini: GEMINI_MODEL (a Flash model) for bullet rewrites,
   GEMINI_MODEL_FAST (a Flash-Lite model, thinking GEMINI_THINKING_FAST) for skill

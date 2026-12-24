@@ -104,6 +104,24 @@
     wireSkip();
   }
 
+  const PROVIDER_UNKNOWN = "If an AI provider is switched on, it receives your resume's text to read your skills and reword bullets.";
+
+  /** What happens to resume text, naming the AI provider the server actually uses (GET /api/provider). */
+  function providerText(info) {
+    if (!info) return PROVIDER_UNKNOWN;
+    if (!info.sends_resume) return "Demo mode: no AI provider is switched on, so your resume's text never leaves the server.";
+    const model = info.model ? ` (${info.model})` : "";
+    return `Your resume's text is sent to ${info.name}${model} to read your skills and reword bullets. ` +
+      `${info.name}'s data terms apply.`;
+  }
+
+  /** An element (`tagName`, such as "li" or "span") holding providerText, filled in once the server says. */
+  function providerNote(tagName, cls) {
+    const node = el(tagName, { class: `provider-note ${cls || ""}`.trim(), text: providerText(null) });
+    window.SS.loadProvider().then((info) => { node.textContent = providerText(info); }, () => {});
+    return node;
+  }
+
   /** "Run a scan first", for pages that need a result. */
   function needScan(root, what) {
     clear(root).append(el("section", { class: "page empty-state" }, [
@@ -142,5 +160,5 @@
     return btn;
   }
 
-  window.SS = Object.assign(window.SS || {}, { shell: { start, toast, needScan, sampleButton } });
+  window.SS = Object.assign(window.SS || {}, { shell: { start, toast, needScan, sampleButton, providerNote } });
 })();

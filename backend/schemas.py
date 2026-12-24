@@ -34,6 +34,7 @@ class ExtractionResult(BaseModel):
     method: Literal["llm", "taxonomy"]  # "taxonomy" = keyword fallback, no LLM output used
     learning: list[str] = Field(default_factory=list)  # skills only mentioned as being learned or basic
     fallback_reason: str | None = None  # why the LLM was not used; never contains resume text
+    rate_limited: bool = False  # the LLM was not used because of the provider's rate limit
 
 
 class RequiredSkill(BaseModel):

@@ -57,8 +57,8 @@ def _when_read(reading: Future) -> Iterator[Job]:
 
 
 def _analyze(resume_text: str, jd_text: str, index: retriever.JobIndex, seconds: float,
-             step: Step, on_llm: Callable[[llm.Event], None]) -> AnalysisResult:
-    with llm.listening(on_llm), llm.budget(seconds):
+             step: Step, on_llm: Callable[[llm.Event], None], usage: dict | None = None) -> AnalysisResult:
+    with llm.listening(on_llm), llm.budget(seconds), llm.metering({} if usage is None else usage):
         if not jd_text:
             return analyzer.analyze(resume_text, index=index, progress=step)
         # The pasted job's skills are read while the resume's are: two LLM calls at once rather
@@ -83,6 +83,7 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
     seen: set[str] = set()  # kinds of LLM event so far
     open_ = [True]  # False once nobody reads the queue any more
     started = time.monotonic()
+    usage: dict = {}  # provider requests and tokens, counts only
 
     def put(kind: str, message: str, stage: str | None = None, count: int | None = None) -> None:
         data: dict = {"message": message}
@@ -102,7 +103,7 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
         seen.add(event.kind)
 
     work = asyncio.ensure_future(asyncio.to_thread(
-        _analyze, resume_text, jd_text, index, max(0.0, seconds - LLM_RESERVE), lambda m, stage=None, count=None: put("step", m, stage, count), on_llm))
+        _analyze, resume_text, jd_text, index, max(0.0, seconds - LLM_RESERVE), lambda m, stage=None, count=None: put("step", m, stage, count), on_llm, usage))
     end = loop.time() + seconds
     getter: asyncio.Future | None = None
     try:
@@ -146,6 +147,7 @@ async def run(resume_text: str, jd_text: str, index: retriever.JobIndex,
             return
         notices.append(DEADLINE)
     result.notices = notices + result.notices
-    log.info("analysis done in %.1fs: %d matches; notices: %s", time.monotonic() - started,
-             len(result.matches), ", ".join(n.code for n in result.notices) or "none")
+    log.info("analysis done in %.1fs: %d matches; %d LLM requests, %d prompt and %d answer tokens; notices: %s",
+             time.monotonic() - started, len(result.matches), usage.get("requests", 0), usage.get("prompt_tokens", 0),
+             usage.get("completion_tokens", 0), ", ".join(n.code for n in result.notices) or "none")
     yield "result", result

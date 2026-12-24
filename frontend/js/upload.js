@@ -131,11 +131,11 @@
     const setRunning = (on) => { running = on; if (hooks && hooks.running) hooks.running(on); };
 
     const title = el("h1", { id: "up-title", text: "Scan your resume against real jobs" });
-    const lede = el("p", {
-      class: "lede",
-      text: "Upload your resume to rank it against job postings and see your skill gaps. " +
-        "Your resume is processed in memory and never stored.",
-    });
+    const lede = el("p", { class: "lede" }, [
+      "Upload your resume to rank it against job postings and see your skill gaps. " +
+        "Your resume is processed in memory and never stored. ",
+      window.SS.shell.providerNote("span"),
+    ]);
 
     const prompt = el("div", { class: "prompt", text: "> drop your resume here or click to browse" });
     const hint = el("div", { class: "hint", text: "PDF, DOCX or .txt · up to 5 MB" });

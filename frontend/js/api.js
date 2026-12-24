@@ -50,6 +50,22 @@
   }
 
   /** A problem the server would report, caught before uploading; same codes and words. */
+  let providerAsked = null;
+
+  /** Which AI provider gets resume text: {provider, name, model, sends_resume}. Asked once per load. */
+  function loadProvider() {
+    providerAsked = providerAsked || fetch("/api/provider")
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .catch((e) => {
+        providerAsked = null; // ask again next time
+        throw e;
+      });
+    return providerAsked;
+  }
+
   function checkFile(file) {
     const name = file.name.toLowerCase();
     if (!FILE_TYPES.some((t) => name.endsWith(t))) {
@@ -146,6 +162,6 @@
   }
 
   window.SS = Object.assign(window.SS || {}, {
-    analyze, loadMock, loadJobs, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
+    analyze, loadMock, loadJobs, loadProvider, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
   });
 })();

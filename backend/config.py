@@ -10,8 +10,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # environment variables, those are used unchanged.
 load_dotenv(ROOT / ".env", override=True)
 
-# LLM backend: "claude", "gemini", or "mock" (canned JSON, no key needed).
+# LLM backend: "groq" (the main one), "claude", "gemini", or "mock" (canned JSON, no key needed).
+# Only the provider named here is ever called.
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock").strip().lower()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+# Groq: one model for skill extraction (reasoning "low") and bullet rewrites (GROQ_REASONING_EFFORT).
+GROQ_MODEL = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
+GROQ_REASONING_EFFORT = os.getenv("GROQ_REASONING_EFFORT", "").strip().lower() or "medium"
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
 CLAUDE_MODEL_FAST = os.getenv("CLAUDE_MODEL_FAST", "claude-haiku-5-5")
@@ -37,6 +42,9 @@ def _number(name: str, default: float) -> float:
     except ValueError:
         return default
 
+
+# Groq's tokens-per-minute limit for GROQ_MODEL, used until its responses report the real one.
+GROQ_TPM = int(_number("GROQ_TPM", 8000))
 
 # API. Origins allowed to call it from a browser, comma-separated (such as https://app.example.com);
 # empty allows only pages served by this app itself.

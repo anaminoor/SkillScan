@@ -23,7 +23,7 @@ browser.
 - [x] Phase 3: skill radar, resume vs JD diff, bullet rewriter (on mock data)
 - [x] Resume parser, skills taxonomy and skill extraction (`parser.py`, `schemas.py`)
 - [x] Job seed data and embedding retriever (ChromaDB)
-- [x] LLM provider layer (`backend/llm.py`: Claude, Gemini, mock)
+- [x] LLM provider layer (`backend/llm.py`: Groq, Claude, Gemini, mock)
 - [x] LLM skill-gap analysis and bullet suggestions (analyzer)
 - [x] Phase 7: the analysis API, with streamed progress, a deadline and rate limiting
 - [x] Phase 8: the UI on the real backend: live progress log, errors with next steps, notices, a targeted job
@@ -63,7 +63,7 @@ on your resume. They never invent experience.
 
 - Python, FastAPI
 - sentence-transformers (embeddings) and ChromaDB (vector store)
-- An LLM for skill extraction and bullet suggestions: Claude API or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key
+- An LLM for skill extraction and bullet suggestions: Groq (`openai/gpt-oss-120b`) by default, or the Claude or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key
 - Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
 
 ## Setup (Windows)
@@ -77,11 +77,13 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Open `.env` and pick an LLM provider with `LLM_PROVIDER`:
+Open `.env` and pick an LLM provider with `LLM_PROVIDER`. Only the provider named there
+is ever called; the code for the others stays unused.
 
 | `LLM_PROVIDER` | Needs | Notes |
 |---|---|---|
-| `mock` (default) | nothing | Returns canned JSON; used by the tests and the demo. |
+| `groq` (in `.env.example`) | `GROQ_API_KEY`; optional `GROQ_MODEL` (`openai/gpt-oss-120b`), `GROQ_REASONING_EFFORT` (`medium`), `GROQ_TPM` (`8000`) | The main provider. One model does both jobs, with strict structured output (the reply is decoded to fit the schema). See [Groq's limits](#groqs-limits). |
+| `mock` (default with no `.env`) | nothing | Returns canned JSON; used by the tests and the demo. |
 | `gemini` | `GEMINI_API_KEY`, `GEMINI_MODEL`; optional `GEMINI_MODEL_FAST`, `GEMINI_THINKING_FAST`, `GEMINI_MODEL_FALLBACK` | A Flash model (`GEMINI_MODEL`, such as `gemini-3.8-flash`) rewrites bullets. A Flash-Lite model (`GEMINI_MODEL_FAST`, `gemini-3.5-flash-lite` by default) extracts skills, thinking as little as `GEMINI_THINKING_FAST` says (`minimal` by default). Read [Privacy](#privacy) before using the free tier. |
 | `claude` | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`, `CLAUDE_MODEL_FAST` | Needs paid API credits. |
 
@@ -119,7 +121,7 @@ on your machine and makes no LLM call.
 
 Seeding also extracts each job's required skills, with an importance of high,
 medium or low, and stores them with the job. That is one LLM call per job (46 for
-the sample set), to the fast model (`CLAUDE_MODEL_FAST` or `GEMINI_MODEL_FAST`), the
+the sample set), to the fast model (`GROQ_MODEL`, `CLAUDE_MODEL_FAST` or `GEMINI_MODEL_FAST`), the
 same one that reads a resume or a pasted job. A job the LLM cannot read falls back
 to keyword matching. Stored skills are keyed by model, so after a change of fast
 model a new run asks again rather than reuse the old model's answers.
@@ -242,8 +244,8 @@ should know about how the result was made, each with a `code` and a `message`.
 
 | Notice code | Meaning |
 |---|---|
-| `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. |
-| `rewrites_unavailable` | Bullets are shown as written. |
+| `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. The message names the provider and says if it was its rate limit. |
+| `rewrites_unavailable` | Bullets are shown as written. The message names the provider and says if it was its rate limit. |
 | `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 120 by default) and finished without the LLM. |
 | `fallback_model` | A Gemini model stayed busy or rate-limited, so its fallback was tried (`GEMINI_MODEL` for skill extraction, `GEMINI_MODEL_FALLBACK` for rewrites). |
 
@@ -287,6 +289,11 @@ Browser pages from other origins may call the API only if listed in
 "title", "company", "location", "required_skills"}]}`. It returns no job descriptions
 and nothing from any resume; a job index that cannot be opened answers 503
 `index_unavailable`.
+
+`GET /api/provider` names the LLM provider that receives resume text, for the page's
+privacy notices: `{"provider": "groq", "name": "Groq", "model": "openai/gpt-oss-120b",
+"sends_resume": true}`, or `"name": null, "sends_resume": false` for the mock. It never
+returns a key.
 
 ### How scoring works
 
@@ -338,6 +345,37 @@ not shown: the bullet is labelled as already relevant. The checks cannot catch
 every change of meaning from reordering words, so compare each suggestion with the
 original before using it.
 
+## Groq's limits
+
+Groq's base limits for `openai/gpt-oss-120b` are small: in December 2026 this project's
+key reported 8,000 tokens a minute and 100 requests a day (`x-ratelimit-*` headers). So:
+
+- Requests are paced by those headers: a request that would not fit the tokens left
+  this minute waits until they refill, and the scan's log says so ("Groq: waiting 12s
+  for its per-minute token limit...").
+- A 429 is retried after the `Retry-After` Groq sends. In a web scan it is retried
+  once; if Groq is still rate-limited, the scan finishes on keyword skills and bullets
+  as written, with notices that say Groq hit its rate limit. Scripts such as
+  `seed_jobs.py` retry up to 4 times. A wait over 60 seconds (the daily limit) is not
+  waited out.
+- The bullet rewrites are split into groups of jobs, best first, so each request fits
+  within three quarters of the per-minute limit. A rate limit stops the later groups.
+- At most about 9,800 characters of a resume go to Groq (30,000 for the other
+  providers): the answer copies the bullets back, so the resume must fit a request
+  twice over. Skills past that point are still found by keyword matching.
+- A higher Groq plan raises the limits; set `GROQ_TPM` to its tokens per minute.
+
+In testing (December 2026), a scan of the fictional `eval/resumes/ml_student.txt` with
+Groq took 13.5 seconds end to end: 3 requests (the resume's skills, then the rewrites,
+asked once more for the bullets that came back unchanged), 3,733 prompt and 6,661 answer
+tokens. Most answer tokens are the model's hidden reasoning; `GROQ_REASONING_EFFORT=low`
+spends fewer. 15 of the 19 bullet suggestions across the 10 jobs were reworded (4
+distinct bullets), and the other 4 were marked already relevant. At about 10,000
+tokens a scan, a second scan within the same minute may wait for the limit to refill.
+
+Switching providers does not touch the job index: the jobs' stored skills are kept and
+used as they are. Only running `seed_jobs.py` again would ask the new provider.
+
 ## Privacy
 
 - SkillScan processes resumes in memory. It never stores or logs resume text, and
@@ -348,9 +386,12 @@ original before using it.
 - The analysis result, including your resume text, is returned only to you, the
   uploader, and is never stored: not on the server, and not in your browser beyond
   the open page.
-- **With `LLM_PROVIDER=claude` or `gemini`, resume text is sent to that provider**:
-  the text (up to 30,000 characters) to extract skills, and selected bullet points
-  to reword them. The provider's own data terms apply.
+- **With `LLM_PROVIDER=groq`, `claude` or `gemini`, resume text is sent to that
+  provider**: the text (up to 30,000 characters, or about 9,800 for Groq) to extract
+  skills, and selected bullet points to reword them. The provider's own data terms
+  apply. The page's privacy notices (Home, Scan and About) name the provider and
+  model the server actually uses, from `GET /api/provider`, or say that nothing leaves
+  the server in demo mode.
 - **Do not use real resumes with Gemini's free tier.** Google's
   [terms for unpaid services](https://ai.google.dev/gemini-api/terms) allow it to use
   what you send to improve its products, and human reviewers may read it.

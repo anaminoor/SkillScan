@@ -80,3 +80,11 @@ def test_every_stylesheet_with_animations_stops_them_for_reduced_motion():
         css = _source(path)
         if re.search(r"\banimation\s*:", css):
             assert "prefers-reduced-motion: reduce" in css, path.name
+
+
+def test_privacy_notices_name_the_provider_from_the_server_never_a_hardcoded_one():
+    for name in ("pages/home.js", "pages/about.js", "upload.js"):
+        assert "providerNote(" in _code(FRONTEND / "js" / name), name
+    for path in SCRIPTS:
+        for provider in ("Groq", "Gemini", "Claude"):
+            assert provider not in _code(path), (path.name, provider)

@@ -22,6 +22,11 @@ MAX_TIP_CHARS = 200
 KEPT_REASON = "Kept as written: no rewording that passed the checks."
 RELEVANT_REASON = "Already relevant to this job: no rewording would do more than swap a word."
 UNAVAILABLE_REASON = "Kept as written: the AI rewrite was not available."
+RATE_LIMITED_REASON = "Kept as written: the AI was at its rate limit. Try again in a minute."
+# A request for advice must fit the provider's per-minute token limit (llm.token_limit()), if it
+# has one. Its answer is guessed at this many tokens per rewrite and per tip, plus thinking time.
+SHARE_OF_LIMIT = 0.75  # room for guesses that run low
+TOKENS_PER_REWRITE, TOKENS_PER_TIP, THINKING_TOKENS = 25, 40, 1_500
 
 
 # ---------------------------------------------------------------- the resume's bullets
@@ -429,38 +434,94 @@ def _reason(job: JobContext, suggested: str) -> str:
     return f"Reworded for a job that asks for {', '.join(named[:3])}." if named else "Reworded for this job."
 
 
+def _missing(jobs: list[JobContext]) -> list[str]:
+    return list(dict.fromkeys(s for job in jobs for s in job.missing))
+
+
+def _cost(jobs: list[JobContext], numbered: list[str], ids: dict[str, int], headings: dict[str, list[str]]) -> int:
+    """A high guess at the tokens one request for these jobs' advice uses, prompt and answer."""
+    pending = {(job.job_id, ids[b]) for job in jobs for b in job.bullets}
+    missing = _missing(jobs)
+    prompt = _prompt(jobs, numbered, pending, {}, missing, headings)
+    answer = sum(llm.estimate_tokens(numbered[i - 1]) + TOKENS_PER_REWRITE for _, i in pending)
+    return llm.prompt_tokens(prompt, Advice) + answer + TOKENS_PER_TIP * len(missing) + THINKING_TOKENS
+
+
+def groups(jobs: list[JobContext], numbered: list[str], ids: dict[str, int],
+           headings: dict[str, list[str]]) -> list[list[JobContext]]:
+    """The jobs in rank order, split into groups whose requests each fit within the share of the
+    provider's per-minute token limit; one group if it has no such limit. A job never splits."""
+    limit = llm.token_limit()
+    if limit is None:
+        return [jobs] if jobs else []
+    found: list[list[JobContext]] = []
+    for job in jobs:
+        if found and _cost(found[-1] + [job], numbered, ids, headings) <= limit * SHARE_OF_LIMIT:
+            found[-1].append(job)
+        else:
+            found.append([job])
+    return found
+
+
 def advise(jobs: list[JobContext], headings: dict[str, list[str]] | None = None,
            ) -> tuple[dict[str, list[BulletSuggestion]], dict[str, str]]:
-    """(bullet suggestions per job_id, tip per missing skill) from one batched LLM call.
+    """(bullet suggestions per job_id, tip per missing skill) from batched LLM calls: one, or
+    one per group of jobs if the provider's per-minute token limit needs it (groups()).
 
     `headings` maps a bullet to the skills on its own heading (bullet_headings), which its
     rewrite may name. Rejected, unreadable or unchanged rewrites, and those that only swap a
     verb, are asked for once more. Whatever still fails, or everything if the LLM is unavailable,
     is returned as originally written: as "relevant" if the model only swapped words, else "kept".
+    Once the LLM is unavailable (or rate-limited), later groups are not asked at all.
     """
     headings = headings or {}
     numbered = list(dict.fromkeys(b for job in jobs for b in job.bullets))
     ids = {bullet: i for i, bullet in enumerate(numbered, 1)}
-    pending = {(job.job_id, ids[b]) for job in jobs for b in job.bullets}
-    missing = list(dict.fromkeys(s for job in jobs for s in job.missing))
+    missing = _missing(jobs)
     accepted: dict[tuple[str, int], str] = {}
     relevant: set[tuple[str, int]] = set()  # the model found nothing to change but a word or two
-    feedback: dict[tuple[str, int], list[str]] = {}
     tips: dict[str, str] = {}
     kept_reason = KEPT_REASON
 
+    for group in groups(jobs, numbered, ids, headings):
+        failure = _advise_group(group, numbered, ids, headings, accepted, relevant, tips)
+        if failure:
+            kept_reason = failure
+            break
+
+    suggestions = {}
+    for job in jobs:
+        suggestions[job.job_id] = []
+        for original in job.bullets:
+            key = (job.job_id, ids[original])
+            if key in accepted:
+                item = BulletSuggestion(original=original, suggested=accepted[key],
+                                        reason=_reason(job, accepted[key]), status="reworded")
+            elif key in relevant:
+                item = BulletSuggestion(original=original, suggested=original, reason=RELEVANT_REASON, status="relevant")
+            else:
+                item = BulletSuggestion(original=original, suggested=original, reason=kept_reason, status="kept")
+            suggestions[job.job_id].append(item)
+    return suggestions, {s: tips.get(s) or default_tip(s) for s in missing}
+
+
+def _advise_group(jobs: list[JobContext], numbered: list[str], ids: dict[str, int], headings: dict[str, list[str]],
+                  accepted: dict, relevant: set, tips: dict) -> str | None:
+    """Ask for one group's rewrites and tips (twice at most), adding what passes to `accepted`,
+    `relevant` and `tips`. Returns the reason to give kept bullets if the LLM was unavailable."""
+    pending = {(job.job_id, ids[b]) for job in jobs for b in job.bullets}
+    missing = _missing(jobs)
+    feedback: dict[tuple[str, int], list[str]] = {}
     for attempt in range(2):
-        if not pending and (attempt or not missing):
+        asked = [s for s in missing if s not in tips]
+        if not pending and (attempt or not asked):
             break
         try:
-            reply = llm.generate_json(
-                _prompt(jobs, numbered, pending, feedback, [s for s in missing if s not in tips], headings), Advice
-            )
+            reply = llm.generate_json(_prompt(jobs, numbered, pending, feedback, asked, headings), Advice)
         except llm.LLMOutputError:
             continue
-        except llm.LLMError:
-            kept_reason = UNAVAILABLE_REASON
-            break
+        except llm.LLMError as e:
+            return RATE_LIMITED_REASON if e.rate_limited else UNAVAILABLE_REASON
         by_name = {s.casefold(): s for s in missing}
         for tip in reply.tips:
             name = by_name.get(skills.normalize_skill(tip.skill).casefold())
@@ -482,18 +543,4 @@ def advise(jobs: list[JobContext], headings: dict[str, list[str]] | None = None,
             else:
                 accepted[key] = suggested
                 pending.discard(key)
-
-    suggestions = {}
-    for job in jobs:
-        suggestions[job.job_id] = []
-        for original in job.bullets:
-            key = (job.job_id, ids[original])
-            if key in accepted:
-                item = BulletSuggestion(original=original, suggested=accepted[key],
-                                        reason=_reason(job, accepted[key]), status="reworded")
-            elif key in relevant:
-                item = BulletSuggestion(original=original, suggested=original, reason=RELEVANT_REASON, status="relevant")
-            else:
-                item = BulletSuggestion(original=original, suggested=original, reason=kept_reason, status="kept")
-            suggestions[job.job_id].append(item)
-    return suggestions, {s: tips.get(s) or default_tip(s) for s in missing}
+    return None

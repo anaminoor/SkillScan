@@ -6,6 +6,10 @@ from backend import config, llm, retriever
 from backend.tests.fakes import fake_embed
 
 
+def no_network(payload, timeout):
+    raise AssertionError("tests must not call Groq: use the `groq` fixture in test_groq.py")
+
+
 @pytest.fixture(autouse=True)
 def mock_llm(monkeypatch):
     def refuse(seconds):
@@ -18,7 +22,13 @@ def mock_llm(monkeypatch):
     monkeypatch.setattr(config, "GEMINI_MODEL_FAST", "gemini-fast")
     monkeypatch.setattr(config, "GEMINI_THINKING_FAST", "minimal")
     monkeypatch.setattr(config, "GEMINI_MODEL_FALLBACK", "")
+    monkeypatch.setattr(config, "GROQ_API_KEY", "")
+    monkeypatch.setattr(config, "GROQ_MODEL", "groq-model")
+    monkeypatch.setattr(config, "GROQ_REASONING_EFFORT", "medium")
+    monkeypatch.setattr(config, "GROQ_TPM", 8000)
     monkeypatch.setattr(llm, "_sleep", refuse)
+    monkeypatch.setattr(llm, "_groq_post", no_network)
+    llm._groq_window.reset()
     llm.clear_mock_responses()
     yield
     llm.clear_mock_responses()

@@ -2,7 +2,7 @@
 
     python backend/scripts/try_analyzer.py path/to/resume.pdf
 
-With LLM_PROVIDER=claude or gemini, resume text is sent to that provider. Prints
+With LLM_PROVIDER=groq, claude or gemini, resume text is sent to that provider. Prints
 scores and skill names only, never the resume text or its bullets. Build the
 index first with seed_jobs.py.
 """

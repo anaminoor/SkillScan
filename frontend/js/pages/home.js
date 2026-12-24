@@ -117,7 +117,7 @@
           el("li", { text: "Results stay in this tab only: not in browser storage, gone on reload." }),
           el("li", { text: "No signup, no login, no analytics." }),
           el("li", { text: "The report you download is made in your browser." }),
-          el("li", { text: "When an AI provider is on, it receives the text to read your skills and reword bullets." }),
+          shell.providerNote("li"),
         ]),
         el("a", { class: "more", href: "#/about", text: "How scoring and privacy work →" }),
       ]),

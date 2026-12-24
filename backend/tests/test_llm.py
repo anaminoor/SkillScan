@@ -314,12 +314,12 @@ def test_model_id_names_the_provider_and_model(monkeypatch):
 
 
 def test_provider_names_registered():
-    assert set(llm.PROVIDERS) == {"claude", "gemini", "mock"}
+    assert set(llm.PROVIDERS) == {"groq", "claude", "gemini", "mock"}
 
 
 def test_only_llm_module_imports_an_sdk():
     backend = Path(__file__).resolve().parent.parent
-    sdk = re.compile(r"^\s*(?:import|from)\s+(?:anthropic|google\.genai|google)\b", re.MULTILINE)
+    sdk = re.compile(r"^\s*(?:import|from)\s+(?:anthropic|google\.genai|google|groq)\b|api\.groq\.com", re.MULTILINE)
     offenders = [
         str(p.relative_to(backend))
         for p in backend.rglob("*.py")

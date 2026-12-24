@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import config, parser, pipeline, retriever
+from backend import config, llm, parser, pipeline, retriever
 from backend.ratelimit import RateLimiter
 from backend.uploads import UploadError, read_form
 
@@ -114,6 +114,12 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    @app.get("/api/provider")
+    def provider() -> dict:
+        """Which LLM provider gets resume text, so privacy notices name the one in use. No keys."""
+        name = llm.provider_label()
+        return {"provider": config.LLM_PROVIDER, "name": name, "model": llm.model_name(), "sends_resume": name is not None}
 
     @app.get("/api/jobs")
     def jobs():

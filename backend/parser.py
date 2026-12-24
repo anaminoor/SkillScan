@@ -14,6 +14,9 @@ from backend.schemas import ExtractionResult, ResumeProfile
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PROMPT_CHARS = 30_000
+# Under a per-minute token limit (Groq's), the resume must fit in one request twice over, since
+# the answer copies its bullets: this share of the limit, less the instructions, halved.
+SHARE_OF_LIMIT = 0.75
 ALLOWED = {".pdf", ".docx", ".txt"}
 
 # pypdf's warnings can quote bytes from the file, which would put resume text in logs.
@@ -213,14 +216,24 @@ def _normalized(profile: ResumeProfile, text: str) -> ResumeProfile:
     return profile
 
 
+def prompt_chars() -> int:
+    """How much of a resume goes to the LLM: MAX_PROMPT_CHARS, or less under a per-minute token
+    limit. Skills past the cut are still found by keyword matching over the whole text."""
+    limit = llm.token_limit()
+    if limit is None:
+        return MAX_PROMPT_CHARS
+    room = (limit * SHARE_OF_LIMIT - llm.prompt_tokens(_PROMPT, ResumeProfile)) / 2
+    return max(0, min(MAX_PROMPT_CHARS, int(room * llm.CHARS_PER_TOKEN)))
+
+
 def extract_profile(text: str) -> ExtractionResult:
     """Skills/projects/experience via the fast LLM; keyword fallback if the LLM is unusable.
 
     Invalid model output is retried once. Any other LLM failure (no key, request
     error, unknown provider) goes straight to the fallback.
     """
-    prompt = _PROMPT + text[:MAX_PROMPT_CHARS]
-    reason = ""
+    prompt = _PROMPT + text[:prompt_chars()]
+    reason, rate_limited = "", False
     for _attempt in range(2):
         try:
             profile = _normalized(llm.generate_json(prompt, ResumeProfile, fast=True), text)
@@ -231,7 +244,7 @@ def extract_profile(text: str) -> ExtractionResult:
         except llm.LLMOutputError as e:
             reason = str(e)
         except llm.LLMError as e:
-            reason = str(e)
+            reason, rate_limited = str(e), e.rate_limited
             break
     stated = proficiency.without_negated(text)  # "no experience with React" claims nothing
     found = skills.match_skills(stated)
@@ -240,4 +253,5 @@ def extract_profile(text: str) -> ExtractionResult:
         learning=proficiency.learning_skills(stated, found),
         method="taxonomy",
         fallback_reason=reason,
+        rate_limited=rate_limited,
     )
