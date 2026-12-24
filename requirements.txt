@@ -7,7 +7,7 @@ anthropic>=0.40
 google-genai>=1.0
 # Embeddings: all-MiniLM-L6-v2 exported to ONNX (requirements-export.txt), run without torch.
 onnxruntime>=1.17
-tokenizers>=0.15
+tokenizers>=0.15,<1
 numpy>=1.26
 chromadb>=0.5
 pypdf[crypto]>=4.0
