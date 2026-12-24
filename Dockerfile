@@ -43,7 +43,7 @@ USER app
 RUN python backend/scripts/seed_jobs.py --skills-from backend/data/indexed_skills.json \
  && test ! -e .env
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=90s \
   CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/api/health', timeout=4)"
 # The app reads the client address itself (TRUSTED_PROXY_HOPS, CLIENT_IP_HEADER), so uvicorn's
 # own proxy-header handling is off. Hosts that set PORT get it.

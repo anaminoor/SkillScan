@@ -74,3 +74,25 @@ def test_the_docker_image_never_gets_a_key_file_and_has_no_torch():
     assert "torch" not in final.replace("no torch", "") and "COPY --from=export" in final
     assert "COPY --from=deps /opt/venv" in final and "requirements-export" not in final
 
+
+
+def test_the_render_blueprint_is_docker_on_the_free_plan_with_no_secret_values():
+    import re
+
+    import yaml
+
+    blueprint = yaml.safe_load((config.ROOT / "render.yaml").read_text(encoding="utf-8"))
+    (web,) = blueprint["services"]
+    assert (web["type"], web["runtime"], web["plan"]) == ("web", "docker", "free")
+    assert web["dockerfilePath"] == "./Dockerfile" and web["healthCheckPath"] == "/api/health"
+    env = {e["key"]: e for e in web["envVars"]}
+    # Every key is one the app reads (a typo would be silently ignored), or Render's PORT.
+    read = set(re.findall(r'(?:getenv|_number)\("([A-Z_]+)"', (config.ROOT / "backend" / "config.py").read_text(encoding="utf-8")))
+    assert set(env) - read == {"PORT"}
+    # Keys are entered in the Dashboard, never written here.
+    for key, entry in env.items():
+        if key.endswith("_API_KEY"):
+            assert entry.get("sync") is False and "value" not in entry, key
+    assert env["PORT"]["value"] == "10000" and "${PORT:-8000}" in (config.ROOT / "Dockerfile").read_text(encoding="utf-8")
+    assert env["EMBEDDING_THREADS"]["value"] == "1" and float(env["ANALYZE_DEADLINE_SECONDS"]["value"]) >= 60
+    assert env["TRUSTED_PROXY_HOPS"]["value"] == "1" and env["CLIENT_IP_CHECK"]["value"] == "0"

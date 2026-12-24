@@ -7,8 +7,9 @@
   const MAX_BYTES = 5 * 1024 * 1024;
   const MAX_JD_CHARS = 50000;
   const FILE_TYPES = [".pdf", ".docx", ".txt"];
-  // A scan makes no AI request and the server gives up on it after 30 s, so a longer silence
-  // means the connection is gone.
+  // A scan makes no AI request, and while it works the server sends a keep-alive comment every
+  // 15 s (main.KEEPALIVE_SECONDS), however slow its CPU, so a longer silence means the
+  // connection is gone.
   const SILENCE_LIMIT_MS = 60000;
 
   class ApiError extends Error {

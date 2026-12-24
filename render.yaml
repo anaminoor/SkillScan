@@ -1,0 +1,41 @@
+# Render Blueprint: SkillScan on Render's free plan (0.1 CPU, 512 MB; sleeps after 15 idle minutes).
+# Create it in the Render Dashboard with New > Blueprint and this repository. Render asks for the
+# values marked sync: false then; never write a key into this file. Settings are explained in
+# .env.example and the README (Deployment).
+services:
+  - type: web
+    name: skillscan
+    runtime: docker
+    plan: free
+    region: oregon  # cannot be changed after creation
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      # Render's default port; the image's start command listens on $PORT.
+      - key: PORT
+        value: "10000"
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false  # secret: entered in the Dashboard
+      # A tenth of a CPU: one embedding thread, and room for a slow scan. A 2-page resume takes
+      # about 15-40 s here; the browser keeps waiting while the server sends keep-alives.
+      - key: EMBEDDING_THREADS
+        value: "1"
+      - key: ANALYZE_DEADLINE_SECONDS
+        value: "90"
+      # Requests reach the app through Render's proxy, which appends the client to
+      # X-Forwarded-For. Check it once live (README, Deployment > Render), then set CLIENT_IP_CHECK
+      # back to 0.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: CLIENT_IP_CHECK
+        value: "0"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "5"
+      - key: RATE_LIMIT_REWRITES_PER_MINUTE
+        value: "10"
+      - key: REWRITES_PER_DAY
+        value: "40"

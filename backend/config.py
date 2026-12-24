@@ -71,3 +71,7 @@ REWRITES_PER_DAY = int(_number("REWRITES_PER_DAY", 40))
 TRUSTED_PROXY_HOPS = int(_number("TRUSTED_PROXY_HOPS", 0))
 # Or a header the host sets itself and overwrites, such as Fly-Client-IP; empty = not used.
 CLIENT_IP_HEADER = os.getenv("CLIENT_IP_HEADER", "").strip()
+# 1 turns on GET /api/client-ip, which shows a caller how the app sees their own request (the
+# address it keys rate limits by, and the proxy headers it came with), to check TRUSTED_PROXY_HOPS
+# after deploying. Off by default; turn it off again once checked.
+CLIENT_IP_CHECK = os.getenv("CLIENT_IP_CHECK", "").strip() == "1"

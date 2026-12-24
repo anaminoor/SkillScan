@@ -195,6 +195,8 @@ def events(response) -> list[tuple[str, dict]]:
     assert response.headers["content-type"].startswith("text/event-stream")
     found = []
     for block in response.text.strip().split("\n\n"):
+        if block.startswith(":"):
+            continue  # a keep-alive comment
         kind = re.search(r"^event: (.+)$", block, re.M).group(1)
         found.append((kind, json.loads(re.search(r"^data: (.+)$", block, re.M).group(1))))
     return found
@@ -340,6 +342,23 @@ def test_past_the_deadline_the_scan_is_a_friendly_error(index, stuck_scan, strea
         assert events(r)[-1] == ("error", pipeline.TIMED_OUT)
     else:
         assert r.status_code == 504 and r.json()["code"] == "timeout"
+
+
+def test_a_slow_scan_streams_keep_alive_comments_until_its_result(index, monkeypatch):
+    release = threading.Event()
+    real = pipeline._analyze
+
+    def slow(*args):
+        release.wait(0.5)  # a scan that is slow but within its deadline
+        return real(*args)
+
+    monkeypatch.setattr(pipeline, "_analyze", slow)
+    monkeypatch.setattr(main, "KEEPALIVE_SECONDS", 0.05)
+    with TestClient(main.app) as app_client:
+        r = app_client.post("/api/analyze", files=upload(), headers={"Accept": "text/event-stream"})
+    assert r.text.count(main.KEEPALIVE) >= 3
+    found = events(r)
+    assert found[0][0] == "step" and found[-1][0] == "result"
 
 
 def test_an_unexpected_failure_is_a_friendly_error_that_quotes_nothing(index, monkeypatch, caplog):

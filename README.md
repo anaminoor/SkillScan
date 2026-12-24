@@ -336,7 +336,7 @@ Errors are JSON, `{"error": "a message for people", "code": "..."}`:
 | 429 | `daily_cap` | Rewrite only: the server's `REWRITES_PER_DAY` (40, all clients together) is used up. The message says scanning still works and when tailoring is back (00:00 UTC); `Retry-After` gives the seconds. The panel shows no Retry button. |
 | 503 | `no_jobs`, `index_unavailable` | No job index to compare against. |
 | 503 | `llm_busy`, `llm_unavailable` | Rewrite only: the LLM is at its rate limit, or could not be used. Only the bullet panel shows it, with a Retry button. |
-| 504 | `timeout` | The scan passed `ANALYZE_DEADLINE_SECONDS` (30). |
+| 504 | `timeout` | The scan passed `ANALYZE_DEADLINE_SECONDS` (30; 90 in `render.yaml`). |
 | 500 | `internal` | Anything else. |
 
 The rate limits and the daily cap are kept per process, in memory (a restart resets
@@ -547,13 +547,69 @@ CPU it is likely to be several times longer; that is not measured.
 The pick for a free demo with no card is **Render**: the measured peak (245 MB for normal
 scans, about 300 MB for the largest) leaves room in 512 MB, and the cost is about a minute
 on the first visit after 15 idle minutes. **Koyeb** stays awake for an hour after each visit,
-which suits a demo shown in one sitting, but needs a card. On both, set
-`EMBEDDING_THREADS=1`. With 0.1 CPU a scan is several times slower than here, and the
-largest one (3.3 s here) could pass `ANALYZE_DEADLINE_SECONDS` (30 s). Measure it after
-deploying, and raise the deadline or lower the resume limit if needed. On any host, set
+which suits a demo shown in one sitting, but needs a card. On any host, set
 `TRUSTED_PROXY_HOPS` or `CLIENT_IP_HEADER` (see [API](#api)) to how its proxy passes the
 client address, and keep one instance, since the rate limits and the daily cap live in the
 process.
+
+### Render
+
+`render.yaml` is a Render Blueprint: in the Render Dashboard choose New > Blueprint and this
+repository. It makes one Docker web service on the free plan, health-checked on
+`/api/health`, listening on Render's port 10000 (`PORT`), redeployed on each commit.
+
+Settings, as set in `render.yaml` (Render asks for the secret one when the Blueprint is
+created; change any of them later under the service's Environment):
+
+| Variable | Value | Secret? | Why |
+|---|---|---|---|
+| `GROQ_API_KEY` | your Groq key | **Yes** | Only "Tailor my bullets" uses it; scans never do |
+| `LLM_PROVIDER` | `groq` | No | |
+| `PORT` | `10000` | No | Render's default port. The docs do not promise to set it, so it is set here |
+| `EMBEDDING_THREADS` | `1` | No | A tenth of a CPU: more threads only wait for each other |
+| `ANALYZE_DEADLINE_SECONDS` | `90` | No | See below |
+| `TRUSTED_PROXY_HOPS` | `1` | No | See below |
+| `CLIENT_IP_CHECK` | `0` | No | `1` only while checking the hop count |
+| `RATE_LIMIT_PER_MINUTE`, `RATE_LIMIT_REWRITES_PER_MINUTE`, `REWRITES_PER_DAY` | `5`, `10`, `40` | No | The defaults, written out so they are easy to find |
+
+Everything else keeps its default. With `LLM_PROVIDER=claude` or `gemini` instead, add
+`ANTHROPIC_API_KEY` or `GEMINI_API_KEY` (secret) and that provider's model variables from
+`.env.example`. Do not set `CHROMA_PATH`, `EMBEDDING_MODEL` or `EMBEDDING_MODEL_DIR`: the
+image's index and model are built for the defaults. `CORS_ORIGINS` stays empty, because the
+page and the API share one address.
+
+**Scan time on 0.1 CPU.** One embedding thread used 0.9 CPU-seconds for the fictional
+resume, and 1.6-4 for resumes of 2,500-8,000 characters. At a tenth of a CPU that is about
+9 s and 15-40 s. The largest resume read (30,000 characters) used 7-15 CPU-seconds, so up
+to about 2.5 minutes. `ANALYZE_DEADLINE_SECONDS=90` covers the first two and stops the
+rest with "try again" (that scan's work still finishes in the background). Two scans at
+once share the CPU. While a scan works, the server sends a keep-alive comment every 15
+seconds, so the browser (which gives up after 60 seconds of silence) and Render's proxy keep
+the connection open. These are estimates from this laptop's CPU time, not measured on Render.
+
+**Client addresses.** Rate limits are kept per client address. Render's docs do not say how
+`X-Forwarded-For` is built; they say only that requests pass through Cloudflare. Each proxy
+appends the address it got the request from, and the app counts `TRUSTED_PROXY_HOPS` entries
+from the right. One hop is the safe start. If it is too low, the app sees a proxy's address,
+and visitors share a limit. If it is too high, a visitor could write their own address and
+dodge the limit. uvicorn's own proxy handling stays off (`--no-proxy-headers`), so Render's
+`FORWARDED_ALLOW_IPS` setting has no effect. To check it once live:
+
+1. Set `CLIENT_IP_CHECK=1` under Environment and let the service restart.
+2. Open `https://<your-service>.onrender.com/api/client-ip`. `client_ip` must be your own
+   public address, the one a "what is my IP" page shows. In `x_forwarded_for`, your address
+   should be the last entry. If it is the second-to-last, set `TRUSTED_PROXY_HOPS=2`.
+3. Send a forged header:
+   `curl -H "X-Forwarded-For: 203.0.113.7" https://<your-service>.onrender.com/api/client-ip`.
+   `203.0.113.7` should appear on the left of `x_forwarded_for`, and `client_ip` must still
+   be your address. If it shows `203.0.113.7`, the hop count is too high.
+4. From another network (a phone on mobile data), `client_ip` should change to that
+   network's address.
+5. Set `CLIENT_IP_CHECK=0` again.
+
+If `other_headers` shows `cf-connecting-ip` equal to your address even with the forged
+header, `CLIENT_IP_HEADER=CF-Connecting-IP` is an alternative. Use it only if requests can
+reach the service through Cloudflare alone, which Render's docs suggest but do not promise.
 
 ## Privacy
 

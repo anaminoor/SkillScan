@@ -57,3 +57,29 @@ def test_a_header_the_host_sets_wins_when_named(monkeypatch):
     monkeypatch.setattr(config, "TRUSTED_PROXY_HOPS", 1)
     assert client_ip(request(fly_client_ip="198.51.100.4", x_forwarded_for="6.6.6.6")) == "198.51.100.4"
     assert client_ip(request(x_forwarded_for="6.6.6.6")) == "10.0.0.9"  # missing: the peer, never XFF
+
+
+def test_the_check_endpoint_is_off_unless_asked_for(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend import main
+
+    monkeypatch.setattr(config, "CLIENT_IP_CHECK", False)
+    assert TestClient(main.create_app()).get("/api/client-ip").status_code == 404
+
+
+def test_the_check_endpoint_shows_the_callers_own_chain_and_the_address_used(monkeypatch, caplog):
+    from fastapi.testclient import TestClient
+
+    from backend import main
+
+    monkeypatch.setattr(config, "CLIENT_IP_CHECK", True)
+    monkeypatch.setattr(config, "TRUSTED_PROXY_HOPS", 1)
+    caplog.set_level("DEBUG")
+    r = TestClient(main.create_app()).get("/api/client-ip", headers={
+        "X-Forwarded-For": "198.51.100.1, 203.0.113.7", "CF-Connecting-IP": "203.0.113.7"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["client_ip"] == "203.0.113.7" and body["x_forwarded_for"] == ["198.51.100.1", "203.0.113.7"]
+    assert body["other_headers"] == {"cf-connecting-ip": "203.0.113.7"} and body["trusted_proxy_hops"] == 1
+    assert "203.0.113.7" not in caplog.text and "198.51.100.1" not in caplog.text

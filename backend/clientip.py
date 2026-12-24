@@ -29,6 +29,26 @@ def _valid(value: str) -> str | None:
         return None
 
 
+FORWARDING_HEADERS = ("cf-connecting-ip", "true-client-ip", "x-real-ip", "forwarded")
+
+
+def forwarded_chain(request: Request) -> list[str]:
+    """Every X-Forwarded-For entry, oldest first, from all such headers in order."""
+    return [part.strip() for value in request.headers.getlist("x-forwarded-for") for part in value.split(",")]
+
+
+def explain(request: Request) -> dict:
+    """How the app sees this request: only the caller's own addresses (for GET /api/client-ip)."""
+    return {
+        "client_ip": client_ip(request),
+        "peer": request.client.host if request.client else UNKNOWN,
+        "x_forwarded_for": forwarded_chain(request),
+        "other_headers": {h: request.headers[h] for h in FORWARDING_HEADERS if h in request.headers},
+        "trusted_proxy_hops": config.TRUSTED_PROXY_HOPS,
+        "client_ip_header": config.CLIENT_IP_HEADER,
+    }
+
+
 def client_ip(request: Request) -> str:
     peer = request.client.host if request.client else UNKNOWN
     if config.CLIENT_IP_HEADER:
@@ -38,7 +58,7 @@ def client_ip(request: Request) -> str:
     if hops <= 0:
         return peer
     # Every X-Forwarded-For header, in order, as one list (a proxy may add a header or append).
-    chain = [part for value in request.headers.getlist("x-forwarded-for") for part in value.split(",")]
+    chain = forwarded_chain(request)
     if len(chain) < hops:
         return peer  # not sent through all the proxies: the peer is the nearest thing to the truth
     return _valid(chain[-hops]) or peer

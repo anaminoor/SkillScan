@@ -33,7 +33,7 @@ from fastapi.staticfiles import StaticFiles
 
 from pydantic import ValidationError
 
-from backend import config, llm, parser, pipeline, retriever, rewriter
+from backend import clientip, config, llm, parser, pipeline, retriever, rewriter
 from backend.clientip import client_ip
 from backend.ratelimit import DailyCap, RateLimiter
 from backend.schemas import RewriteRequest
@@ -98,10 +98,35 @@ def _sse(kind: str, data: object) -> str:
     return f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+# While a scan works without news (on a fraction of a CPU, embedding a long resume can take a
+# minute), an SSE comment goes out this often, so neither the browser, which gives up after 60 s
+# of silence, nor a proxy takes the quiet for a dropped connection. Clients ignore comments.
+KEEPALIVE_SECONDS = 15.0
+KEEPALIVE = ": still working\n\n"
+
+
 async def _stream(events: AsyncIterator[pipeline.Event]) -> AsyncIterator[str]:
     yield _sse("step", {"message": "parsing resume... OK", "stage": "parse"})
-    async for kind, data in events:
-        yield _sse(kind, data.model_dump(mode="json") if kind == "result" else data)
+    source = events.__aiter__()
+    pending: asyncio.Future | None = None
+    try:
+        while True:
+            # A task, not wait_for: a timeout must not cancel the analysis's own generator.
+            pending = pending or asyncio.ensure_future(source.__anext__())
+            done, _ = await asyncio.wait({pending}, timeout=KEEPALIVE_SECONDS)
+            if not done:
+                yield KEEPALIVE
+                continue
+            try:
+                kind, data = pending.result()
+            except StopAsyncIteration:
+                return
+            finally:
+                pending = None
+            yield _sse(kind, data.model_dump(mode="json") if kind == "result" else data)
+    finally:
+        if pending is not None and not pending.done():
+            pending.cancel()
 
 
 def create_app() -> FastAPI:
@@ -126,6 +151,12 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     def health() -> dict:
         return {"status": "ok"}
+
+    if config.CLIENT_IP_CHECK:
+        @app.get("/api/client-ip")
+        def client_ip_check(request: Request) -> dict:
+            """For checking TRUSTED_PROXY_HOPS once deployed: the caller's own addresses, never logged."""
+            return clientip.explain(request)
 
     @app.get("/api/provider")
     def provider() -> dict:
