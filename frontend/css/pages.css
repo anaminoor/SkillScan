@@ -121,6 +121,15 @@ a.card:hover { text-shadow: none; }
 .job .diff { margin-top: var(--sp-4); }
 .bullets-panel { margin-top: var(--sp-4); padding: var(--sp-4); }
 .bullet-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--sp-3); margin-top: var(--sp-3); }
+.bullet.original .sugg { font-weight: 400; color: var(--text); }
+.tailor-row, .tailor-status, .tailor-error { grid-column: 1 / -1; }
+.tailor-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+.tailor-note, .tailor-status { margin: 0; color: var(--text-dim); font-size: var(--fs-small); }
+.tailor-status:empty { display: none; }
+.tailor-error { padding: var(--sp-3); border: 1px solid var(--danger); border-radius: var(--radius); }
+.tailor-error p { margin: 0 0 var(--sp-2); }
+.tailor-error p:first-child { color: var(--danger); }
+.bullet-list[aria-busy="true"] .bullet.original { opacity: 0.6; }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); margin-top: var(--sp-5); }
 .pager-link {
   display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4);

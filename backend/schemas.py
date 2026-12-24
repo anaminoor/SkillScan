@@ -1,5 +1,5 @@
 """Pydantic v2 models. The match models mirror the shape of mock_data.json."""
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -88,9 +88,32 @@ class BulletSuggestion(BaseModel):
     original: str
     suggested: str  # may only reword `original`, never add experience
     reason: str
-    # reworded: `suggested` differs. relevant: nothing to change but a word or two, so it is shown as
-    # it is. kept: no rewording passed the checks, or the LLM was unavailable.
-    status: Literal["reworded", "relevant", "kept"]
+    # original: not tailored yet (a scan never asks the LLM; POST /api/rewrite does). reworded:
+    # `suggested` differs. relevant: nothing to change but a word or two, so it is shown as it is.
+    # kept: no rewording passed the checks, or the LLM was unavailable.
+    status: Literal["original", "reworded", "relevant", "kept"]
+    project_skills: list[str] = Field(default_factory=list)  # skills on the bullet's own project heading
+
+
+class BulletIn(BaseModel):
+    """One bullet to tailor, as a scan returned it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=400)
+    project_skills: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list,
+                                                                                     max_length=20)
+
+
+class RewriteRequest(BaseModel):
+    """POST /api/rewrite: one job and its 1-3 relevant bullets, never the whole resume."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(min_length=1, max_length=80)
+    title: str = Field(min_length=1, max_length=200)
+    skills: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(max_length=40)  # the job's, that the resume covers
+    bullets: list[BulletIn] = Field(min_length=1, max_length=3)
 
 
 class DiffPair(BaseModel):

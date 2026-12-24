@@ -1,0 +1,53 @@
+SkillScan retrieval eval
+  12 resumes, 46 jobs, embedding model all-MiniLM-L6-v2
+  MRR = mean of 1/rank of the first strong fit. Methods: emb, kw, hyb, fin_emb, fin_hyb
+
+Means over 12 resumes
+                                       nDCG@5    P@5   R@10    MRR   change (vs the row named)
+------------------------------------------------------------------------------------------------
+baseline: embeddings                    0.762  0.533  0.827  0.839
+baseline: keywords                      0.851  0.633  0.844  0.870
+1. + negation: embeddings               0.786  0.567  0.827  0.840   +0.024 +0.033 -0.000 +0.002  vs baseline embeddings
+1. + negation: keywords                 0.900  0.683  0.844  0.882   +0.049 +0.050 -0.000 +0.012  vs baseline keywords
+2. hybrid (RRF, k=60)                   0.855  0.650  0.902  0.873   +0.069 +0.083 +0.075 +0.033  vs embeddings
+3. final: emb top 10 by skill score     0.877  0.667  0.827  0.882   +0.091 +0.100 +0.000 +0.042  vs embeddings
+3. final: hyb top 10 by skill score     0.916  0.700  0.902  0.903   +0.061 +0.050 +0.000 +0.030  vs hybrid
+   (a final order holds the same 10 jobs as its retrieval, so its R@10 is unchanged)
+
+Recall@10 per resume
+resume                   str/par |     emb      kw     hyb fin_emb fin_hyb
+--------------------------------------------------------------------------
+backend_java.txt             1/5 |   0.667   0.667   0.667   0.667   0.667
+data_analyst.txt             1/3 |   1.000   1.000   1.000   1.000   1.000
+devops_engineer.txt          2/2 |   1.000   1.000   1.000   1.000   1.000
+embedded_engineer.txt        1/0 |   1.000   1.000   1.000   1.000   1.000
+frontend_dev.txt             2/4 |   1.000   1.000   1.000   1.000   1.000
+game_dev.txt                 1/1 |   0.500   0.500   1.000   0.500   1.000
+generalist_student_a.txt     2/8 |   0.600   0.500   0.600   0.600   0.600
+generalist_student_b.txt     1/4 |   0.600   1.000   1.000   0.600   1.000
+ml_student.txt               1/9 |   0.700   0.600   0.700   0.700   0.700
+mobile_dev.txt               2/2 |   1.000   1.000   1.000   1.000   1.000
+nlp_engineer.txt             2/5 |   0.857   0.857   0.857   0.857   0.857
+security_student.txt         1/1 |   1.000   1.000   1.000   1.000   1.000
+
+nDCG@5 per resume
+resume                   str/par |     emb      kw     hyb fin_emb fin_hyb
+--------------------------------------------------------------------------
+backend_java.txt             1/5 |   0.835   0.922   0.913   0.835   0.922
+data_analyst.txt             1/3 |   0.837   0.906   0.975   1.000   1.000
+devops_engineer.txt          2/2 |   0.709   0.881   0.909   0.948   0.948
+embedded_engineer.txt        1/0 |   1.000   1.000   1.000   1.000   1.000
+frontend_dev.txt             2/4 |   1.000   1.000   1.000   0.958   0.958
+game_dev.txt                 1/1 |   0.826   0.826   0.826   0.826   0.945
+generalist_student_a.txt     2/8 |   0.546   0.931   0.850   0.938   0.931
+generalist_student_b.txt     1/4 |   0.289   0.669   0.390   0.417   0.711
+ml_student.txt               1/9 |   1.000   1.000   0.922   0.872   0.913  < hybrid worse than emb
+mobile_dev.txt               2/2 |   0.907   0.981   1.000   0.981   0.914
+nlp_engineer.txt             2/5 |   0.826   1.000   0.888   0.958   0.958
+security_student.txt         1/1 |   0.659   0.689   0.587   0.797   0.797  < hybrid worse than emb
+
+Decision rule: hybrid mean R@10 0.902 beats embeddings 0.827.
+  Worse with hybrid than embeddings on nDCG@5: ml_student.txt, security_student.txt
+  Worse with hybrid than embeddings on P@5: ml_student.txt
+  Worse with hybrid than embeddings on R@10: none
+  Worse with hybrid than embeddings on MRR: security_student.txt

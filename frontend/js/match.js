@@ -3,14 +3,8 @@
   const { el, tag, PASTED_JOB_ID } = window.SS;
 
   const WEIGHTS = { high: 3, medium: 2, low: 1 }; // as backend/schemas.py WEIGHTS
-  // Labels for the API's notice codes, and for the page's own "jd_unscored".
-  const NOTICE_LABELS = {
-    skills_by_keyword: "KEYWORD SKILLS",
-    rewrites_unavailable: "REWRITES UNAVAILABLE",
-    fallback_model: "FALLBACK MODEL",
-    deadline: "TIME LIMIT",
-    jd_unscored: "YOUR JOB",
-  };
+  // Labels for notice codes. A scan sends none now; the page adds its own "jd_unscored".
+  const NOTICE_LABELS = { jd_unscored: "YOUR JOB" };
   const JD_UNSCORED = {
     code: "jd_unscored",
     message: "Your job description names no skill SkillScan recognises, so it could not be scored. " +

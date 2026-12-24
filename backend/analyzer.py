@@ -11,7 +11,7 @@ diff view and is never written or logged.
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from backend import job_skills, llm, parser, proficiency, retriever, rewriter, skills
+from backend import job_skills, parser, proficiency, retriever, rewriter, skills
 from backend.schemas import (
     WEIGHTS,
     AnalysisResult,
@@ -20,28 +20,12 @@ from backend.schemas import (
     Job,
     JobMatch,
     MissingSkill,
-    Notice,
     PartialSkill,
     RequiredSkill,
     ResumeProfile,
 )
 
 CANDIDATE_JOBS = 10
-
-
-def skills_by_keyword(rate_limited: bool = False) -> Notice:
-    """The notice for skills found by keyword, naming the provider in use and why it was not."""
-    who = llm.provider_label() or "The AI"
-    why = "hit its rate limit" if rate_limited else "could not be used"
-    later = " Try again in a minute." if rate_limited else ""
-    return Notice(code="skills_by_keyword", message=f"{who} {why}, so your skills were found by keyword matching.{later}")
-
-
-def rewrites_unavailable(rate_limited: bool = False) -> Notice:
-    who = llm.provider_label() or "The AI"
-    why = "hit its rate limit" if rate_limited else "could not reword your bullets right now"
-    later = " Try again in a minute." if rate_limited else ""
-    return Notice(code="rewrites_unavailable", message=f"{who} {why}, so your bullets are shown as written.{later}")
 
 
 @dataclass
@@ -107,7 +91,9 @@ def _diff(resume_text: str, jd_text: str, result: SkillScore) -> Diff:
 
 
 def _required(job: Job) -> list[RequiredSkill]:
-    return job.required_skills or job_skills.from_keywords(job.title, job.description)
+    """The job's stored skills under the taxonomy's names today (a name it has since learned
+    as an alias, such as "Web APIs", reads as its skill), or keyword skills if none are stored."""
+    return job_skills.tidy(job.required_skills) if job.required_skills else job_skills.from_keywords(job.title, job.description)
 
 
 def _bullet_weights(required: list[RequiredSkill], result: SkillScore) -> dict[str, int]:
@@ -153,23 +139,18 @@ def score_jobs(text: str, have: list[str], jobs: Iterable[Job]
 
 
 def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = CANDIDATE_JOBS,
-            progress: Callable[[str], None] | None = None, extra_jobs: Iterable[Job] = ()) -> AnalysisResult:
+            progress: Callable[..., None] | None = None, extra_jobs: Iterable[Job] = ()) -> AnalysisResult:
     """Analyse the k jobs nearest to the resume, plus any `extra_jobs` (such as a pasted job
-    description), and rank them by skill score. `extra_jobs` is read only once the resume's
-    skills are known, so it may be a generator still waiting for a job's skills.
-
-    Without a working LLM the scores are unchanged in method; skills come from the
-    keyword fallback, bullets are returned as written, and notices say so. `progress` is
-    told each step in words that hold counts only, never resume text, with the step's stage
-    and its count for clients that draw the progress: progress(message, stage, count).
+    description), and rank them by skill score. No LLM is asked: skills come from the taxonomy,
+    and each job gets its most relevant bullets as written, for POST /api/rewrite to tailor on
+    request. `progress` is told each step in words that hold counts only, never resume text,
+    with the step's stage and its count: progress(message, stage, count).
     """
     step = progress or (lambda *_: None)
     stated = proficiency.without_negated(resume_text)  # "no experience with React" claims nothing
-    extraction = parser.extract_profile(resume_text)
-    profile = extraction.profile
-    have = resume_skills(stated, profile)
-    by_keyword = " (by keyword: the AI was unavailable)" if extraction.method == "taxonomy" else ""
-    step(f"extracting skills... {len(have)} found{by_keyword}", "skills", len(have))
+    extraction = parser.keyword_profile(resume_text)
+    have = resume_skills(stated, extraction.profile)
+    step(f"extracting skills... {len(have)} found", "skills", len(have))
 
     index = index or retriever.JobIndex()
     jobs_indexed = index.count()
@@ -178,26 +159,13 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
     have, learning, scored = score_jobs(stated, have, jobs)
     step(f"analyzing top {len(scored)}...", "analyze", len(scored))
 
-    headings = rewriter.bullet_headings(resume_text, profile)
+    headings = rewriter.bullet_headings(resume_text, extraction.profile)
     bullets = list(headings)
     similar = _similarities(index, bullets, [(job, required) for job, required, _ in scored])
-    contexts = []
-    if bullets and scored:
-        step("rewriting bullets...", "rewrite")
-    for (job, required, result), similarity in zip(scored, similar):
-        covered = result.matched + [p.via for p in result.partial]
-        contexts.append(rewriter.JobContext(
-            job_id=job.job_id,
-            title=job.title,
-            skills=list(dict.fromkeys(covered)),
-            bullets=rewriter.relevant_bullets(bullets, _bullet_weights(required, result), headings, similarity),
-            missing=[m.skill for m in result.missing],
-        ))
-    suggestions, tips = rewriter.advise(contexts, headings)
-
     matches = []
-    for job, required, result in scored:
+    for (job, required, result), similarity in zip(scored, similar):
         jd_text = f"{job.title} - {job.company}\n\n{job.description}"
+        chosen = rewriter.relevant_bullets(bullets, _bullet_weights(required, result), headings, similarity)
         matches.append(JobMatch(
             job_id=job.job_id,
             title=job.title,
@@ -206,18 +174,11 @@ def analyze(resume_text: str, index: retriever.JobIndex | None = None, k: int = 
             required_skills=required,
             matched_skills=result.matched,
             partial_skills=result.partial,
-            missing_skills=[
-                MissingSkill(skill=m.skill, importance=m.importance, suggestion=tips[m.skill])
-                for m in result.missing
-            ],
+            missing_skills=[MissingSkill(skill=m.skill, importance=m.importance, suggestion=rewriter.default_tip(m.skill))
+                            for m in result.missing],
             critical_gaps=[m.skill for m in result.missing if m.importance == "high"],
-            bullets=suggestions[job.job_id],
+            bullets=[rewriter.untailored(b, headings.get(b, [])) for b in chosen],
             jd_text=jd_text,
             diff=_diff(resume_text, jd_text, result),
         ))
-    notices = [skills_by_keyword(extraction.rate_limited)] if extraction.method == "taxonomy" else []
-    reasons = {b.reason for m in matches for b in m.bullets}
-    if reasons & {rewriter.UNAVAILABLE_REASON, rewriter.RATE_LIMITED_REASON}:
-        notices.append(rewrites_unavailable(rewriter.RATE_LIMITED_REASON in reasons))
-    return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches,
-                          notices=notices)
+    return AnalysisResult(resume_skills=have, learning_skills=learning, resume_text=resume_text, matches=matches)

@@ -104,15 +104,19 @@
     wireSkip();
   }
 
-  const PROVIDER_UNKNOWN = "If an AI provider is switched on, it receives your resume's text to read your skills and reword bullets.";
+  const SCAN_SENDS_NOTHING = "Scanning sends nothing to an AI provider: your resume is read on the server.";
+  const PROVIDER_UNKNOWN = `${SCAN_SENDS_NOTHING} "Tailor my bullets" on a job sends only that job's selected ` +
+    "bullets (1 to 3 lines) to the AI provider the server uses.";
 
   /** What happens to resume text, naming the AI provider the server actually uses (GET /api/provider). */
   function providerText(info) {
     if (!info) return PROVIDER_UNKNOWN;
-    if (!info.sends_resume) return "Demo mode: no AI provider is switched on, so your resume's text never leaves the server.";
+    if (!info.sends_resume) {
+      return `${SCAN_SENDS_NOTHING} This server runs in demo mode with no AI provider, so nothing ever leaves it.`;
+    }
     const model = info.model ? ` (${info.model})` : "";
-    return `Your resume's text is sent to ${info.name}${model} to read your skills and reword bullets. ` +
-      `${info.name}'s data terms apply.`;
+    return `${SCAN_SENDS_NOTHING} "Tailor my bullets" on a job sends only that job's selected bullets ` +
+      `(1 to 3 lines) to ${info.name}${model}; ${info.name}'s data terms apply.`;
   }
 
   /** An element (`tagName`, such as "li" or "span") holding providerText, filled in once the server says. */

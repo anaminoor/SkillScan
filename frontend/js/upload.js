@@ -19,7 +19,7 @@
     index_unavailable: "Use the sample data, or try again later.",
     internal: "Try again. If it keeps happening, use the sample data.",
     network: "Check your connection, then try again.",
-    timeout: "The AI may be busy. Try again in a few minutes.",
+    timeout: "Try again in a minute.",
     incomplete: "Try again.",
     no_matches: "Target a specific job by pasting its description, or use the sample data.",
   };
@@ -49,7 +49,7 @@
       const now = Date.now();
       const total = Math.floor((now - started) / 1000);
       clock.textContent = (now - lastNews) / 1000 >= QUIET_AFTER_S
-        ? `still working · ${total}s · the AI can take a minute`
+        ? `still working · ${total}s`
         : `working · ${total}s`;
     }
     function add(cls, parts) {

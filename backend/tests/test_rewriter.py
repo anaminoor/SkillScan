@@ -246,7 +246,7 @@ def test_a_skills_list_or_a_paragraph_is_not_a_heading():
     assert rewriter.bullet_headings(text, ResumeProfile(skills=[])) == {
         "Wrote a billing service for the team": [],
         "Wrote a second service for the team": [],
-        "Shipped the web app to the club": ["React", "Node.js", "MongoDB", "Docker"],
+        "Shipped the web app to the club": ["Web applications", "React", "Node.js", "MongoDB", "Docker"],
     }
 
 

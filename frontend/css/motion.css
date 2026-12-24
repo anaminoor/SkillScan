@@ -64,6 +64,7 @@
 .radar-status[data-tone="bad"] b { color: var(--danger); }
 .radar-status .detail { color: var(--text); }
 .scan-radar .view-results { margin-top: 0; }
+.scan-radar .skip-replay { margin-top: var(--sp-2); padding: var(--sp-1) var(--sp-3); }
 @media (max-width: 900px) {
   /* one column: the form, then the radar (once a scan starts), then the log */
   .page.scan { display: flex; flex-direction: column; gap: 0; max-width: 760px; }

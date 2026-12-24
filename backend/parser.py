@@ -246,6 +246,12 @@ def extract_profile(text: str) -> ExtractionResult:
         except llm.LLMError as e:
             reason, rate_limited = str(e), e.rate_limited
             break
+    return keyword_profile(text, reason, rate_limited)
+
+
+def keyword_profile(text: str, reason: str | None = None, rate_limited: bool = False) -> ExtractionResult:
+    """Skills by the taxonomy alone, with no LLM: what a scan uses. Projects and jobs are left
+    empty; the resume's bullets are found by their markers (rewriter.bullet_headings)."""
     stated = proficiency.without_negated(text)  # "no experience with React" claims nothing
     found = skills.match_skills(stated)
     return ExtractionResult(

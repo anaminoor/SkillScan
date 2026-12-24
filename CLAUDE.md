@@ -22,6 +22,8 @@ and tailored bullet suggestions.
 - Commit after each working phase with a clear message.
 - Privacy: never store or log uploaded resume text (no disk writes, no log
   lines, no error messages containing it). Process in memory only.
+- A scan (/api/analyze) makes no LLM call; only POST /api/rewrite (one job's 1-3
+  bullets, on "Tailor my bullets") and scripts/seed_jobs.py do (a test enforces this).
 - All LLM calls go through llm.generate_json(prompt, schema, fast). parser.py,
   analyzer.py and every other module must never import an LLM SDK (anthropic,
   google-genai) or call a provider's API (api.groq.com); only llm.py does (a test

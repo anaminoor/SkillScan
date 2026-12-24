@@ -4,7 +4,7 @@ import json
 import pytest
 from pydantic import BaseModel, Field
 
-from backend import analyzer, config, llm, rewriter
+from backend import config, llm, rewriter
 from backend.schemas import Advice, ResumeProfile
 
 PROMPT = "RESUME: Jane Doe, 12 Privet Drive"
@@ -258,15 +258,6 @@ def test_after_a_rate_limit_later_groups_are_not_asked(monkeypatch):
     suggestions, _ = rewriter.advise(jobs(6))
     assert len(asked) == 1
     assert {b.reason for bullets in suggestions.values() for b in bullets} == {rewriter.RATE_LIMITED_REASON}
-
-
-def test_notices_name_the_provider_in_use_and_say_when_it_was_its_rate_limit(monkeypatch):
-    monkeypatch.setattr(config, "LLM_PROVIDER", "groq")
-    assert analyzer.skills_by_keyword(True).message == (
-        "Groq hit its rate limit, so your skills were found by keyword matching. Try again in a minute.")
-    assert analyzer.rewrites_unavailable(False).message.startswith("Groq could not reword your bullets")
-    monkeypatch.setattr(config, "LLM_PROVIDER", "mock")
-    assert analyzer.skills_by_keyword().message.startswith("The AI could not be used")
 
 
 def test_under_groqs_limit_a_long_resume_is_cut_to_fit_one_request(groq):

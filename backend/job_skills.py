@@ -49,7 +49,7 @@ def request_key(title: str, description: str) -> str:
     return hashlib.sha256(f"{llm.model_id(fast=True)}\0{_prompt(title, description)}".encode()).hexdigest()[:20]
 
 
-def _tidy(items: list[RequiredSkill]) -> list[RequiredSkill]:
+def tidy(items: list[RequiredSkill]) -> list[RequiredSkill]:
     """Normalize names, keep the highest importance per skill, most important first."""
     best: dict[str, RequiredSkill] = {}
     for item in items:
@@ -101,7 +101,7 @@ def from_keywords(title: str, description: str) -> list[RequiredSkill]:
         else:
             importance = "high" if _REQUIRED.match(text.lstrip("-*• ")) else section
         found += [RequiredSkill(skill=s, importance=importance) for s in _named(text)]
-    return _tidy(found)
+    return tidy(found)
 
 
 def extract(title: str, description: str, use_llm: bool = True) -> Extraction:
@@ -111,7 +111,7 @@ def extract(title: str, description: str, use_llm: bool = True) -> Extraction:
         prompt = _prompt(title, description)
         for _attempt in range(2):
             try:
-                found = _tidy(llm.generate_json(prompt, JobSkills, fast=True).skills)
+                found = tidy(llm.generate_json(prompt, JobSkills, fast=True).skills)
             except llm.LLMOutputError as e:
                 reason = str(e)
                 continue

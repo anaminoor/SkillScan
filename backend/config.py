@@ -51,5 +51,9 @@ GROQ_TPM = int(_number("GROQ_TPM", 8000))
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
 # Analyses one client IP may start per minute; 0 turns the limit off.
 RATE_LIMIT_PER_MINUTE = int(_number("RATE_LIMIT_PER_MINUTE", 5))
-# Seconds one analysis may take before it finishes without the LLM.
-ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 120)
+# Seconds one analysis may take (it makes no LLM call) before it gives up with an error.
+ANALYZE_DEADLINE_SECONDS = _number("ANALYZE_DEADLINE_SECONDS", 30)
+# Bullet rewrites (POST /api/rewrite, one job each) one client IP may ask for per minute; 0 = no limit.
+RATE_LIMIT_REWRITES_PER_MINUTE = int(_number("RATE_LIMIT_REWRITES_PER_MINUTE", 10))
+# Seconds the LLM gets for one job's rewrite before it answers "busy, try again".
+REWRITE_DEADLINE_SECONDS = _number("REWRITE_DEADLINE_SECONDS", 45)

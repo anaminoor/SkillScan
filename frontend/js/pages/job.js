@@ -100,7 +100,7 @@
       buildDiff(data.resume_text, m),
       el("div", { class: "panel bullets-panel" }, [
         tag("BULLET REWRITER", "your own lines, reworded for this job"),
-        el("div", { class: "bullet-list" }, buildBullets(m, state.decisions)),
+        buildBullets(m, state),
       ]),
       pager(data.matches, index, place),
     ]));

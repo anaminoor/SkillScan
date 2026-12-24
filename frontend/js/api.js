@@ -1,14 +1,15 @@
-/* Data access: the live analysis (POST /api/analyze, streamed as server-sent events), the
-   sample data (GET /api/mock) and the job list (GET /api/jobs). Nothing is stored: results live only in the open page. */
+/* Data access: the live analysis (POST /api/analyze, streamed as server-sent events), one job's
+   bullet rewrite (POST /api/rewrite), the sample data (GET /api/mock), the job list (GET /api/jobs)
+   and the AI provider in use (GET /api/provider). Nothing is stored: results live only in the open page. */
 (function () {
   const PASTED_JOB_ID = "pasted";
   // The same limits as the server (backend/parser.py MAX_BYTES, backend/uploads.py MAX_JD_CHARS).
   const MAX_BYTES = 5 * 1024 * 1024;
   const MAX_JD_CHARS = 50000;
   const FILE_TYPES = [".pdf", ".docx", ".txt"];
-  // The server is never silent for longer than one AI request (at most 120 s; retries are announced),
-  // so a longer silence means the connection is gone. A total limit would cut off a slow but healthy run.
-  const SILENCE_LIMIT_MS = 150000;
+  // A scan makes no AI request and the server gives up on it after 30 s, so a longer silence
+  // means the connection is gone.
+  const SILENCE_LIMIT_MS = 60000;
 
   class ApiError extends Error {
     /** code: the API's error code, or one of network / timeout / incomplete / http_<status>. */
@@ -64,6 +65,30 @@
         throw e;
       });
     return providerAsked;
+  }
+
+  /** The skills a bullet may lead with for this job: those it asks for that the resume covers. */
+  function coveredSkills(m) {
+    return [...new Set([...m.matched_skills, ...m.partial_skills.map((p) => p.via)])].slice(0, 40);
+  }
+
+  /** Tailor one job's untailored bullets (1-3, as the scan chose them): only those bullets, the
+      job's title and the skills it asks for are sent, never the rest of the resume. */
+  async function rewrite(m) {
+    const bullets = m.bullets.filter((b) => b.status === "original")
+      .map((b) => ({ text: b.original, project_skills: b.project_skills || [] }));
+    let res;
+    try {
+      res = await fetch("/api/rewrite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ job_id: m.job_id, title: m.title, skills: coveredSkills(m), bullets }),
+      });
+    } catch (e) {
+      throw new ApiError("Could not reach the server. Check your connection and try again.", "network");
+    }
+    if (!res.ok) throw await errorFrom(res);
+    return res.json();
   }
 
   function checkFile(file) {
@@ -162,6 +187,6 @@
   }
 
   window.SS = Object.assign(window.SS || {}, {
-    analyze, loadMock, loadJobs, loadProvider, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
+    analyze, rewrite, loadMock, loadJobs, loadProvider, checkFile, ApiError, PASTED_JOB_ID, MAX_JD_CHARS,
   });
 })();

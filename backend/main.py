@@ -3,14 +3,19 @@
 POST /api/analyze takes a multipart form: `resume`, a PDF, DOCX or .txt file of up to
 5 MB, and optionally `jd_text`, a pasted job description that is analysed alongside the
 indexed jobs. It answers with JSON shaped like mock_data.json. A request that accepts
-text/event-stream gets progress events as the analysis runs, then the result.
+text/event-stream gets progress events as the analysis runs, then the result. A scan makes
+no LLM call.
+
+POST /api/rewrite takes JSON for one job and its 1-3 relevant bullets, as a scan returned
+them, and answers with those bullets tailored for the job by the LLM: never the whole
+resume. Nothing is stored.
 
 At startup the job index is opened and the embedding model loaded, so the first
 analysis does not wait for them.
 
 Privacy: uploads are read in memory only. Logs, progress events and error responses
-never contain resume text; the result returns the resume's own text and bullets to the
-person who sent them, for the diff view.
+never contain resume text or bullets; the result returns the resume's own text and bullets
+to the person who sent them, for the diff view.
 """
 import asyncio
 import json
@@ -26,13 +31,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import config, llm, parser, pipeline, retriever
+from pydantic import ValidationError
+
+from backend import config, llm, parser, pipeline, retriever, rewriter
 from backend.ratelimit import RateLimiter
+from backend.schemas import RewriteRequest
 from backend.uploads import UploadError, read_form
 
 log = logging.getLogger(__name__)
 
 PARSE_STATUS = {"unsupported_type": 415, "too_large": 413}  # any other problem with the file is 422
+MAX_REWRITE_BYTES = 8 * 1024  # 3 bullets of 400 characters and their skills fit easily
 NO_RESUME = ('Upload your resume (PDF, DOCX or .txt) in the "resume" field. '
              "A pasted job description is analysed against it.")
 
@@ -101,6 +110,7 @@ def create_app() -> FastAPI:
         app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST"],
                            allow_headers=["Content-Type", "Accept"])
     app.state.limiter = RateLimiter(config.RATE_LIMIT_PER_MINUTE)
+    app.state.rewrite_limiter = RateLimiter(config.RATE_LIMIT_REWRITES_PER_MINUTE)
 
     @app.middleware("http")
     async def revalidate_frontend(request: Request, call_next):
@@ -180,7 +190,51 @@ def create_app() -> FastAPI:
         kind, data = final
         if kind == "result":
             return JSONResponse(data.model_dump(mode="json"))
-        return error(500, data["code"], data["error"])
+        return error(504 if data["code"] == "timeout" else 500, data["code"], data["error"])
+
+    @app.post("/api/rewrite")
+    async def rewrite(request: Request):
+        wait = request.app.state.rewrite_limiter.check(request.client.host if request.client else "unknown")
+        if wait:
+            seconds = max(1, math.ceil(wait))
+            return error(429, "rate_limited", f"Too many rewrites from your address. Try again in {seconds} seconds.",
+                         {"Retry-After": str(seconds)})
+        if "application/json" not in request.headers.get("content-type", ""):
+            return error(415, "bad_request", "Send the job and its bullets as JSON.")
+        body = await request.body()
+        if len(body) > MAX_REWRITE_BYTES:
+            return error(413, "too_large", "Send at most 3 bullets of up to 400 characters each.")
+        try:
+            job = RewriteRequest.model_validate_json(body)
+        except ValidationError as e:
+            # Field paths only: pydantic's own message would quote the bullets.
+            fields = sorted({".".join(map(str, err["loc"])) or "body" for err in e.errors()})
+            return error(422, "bad_request", f"The request is not valid ({', '.join(fields)}).")
+
+        who = llm.provider_label() or "The AI"
+        started = time.monotonic()
+        usage: dict = {}
+
+        def tailor():
+            with llm.budget(config.REWRITE_DEADLINE_SECONDS), llm.metering(usage):
+                return rewriter.tailor(job.job_id, job.title, job.skills,
+                                       [(b.text, b.project_skills) for b in job.bullets])
+
+        try:
+            bullets = await asyncio.to_thread(tailor)
+        except rewriter.Unavailable as e:
+            log.info("rewrite unavailable in %.1fs (%s): %d requests", time.monotonic() - started,
+                     "rate-limited" if e.rate_limited else "unavailable", usage.get("requests", 0))
+            if e.rate_limited:
+                return error(503, "llm_busy", f"{who} is at its rate limit. Try again in a minute.")
+            return error(503, "llm_unavailable", f"{who} could not reword your bullets right now. Try again later.")
+        except Exception as e:
+            log.error("rewrite failed (%s)", type(e).__name__)
+            return error(500, "internal", "Something went wrong while rewording. Try again.")
+        log.info("rewrite done in %.1fs: %d bullets, %d reworded; %d LLM requests, %d prompt and %d answer tokens",
+                 time.monotonic() - started, len(bullets), sum(b.status == "reworded" for b in bullets),
+                 usage.get("requests", 0), usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+        return {"job_id": job.job_id, "bullets": [b.model_dump(mode="json") for b in bullets]}
 
     # Mounted last so /api routes take precedence.
     if config.FRONTEND_DIR.exists():

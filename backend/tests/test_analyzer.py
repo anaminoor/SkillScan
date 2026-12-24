@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from backend import analyzer, config, llm, retriever, skills
+from backend import analyzer, config, llm, retriever, rewriter, skills
 from backend.schemas import Advice, Job, JobSkills, RequiredSkill, ResumeProfile
 from backend.scripts import try_analyzer
 
@@ -138,17 +138,25 @@ def test_scoring_needs_no_llm(index):
     assert bullets and all(b.suggested == b.original for b in bullets)
 
 
-def test_llm_rewrites_and_tips_are_used(index):
-    llm.set_mock_response(ResumeProfile, {"skills": ["Python", "PyTorch", "SQL"]})
-    llm.set_mock_response(Advice, {
-        "rewrites": [{"job_id": "fits", "bullet_id": 1, "suggested": "Built a PyTorch image classifier"}],
-        "tips": [{"skill": "Docker", "suggestion": "Containerize your classifier."}],
-    })
+def test_a_scan_asks_no_llm_and_returns_bullets_as_written(index, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("a scan asked the LLM")
+
+    monkeypatch.setattr(llm, "generate_json", refuse)
     fits = analyzer.analyze(RESUME, index=index).matches[0]
-    assert fits.bullets[0].original == "Built an image classifier using PyTorch"
-    assert fits.bullets[0].suggested == "Built a PyTorch image classifier"
-    assert "PyTorch" in fits.bullets[0].reason
-    assert fits.missing_skills[0].suggestion == "Containerize your classifier."
+    first = fits.bullets[0]
+    assert first.original == first.suggested == "Built an image classifier using PyTorch"
+    assert first.status == "original" and first.reason == rewriter.NOT_TAILORED_REASON
+    assert fits.missing_skills[0].suggestion == rewriter.default_tip("Docker")
+
+
+def test_a_job_skill_stored_under_an_alias_matches_its_skill(index):
+    """Stored before the taxonomy knew it, "Time series analysis" now reads as Time series."""
+    index.add([Job(job_id="ts", title="Forecaster", company="F", description="Forecasting.",
+                   required_skills=need("Time series analysis:high"))])
+    match = next(m for m in analyzer.analyze(RESUME + "- Built time series models\n", index=index).matches
+                 if m.job_id == "ts")
+    assert match.score == 100 and match.matched_skills == ["Time series"]
 
 
 HEADED = """Alex Example
@@ -172,28 +180,26 @@ def test_every_job_gets_its_most_relevant_bullets(index):
 
 
 def test_a_rewrite_may_name_the_skills_on_its_own_projects_heading(index, monkeypatch):
+    """The scan gives each bullet its project's skills; tailoring one job may use only those."""
     sales = "Analyzed a public sales dataset and presented findings as charts"
-    prompts, real = [], llm.generate_json
+    result = {m.job_id: m for m in analyzer.analyze(HEADED, index=index).matches}
+    sent = next(b for b in result["similar"].bullets if b.original == sales)
+    assert sent.project_skills == ["Data analysis", "Python"]
+    prompts = []
 
     def answer(prompt, schema, fast=False):
-        if schema is not Advice:
-            return real(prompt, schema, fast)
         prompts.append(prompt)
-        i = int(re.search(r"\[(\d+)\] " + sales, prompt).group(1))
+        job = re.search(r"job_id (\w+)", prompt).group(1)
+        tool = "Python" if job == "similar" else "PyTorch"  # PyTorch is on the classifier's heading, not this one's
         return Advice.model_validate({"rewrites": [
-            {"job_id": "similar", "bullet_id": i,
-             "suggested": "Analyzed a public sales dataset with Python and presented findings as charts"},
-            # PyTorch is on the classifier's heading, not on this project's
-            {"job_id": "fits", "bullet_id": i,
-             "suggested": "Analyzed a public sales dataset with PyTorch and presented findings as charts"},
+            {"job_id": job, "bullet_id": 1, "suggested": f"Analyzed a public sales dataset with {tool} and presented findings as charts"},
         ], "tips": []})
 
     monkeypatch.setattr(llm, "generate_json", answer)
-    result = {m.job_id: m for m in analyzer.analyze(HEADED, index=index).matches}
+    similar = rewriter.tailor("similar", "Data scientist", ["Python"], [(sales, sent.project_skills)])[0]
     assert f"{sales} (its project names Data analysis, Python)" in prompts[0]
-    similar = result["similar"].bullets[0]
     assert similar.status == "reworded" and similar.suggested.endswith("with Python and presented findings as charts")
-    fits = next(b for b in result["fits"].bullets if b.original == sales)
+    fits = rewriter.tailor("fits", "Research engineer", ["Python", "PyTorch"], [(sales, sent.project_skills)])[0]
     assert fits.status == "kept" and fits.suggested == sales
 
 

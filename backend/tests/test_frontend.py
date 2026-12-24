@@ -69,7 +69,7 @@ def test_the_live_radar_handles_every_stage_the_server_sends():
         source = (config.ROOT / "backend" / name).read_text(encoding="utf-8")
         sent |= set(re.findall(r'step\(f?"[^"]*",\s*"(\w+)"', source))
         sent |= set(re.findall(r'"stage":\s*"(\w+)"', source))
-    assert sent == {"parse", "skills", "jobs", "analyze", "rewrite", "pasted"}
+    assert sent == {"parse", "skills", "jobs", "analyze", "pasted"}
     radar = _code(FRONTEND / "js" / "scanradar.js")
     handled = set(re.findall(r'case "(\w+)":', radar))
     assert sent <= handled, sent - handled
@@ -88,3 +88,22 @@ def test_privacy_notices_name_the_provider_from_the_server_never_a_hardcoded_one
     for path in SCRIPTS:
         for provider in ("Groq", "Gemini", "Claude"):
             assert provider not in _code(path), (path.name, provider)
+
+
+def test_tailoring_sends_only_what_the_rewrite_api_accepts():
+    """The button's request carries one job's bullets and nothing else from the resume."""
+    from backend.schemas import BulletIn, RewriteRequest
+
+    api = _code(FRONTEND / "js" / "api.js")
+    body = re.search(r"/api/rewrite\".*?body: JSON\.stringify\(\{ (.*?) \}\)", api, re.S).group(1)
+    assert [k.split(":")[0].strip() for k in body.split(", ")] == list(RewriteRequest.model_fields)
+    sent = re.search(r"\.map\(\(b\) => \(\{ (.*?) \}\)\)", api).group(1)
+    assert [k.split(":")[0].strip() for k in sent.split(", ")] == list(BulletIn.model_fields)
+    assert "resume_text" not in api
+    assert "SS.rewrite(m)" in _code(FRONTEND / "js" / "bullets.js")
+
+
+def test_the_page_has_no_labels_for_scan_notices_the_server_no_longer_sends():
+    for path in SCRIPTS:
+        for gone in ("skills_by_keyword", "rewrites_unavailable", "fallback_model"):
+            assert gone not in _code(path), (path.name, gone)

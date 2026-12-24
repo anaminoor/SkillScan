@@ -10,10 +10,13 @@
     ["+ negation: embeddings", "0.786", "0.567", "0.827", "0.840"],
     ["+ negation: keywords", "0.851", "0.633", "0.844", "0.863"],
     ["Hybrid: reciprocal rank fusion of both", "0.843", "0.633", "0.894", "0.868"],
-    ["Embeddings top 10, re-sorted by skill score (the app before)", "0.843", "0.650", "0.827", "0.826"],
-    ["Hybrid top 10, re-sorted by skill score (the app now)", "0.870", "0.683", "0.894", "0.829", true],
+    ["Embeddings top 10, re-sorted by skill score", "0.843", "0.650", "0.827", "0.826"],
+    ["Hybrid top 10, re-sorted by skill score (the app before)", "0.870", "0.683", "0.894", "0.829"],
+    ["+ taxonomy from the jobs' stored skills: keywords", "0.900", "0.683", "0.844", "0.882"],
+    ["+ taxonomy: hybrid", "0.855", "0.650", "0.902", "0.873"],
+    ["+ taxonomy: hybrid top 10, re-sorted by skill score (the app now)", "0.916", "0.700", "0.902", "0.903", true],
   ];
-  const BEST = ["0.870", "0.683", "0.894", "0.870"];
+  const BEST = ["0.916", "0.700", "0.902", "0.903"];
 
   function section(id, name, title, body) {
     return el("section", { class: "block about-block", "aria-labelledby": id }, [tag(name), el("h2", { id, text: title }), ...body]);

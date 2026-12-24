@@ -4,7 +4,8 @@ See which skills your resume is missing for the jobs you want.
 
 SkillScan parses a resume, retrieves relevant job descriptions with embeddings and
 keyword matching, and shows skill gaps and tailored bullet suggestions in a dark
-"Terminal Radar" UI.
+"Terminal Radar" UI. A scan uses no AI at all and takes under a second; an LLM is asked
+only when you press "Tailor my bullets" on a job, and only that job's 1-3 bullets are sent.
 
 ## Status
 
@@ -30,17 +31,17 @@ browser.
 - [x] Phase 10: retrieval evaluation on labeled resumes; negation handling and hybrid retrieval ([Evaluation](#evaluation))
 - [x] Multi-page site: Home, Scan, Results, Job Detail, Roadmap, Jobs (GET /api/jobs), About, 404; downloadable report
 - [x] Signature animations: boot intro, live scan radar on the real progress events, score reveal, page transitions, card tilt
+- [x] Fast scans: no LLM call in a scan; bullets are tailored per job on request (`POST /api/rewrite`)
 - [ ] Deployment
 
 ## Features
 
-- **Live progress log**: the server's real steps ("extracting skills... 16 found"), its retries and
-  fallbacks, and a clock that keeps moving while the AI thinks. Errors show in the same log with
-  what to do next (choose another file, try again, or use the sample data).
+- **Live progress log and radar**: the server's real steps ("extracting skills... 16 found"). A
+  scan takes under a second, so the radar replays those real events at a watchable pace, for
+  at most 2 seconds after the result; Skip or Esc opens the results at once. Errors show in the
+  log with what to do next (choose another file, try again, or use the sample data).
 - **Target a specific job**: paste a job description and it is scored as its own match, pinned
   first and labelled [ YOUR JOB ].
-- **Notices**: a small banner says when a result was made without the AI (skills by keyword,
-  bullets as written, time limit reached) or with the fallback model.
 - **Results and Job Detail**: a summary (best and average score, top gaps) over ranked job
   cards; each card opens the job's own page, with previous / next in rank order.
 - **Roadmap**: every missing skill across your matched jobs, ranked by how many jobs need it,
@@ -53,8 +54,12 @@ browser.
 - **Match score ring**: a 0-100 score per job, colour-coded green / amber / red (see [How scoring works](#how-scoring-works)).
 - **Skill radar chart**: your skills against the skills the selected job requires.
 - **Resume vs JD diff**: matched phrases highlighted on both sides, missing requirements underlined in red on the job side.
-- **Bullet rewriter**: original vs suggested bullet, with copy and accept/reject. Each bullet is
-  labelled REWORDED, ALREADY RELEVANT (only a word swap was possible) or KEPT AS WRITTEN.
+- **Bullet rewriter**: Job Detail shows the job's 1-3 most relevant bullets as written, and
+  "Tailor my bullets" asks the AI to reword them for that job (`POST /api/rewrite`). Then:
+  original vs suggested bullet, with copy and accept/reject. Each bullet is labelled REWORDED,
+  ALREADY RELEVANT (only a word swap was possible) or KEPT AS WRITTEN. The answer is kept in
+  the tab's memory, so a job is never asked twice. If the AI is busy or rate-limited, only
+  that panel says so, with a Retry button; the rest of the page keeps working.
 
 **Rule for suggestions:** suggested bullets only reword content that is already
 on your resume. They never invent experience.
@@ -63,7 +68,7 @@ on your resume. They never invent experience.
 
 - Python, FastAPI
 - sentence-transformers (embeddings) and ChromaDB (vector store)
-- An LLM for skill extraction and bullet suggestions: Groq (`openai/gpt-oss-120b`) by default, or the Claude or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key
+- An LLM for bullet suggestions (and, in `seed_jobs.py`, job skills): Groq (`openai/gpt-oss-120b`) by default, or the Claude or Gemini API, chosen with `LLM_PROVIDER`; a `mock` provider needs no key. Scans use the skills taxonomy instead.
 - Plain HTML/CSS/JS with Chart.js (vendored in `frontend/vendor/`)
 
 ## Setup (Windows)
@@ -174,8 +179,9 @@ embedding model.
 - `eval/labels.json`: for each resume, the jobs that fit, 2 (strong) or 1 (partial).
   The rules, and the log for any later correction, are in `eval/LABELING.md`. The labels
   were frozen before any results were read.
-- `eval/results/`: `baseline.*` is the first run, and `negation_hybrid.*` the run after the
-  two changes below. Each run is saved as text and as JSON.
+- `eval/results/`: `baseline.*` is the first run, `negation_hybrid.*` the run after changes
+  1 and 2 below, and `taxonomy_jobs.*` the run after change 4. Each run is saved as text and
+  as JSON.
 
 Metrics: **nDCG@5**, which is graded (a strong fit counts three times a partial one).
 **P@5** is the share of the top 5 that fit at all. **R@10** is the share of fitting jobs
@@ -190,8 +196,11 @@ in the top 10. **MRR** is the mean of 1 / rank of the first strong fit.
 | 1. + negation: embeddings | 0.786 | 0.567 | 0.827 | 0.840 |
 | 1. + negation: keywords | 0.851 | 0.633 | 0.844 | 0.863 |
 | 2. Hybrid: reciprocal rank fusion of both (k=60, equal weights) | 0.843 | 0.633 | **0.894** | 0.868 |
-| 3. Final order, embeddings top 10 re-sorted by skill score (the app before) | 0.843 | 0.650 | 0.827 | 0.826 |
-| 3. Final order, hybrid top 10 re-sorted by skill score (**the app now**) | **0.870** | **0.683** | **0.894** | 0.829 |
+| 3. Final order, embeddings top 10 re-sorted by skill score | 0.843 | 0.650 | 0.827 | 0.826 |
+| 3. Final order, hybrid top 10 re-sorted by skill score (the app before) | 0.870 | 0.683 | 0.894 | 0.829 |
+| 4. + taxonomy from the jobs' stored skills: keywords | 0.900 | 0.683 | 0.844 | 0.882 |
+| 4. + taxonomy: hybrid | 0.855 | 0.650 | 0.902 | 0.873 |
+| 4. + taxonomy: hybrid top 10 re-sorted by skill score (**the app now**) | **0.916** | **0.700** | **0.902** | **0.903** |
 
 1. **Negation.** "No experience with React" no longer counts as React. This applies in skill
    extraction (LLM and keyword), keyword matching, scoring and the text that is embedded.
@@ -208,6 +217,16 @@ in the top 10. **MRR** is the mean of 1 / rank of the first strong fit.
 3. **Re-sorting by skill score** is what the app does to the retrieved top 10. It helps
    nDCG@5 and P@5, but it lowers MRR. On `nlp_engineer` it puts ML Engineer Intern above
    NLP Engineer, so nDCG@5 falls from 0.888 to 0.616. This step was measured, not changed.
+4. **Taxonomy from the jobs' stored skills.** A scan no longer asks an LLM, so resume and
+   pasted-job skills come from the taxonomy alone. It gained the 49 skills the indexed jobs
+   store that it lacked (such as Model Evaluation, Vector Databases, Data Cleaning), with
+   common aliases; five more stored names became aliases of other skills ("Time series
+   analysis", "Web APIs"). Job skills are read under the taxonomy's names when scored, so
+   the index was not rebuilt. The aliases came from the job skills and common usage; the
+   eval resumes were not consulted. Embeddings are unchanged. The final order improved on
+   nDCG@5 (0.870 to 0.916), P@5, R@10 and MRR (0.829 to 0.903), most on `nlp_engineer`
+   (nDCG@5 0.616 to 0.958) and `security_student` (0.595 to 0.797). One resume got worse:
+   `frontend_dev`, nDCG@5 1.000 to 0.958.
 
 ### Limitations
 
@@ -220,9 +239,8 @@ in the top 10. **MRR** is the mean of 1 / rank of the first strong fit.
   embeddings, and part of the hybrid's gain may come from this rather than from better matching.
 - **One embedding model** (all-MiniLM-L6-v2), with no tuning of the fusion constant or the
   weights. They were fixed before the run, so nothing was fitted to the eval set.
-- **Offline skill extraction.** The final order uses keyword skill extraction for the resume,
-  as the app does when the LLM is unavailable. With the LLM, the resume's skills, and so the
-  re-sort, can differ.
+- **Keyword skill extraction**, as the app itself now uses: the eval measures exactly what a
+  scan does.
 
 ## API
 
@@ -239,34 +257,46 @@ curl.exe -F "resume=@path\to\resume.pdf" http://127.0.0.1:8000/api/analyze
 | `resume` | Required. A PDF, DOCX or .txt file, up to 5 MB. |
 | `jd_text` | Optional. A pasted job description (up to 50,000 characters). It is scored against the resume alongside the indexed jobs, as job `pasted`. |
 
-The answer is JSON shaped like `mock_data.json`, plus `notices`: what the user
-should know about how the result was made, each with a `code` and a `message`.
+The answer is JSON shaped like `mock_data.json`. A scan makes **no LLM call**: the resume's
+and the pasted job's skills come from the skills taxonomy (`backend/data/skills.json`), then
+the hybrid retrieval and the skill score rank the jobs. Each job comes with its 1-3 most
+relevant bullets as written (`"status": "original"`), each with the skills named on its own
+project's heading (`project_skills`), ready for `POST /api/rewrite`. Missing skills come with
+a generic tip. `notices` is kept for clients and is empty for a scan.
 
-| Notice code | Meaning |
-|---|---|
-| `skills_by_keyword` | The LLM could not be used, so skills were found by keyword matching. The message names the provider and says if it was its rate limit. |
-| `rewrites_unavailable` | Bullets are shown as written. The message names the provider and says if it was its rate limit. |
-| `deadline` | The analysis passed its time limit (`ANALYZE_DEADLINE_SECONDS`, 120 by default) and finished without the LLM. |
-| `fallback_model` | A Gemini model stayed busy or rate-limited, so its fallback was tried (`GEMINI_MODEL` for skill extraction, `GEMINI_MODEL_FALLBACK` for rewrites). |
-
-An analysis makes two to four LLM calls: the resume's skills and the pasted job's
-skills (if any), at the same time on the fast model, then the bullet rewrites on the
-main model (asked once more for any that came back unchanged). In testing,
-`gemini-3.5-flash-lite` read skills in about 2-6 seconds, where `gemini-3.8-flash`
-took 30 seconds or more at busy times; a whole analysis with a pasted job took
-about 18 seconds. A run that reaches the time limit still returns, with its notices.
-
-On Gemini's free tier, `gemini-3.8-flash` allowed 20 requests a day (the limit
-Google reported in December 2026). Once they are used, rewrites come from
-`GEMINI_MODEL_FALLBACK` until the quota resets, and the result says so.
+Over 5 runs of the fictional `eval/resumes/ml_student.txt` through the API (December 2026,
+this machine, embedding model already loaded), a scan took 0.76 s median (0.75-0.92 s),
+almost all of it the local embedding model. With the LLM in the scan it took 13.5 s.
 
 Send `Accept: text/event-stream` to get progress as server-sent events while it
-runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."),
-`notice` events ("Gemini busy, retrying (2/4)..."), then one `result` event with
-the JSON above, or an `error` event. A `step` event also gives its `stage`
-(`parse`, `skills`, `pasted`, `jobs`, `analyze`, `rewrite`) and, where it has one,
-its `count`: `{"message": "scanning 46 jobs...", "stage": "jobs", "count": 46}`.
-The Scan page's live radar is drawn from these alone.
+runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."), then one
+`result` event with the JSON above, or an `error` event. A `step` event also gives its
+`stage` (`parse`, `skills`, `pasted`, `jobs`, `analyze`) and, where it has one, its
+`count`: `{"message": "scanning 46 jobs...", "stage": "jobs", "count": 46}`. The Scan
+page's live radar is drawn from these alone.
+
+`POST /api/rewrite` tailors one job's bullets. It takes JSON with only what that needs:
+
+```json
+{"job_id": "ml-eng-intern", "title": "ML Engineer Intern", "skills": ["Python", "PyTorch"],
+ "bullets": [{"text": "Built an image classifier using PyTorch", "project_skills": ["PyTorch"]}]}
+```
+
+`skills` are the job's skills that the resume covers; `bullets` are 1 to 3 lines (up to 400
+characters each) as the scan returned them. Any other field, such as resume text, is refused.
+It answers `{"job_id", "bullets": [...]}` with each bullet `reworded`, `relevant` or `kept`,
+after the same checks as before (see [How bullet suggestions are checked](#how-bullet-suggestions-are-checked)).
+Nothing is stored or logged but counts. One rewrite is one LLM request, or two when some
+bullets fail the checks or come back unchanged; with Groq a failed request is retried once
+(after its `Retry-After`) within `REWRITE_DEADLINE_SECONDS` (45). Rewrites have their own
+limit per IP, `RATE_LIMIT_REWRITES_PER_MINUTE` (10).
+
+Over 5 real rewrites with Groq (`openai/gpt-oss-120b`, December 2026), one job each and run
+back to back after a scan of the same fictional resume: 3.8, 5.3, 9.5, 29.3 and 14.7 s
+(median 9.5 s). The later ones waited for Groq's per-minute token limit to refill; a single
+rewrite took 4-10 s. They used 8 requests and 3,176 tokens per rewrite on average (1,857
+prompt, 1,319 answer, most of it hidden reasoning). 10 of the 12 bullets were reworded
+and 2 marked already relevant.
 
 Errors are JSON, `{"error": "a message for people", "code": "..."}`:
 
@@ -278,6 +308,8 @@ Errors are JSON, `{"error": "a message for people", "code": "..."}`:
 | 422 | `scanned_pdf`, `password_protected`, `empty`, `no_text`, `unreadable` | The file has no readable text. |
 | 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` analyses (5 by default) from one IP in a minute. `Retry-After` says when to try again. |
 | 503 | `no_jobs`, `index_unavailable` | No job index to compare against. |
+| 503 | `llm_busy`, `llm_unavailable` | Rewrite only: the LLM is at its rate limit, or could not be used. Only the bullet panel shows it, with a Retry button. |
+| 504 | `timeout` | The scan passed `ANALYZE_DEADLINE_SECONDS` (30). |
 | 500 | `internal` | Anything else. |
 
 The rate limit is kept per process and keyed by the client's IP address as the
@@ -290,8 +322,8 @@ Browser pages from other origins may call the API only if listed in
 and nothing from any resume; a job index that cannot be opened answers 503
 `index_unavailable`.
 
-`GET /api/provider` names the LLM provider that receives resume text, for the page's
-privacy notices: `{"provider": "groq", "name": "Groq", "model": "openai/gpt-oss-120b",
+`GET /api/provider` names the LLM provider that "Tailor my bullets" sends bullets to, for
+the page's privacy notices: `{"provider": "groq", "name": "Groq", "model": "openai/gpt-oss-120b",
 "sends_resume": true}`, or `"name": null, "sends_resume": false` for the mock. It never
 returns a key.
 
@@ -350,28 +382,21 @@ original before using it.
 Groq's base limits for `openai/gpt-oss-120b` are small: in December 2026 this project's
 key reported 8,000 tokens a minute and 100 requests a day (`x-ratelimit-*` headers). So:
 
+- Scans never ask Groq, so they never wait for it. Only "Tailor my bullets" does, at
+  about 3,200 tokens a rewrite: two or three rewrites a minute fit the limit.
 - Requests are paced by those headers: a request that would not fit the tokens left
-  this minute waits until they refill, and the scan's log says so ("Groq: waiting 12s
-  for its per-minute token limit...").
-- A 429 is retried after the `Retry-After` Groq sends. In a web scan it is retried
-  once; if Groq is still rate-limited, the scan finishes on keyword skills and bullets
-  as written, with notices that say Groq hit its rate limit. Scripts such as
+  this minute waits until it refills, within the rewrite's own time limit.
+- A 429 is retried once after the `Retry-After` Groq sends; if Groq is still
+  rate-limited, the bullet panel says so and offers Retry. Scripts such as
   `seed_jobs.py` retry up to 4 times. A wait over 60 seconds (the daily limit) is not
   waited out.
-- The bullet rewrites are split into groups of jobs, best first, so each request fits
-  within three quarters of the per-minute limit. A rate limit stops the later groups.
-- At most about 9,800 characters of a resume go to Groq (30,000 for the other
-  providers): the answer copies the bullets back, so the resume must fit a request
-  twice over. Skills past that point are still found by keyword matching.
+- Most answer tokens are the model's hidden reasoning; `GROQ_REASONING_EFFORT=low`
+  spends fewer.
 - A higher Groq plan raises the limits; set `GROQ_TPM` to its tokens per minute.
 
-In testing (December 2026), a scan of the fictional `eval/resumes/ml_student.txt` with
-Groq took 13.5 seconds end to end: 3 requests (the resume's skills, then the rewrites,
-asked once more for the bullets that came back unchanged), 3,733 prompt and 6,661 answer
-tokens. Most answer tokens are the model's hidden reasoning; `GROQ_REASONING_EFFORT=low`
-spends fewer. 15 of the 19 bullet suggestions across the 10 jobs were reworded (4
-distinct bullets), and the other 4 were marked already relevant. At about 10,000
-tokens a scan, a second scan within the same minute may wait for the limit to refill.
+Before this change a scan asked Groq for the resume's skills and every job's rewrites:
+13.5 seconds, 3 requests and about 10,400 tokens a scan (December 2026, the fictional
+`eval/resumes/ml_student.txt`).
 
 Switching providers does not touch the job index: the jobs' stored skills are kept and
 used as they are. Only running `seed_jobs.py` again would ask the new provider.
@@ -386,24 +411,29 @@ used as they are. Only running `seed_jobs.py` again would ask the new provider.
 - The analysis result, including your resume text, is returned only to you, the
   uploader, and is never stored: not on the server, and not in your browser beyond
   the open page.
-- **With `LLM_PROVIDER=groq`, `claude` or `gemini`, resume text is sent to that
-  provider**: the text (up to 30,000 characters, or about 9,800 for Groq) to extract
-  skills, and selected bullet points to reword them. The provider's own data terms
-  apply. The page's privacy notices (Home, Scan and About) name the provider and
-  model the server actually uses, from `GET /api/provider`, or say that nothing leaves
-  the server in demo mode.
+- **Scanning sends nothing to an AI provider.** The resume is read, matched and scored on
+  the server alone.
+- **"Tailor my bullets" sends that job's selected bullets (1 to 3 lines) to the provider
+  named by `LLM_PROVIDER`** (`groq`, `claude` or `gemini`), with the job's title and
+  skills, and nothing else from the resume. The provider's own data terms apply. The
+  rewrite API refuses any other field, and logs only counts. The answer is kept in the
+  tab's memory, never stored. The page's privacy notices (Home, Scan and About) and the
+  button's own note name the provider and model the server actually uses, from
+  `GET /api/provider`, or say that nothing leaves the server in demo mode.
 - **Do not use real resumes with Gemini's free tier.** Google's
   [terms for unpaid services](https://ai.google.dev/gemini-api/terms) allow it to use
   what you send to improve its products, and human reviewers may read it.
 - The provider SDKs obey the environment variables `GOOGLE_GEMINI_BASE_URL` and
-  `ANTHROPIC_BASE_URL`. If one is set, your resume text **and API key** go to that
+  `ANTHROPIC_BASE_URL`. If one is set, your bullets **and API key** go to that
   address instead of Google or Anthropic. Check that you recognise it, or unset it.
-- With `LLM_PROVIDER=mock`, no resume text leaves your machine.
+- With `LLM_PROVIDER=mock`, nothing leaves your machine. `seed_jobs.py` sends job
+  postings only, never a resume.
 
 ## Screenshots
 
-A live analysis of a fictional resume with Gemini, with a pasted job pinned first
-as [ YOUR JOB ]. The banner says the rewrites came from the fallback model that day.
+These were taken before scans stopped using the AI: the fallback banner they show is
+gone, and Job Detail now has the "Tailor my bullets" button. A live analysis of a
+fictional resume with Gemini, with a pasted job pinned first as [ YOUR JOB ].
 
 ![Desktop results: ranked jobs with the pasted job first, the selected job's score, skills and radar, and its skill gaps](docs/screenshots/desktop-results.png)
 

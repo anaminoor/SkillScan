@@ -78,17 +78,18 @@ buttons to Scan and to the sample data.
    Never invents); the privacy promise.
 
    Privacy notices (Home's promise, the Scan lede, About's privacy list) never
-   hardcode a provider: they name the one the server uses, from GET /api/provider
-   ("Your resume's text is sent to Groq (openai/gpt-oss-120b)..."), or say that
-   nothing leaves the server in demo mode. Until the answer arrives they say "If an
-   AI provider is switched on...".
+   hardcode a provider. They always say "Scanning sends nothing to an AI provider",
+   then name the one the server uses, from GET /api/provider ("'Tailor my bullets'
+   on a job sends only that job's selected bullets (1 to 3 lines) to Groq
+   (openai/gpt-oss-120b)..."), or say that nothing leaves the server in demo mode.
+   Until the answer arrives they say "...to the AI provider the server uses".
 2. Scan: terminal-style drop zone for the resume (required), and an optional
    "Target a specific job" box for a pasted job description. After upload,
-   stream real pipeline steps and notices as a log; errors show in the same log
+   stream real pipeline steps as a log; errors show in the same log
    with what to do next. "Use sample data" loads the mock results. When done it
    opens Results.
 3. Results: a summary panel (jobs ranked, best score, average score, skills
-   found, the top 3 gaps across jobs, the notices banner) and the ranked job
+   found, the top 3 gaps across jobs) and the ranked job
    cards with match rings (0-100), as a grid. A pasted job is pinned first,
    labelled [ YOUR JOB ]. A card is a link to its Job Detail. Buttons: Roadmap,
    Download report, New scan.
@@ -116,10 +117,17 @@ buttons to Scan and to the sample data.
 - Diff view: resume vs JD split pane, matched phrases green, partial amber,
   missing requirements underlined red; hovering or focusing a phrase lights its
   pair on the other side.
-- Bullet rewriter: original (dim) vs suggested (bright), copy button,
-  accept/reject, label [ REWORDED ] from your resume. A bullet left as it is
-  shows once, labelled [ ALREADY RELEVANT ] or [ KEPT AS WRITTEN ].
-- Notices about how a result was made show as a small amber banner on Results.
+- Bullet rewriter: a scan asks no AI, so the panel first lists the job's 1-3
+  relevant bullets labelled AS WRITTEN, a "Tailor my bullets" button and a note
+  ("Sends only these 3 lines to Groq, nothing else from your resume"). In demo
+  mode the button is disabled and the note says why. Pressing it sends only
+  those bullets (POST /api/rewrite) and shows a status line; the answer is kept
+  in memory per job, so coming back never asks again. Then: original (dim) vs
+  suggested (bright), copy button, accept/reject, label [ REWORDED ] from your
+  resume. A bullet left as it is shows once, labelled [ ALREADY RELEVANT ] or
+  [ KEPT AS WRITTEN ]. If the AI is busy, rate-limited or unreachable, only
+  this panel shows the message in red with a Retry button; the rest of the page
+  is untouched.
 
 ## Download report
 A button on Results and Job Detail builds a Markdown file in the browser (Blob
@@ -150,13 +158,15 @@ and nothing moves. None of them blocks input.
   | `skills`, count N | N green blips appear near the centre |
   | `pasted`, count N | one blue dot: your job |
   | `jobs`, count N | N dim dots appear in the outer band |
-  | `analyze`, `rewrite` | status line only (which jobs is not known yet) |
+  | `analyze` | status line only (which jobs is not known yet) |
   | result | skill blips take your skills' names; skills a ranked job matched brighten, the others dim; ranked jobs become bright dots, nearer the centre the higher the score; the top gaps (as on Roadmap) pulse red with their names; status [ DONE ] |
   | error | sweep stops, status [ STOPPED ] in red |
   The sweep only says "running"; there is no progress bar or percentage. The
-  sample data has no stream, so it goes straight to the result picture. After
-  a result the page waits 1.8s on the radar, with a "View results" button to go
-  at once, then opens Results.
+  sample data has no stream, so it goes straight to the result picture. A scan
+  takes about a second, so the radar replays the real events in order, 250ms
+  apart, then holds 0.5s on the result: never more than 2s after the result
+  arrived. A "Skip ›" button under the radar, or Esc, opens Results at once.
+  With reduced motion there is no replay: Results opens when the result is in.
 - Score reveal: each ring fills while its number counts up from 0 in step
   with it; on Results the cards appear in rank order and each ring starts when
   its card appears. Best and average scores count up too.

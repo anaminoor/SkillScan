@@ -7,7 +7,8 @@
   "name": "JavaScript",
   "aliases": [
    "js",
-   "ecmascript"
+   "ecmascript",
+   "es6"
   ],
   "related": [
    "TypeScript"
@@ -42,7 +43,8 @@
  {
   "name": "C++",
   "aliases": [
-   "cpp"
+   "cpp",
+   "c plus plus"
   ],
   "related": [
    "C"
@@ -208,7 +210,8 @@
  {
   "name": "Next.js",
   "aliases": [
-   "nextjs"
+   "nextjs",
+   "next js"
   ],
   "related": [
    "React"
@@ -290,7 +293,9 @@
  {
   "name": ".NET",
   "aliases": [
-   "dotnet"
+   "dotnet",
+   ".net core",
+   "dotnet core"
   ],
   "related": [
    "C#"
@@ -307,6 +312,9 @@
    "rest api",
    "restful api",
    "restful apis"
+  ],
+  "related": [
+   "API Development"
   ]
  },
  {
@@ -396,13 +404,15 @@
  {
   "name": "Machine Learning",
   "aliases": [
-   "ml"
+   "ml",
+   "machine-learning"
   ]
  },
  {
   "name": "Deep Learning",
   "aliases": [
-   "dl"
+   "dl",
+   "deep-learning"
   ],
   "skip": [
    "dl"
@@ -414,13 +424,15 @@
  {
   "name": "NLP",
   "aliases": [
-   "natural language processing"
+   "natural language processing",
+   "natural-language processing"
   ]
  },
  {
   "name": "Computer Vision",
   "aliases": [
-   "cv"
+   "cv",
+   "computer-vision"
   ],
   "skip": [
    "cv"
@@ -437,7 +449,8 @@
   "name": "Hugging Face",
   "aliases": [
    "huggingface",
-   "transformers"
+   "transformers",
+   "hugging face transformers"
   ],
   "related": [
    "NLP",
@@ -449,7 +462,9 @@
   "name": "LLMs",
   "aliases": [
    "llm",
-   "large language models"
+   "large language models",
+   "large language models (llms)",
+   "large language model"
   ]
  },
  {
@@ -464,7 +479,8 @@
   "name": "RAG",
   "aliases": [
    "retrieval augmented generation",
-   "retrieval-augmented generation"
+   "retrieval-augmented generation",
+   "retrieval-augmented generation (rag)"
   ],
   "exact": [
    "RAG"
@@ -539,7 +555,8 @@
   "aliases": [
    "ab testing",
    "a/b tests",
-   "a/b test"
+   "a/b test",
+   "split testing"
   ]
  },
  {
@@ -551,7 +568,8 @@
  {
   "name": "Data visualization",
   "aliases": [
-   "data viz"
+   "data viz",
+   "data visualisation"
   ]
  },
  {
@@ -565,13 +583,17 @@
  {
   "name": "Reinforcement learning",
   "aliases": [
-   "rl"
+   "rl",
+   "reinforcement-learning"
   ]
  },
  {
   "name": "Time series",
   "aliases": [
-   "time-series"
+   "time-series",
+   "time series analysis",
+   "time-series analysis",
+   "time series forecasting"
   ]
  },
  {
@@ -682,7 +704,8 @@
  {
   "name": "Power BI",
   "aliases": [
-   "powerbi"
+   "powerbi",
+   "power-bi"
   ],
   "related": [
    "Data visualization",
@@ -710,7 +733,8 @@
   "name": "PostgreSQL",
   "aliases": [
    "postgres",
-   "postgresql"
+   "postgresql",
+   "psql"
   ],
   "related": [
    "SQL",
@@ -784,6 +808,9 @@
   "name": "ChromaDB",
   "aliases": [
    "chroma"
+  ],
+  "related": [
+   "Vector Databases"
   ]
  },
  {
@@ -814,7 +841,8 @@
   "name": "GCP",
   "aliases": [
    "google cloud",
-   "google cloud platform"
+   "google cloud platform",
+   "gcloud"
   ],
   "related": [
    "AWS",
@@ -823,12 +851,18 @@
  },
  {
   "name": "Docker",
-  "aliases": []
+  "aliases": [
+   "docker compose",
+   "docker-compose",
+   "dockerized",
+   "dockerised"
+  ]
  },
  {
   "name": "Kubernetes",
   "aliases": [
-   "k8s"
+   "k8s",
+   "kubectl"
   ],
   "related": [
    "Docker"
@@ -858,7 +892,9 @@
  },
  {
   "name": "GitHub Actions",
-  "aliases": [],
+  "aliases": [
+   "gh actions"
+  ],
   "related": [
    "CI/CD"
   ]
@@ -868,7 +904,10 @@
   "aliases": [
    "cicd",
    "ci cd",
-   "continuous integration"
+   "continuous integration",
+   "continuous deployment",
+   "continuous delivery",
+   "ci/cd pipelines"
   ]
  },
  {
@@ -891,7 +930,13 @@
  },
  {
   "name": "Linux",
-  "aliases": [],
+  "aliases": [
+   "ubuntu",
+   "debian",
+   "centos",
+   "rhel",
+   "red hat enterprise linux"
+  ],
   "related": [
    "Unix"
   ]
@@ -981,7 +1026,11 @@
  },
  {
   "name": "Agile",
-  "aliases": []
+  "aliases": [
+   "agile methodology",
+   "agile methodologies",
+   "agile development"
+  ]
  },
  {
   "name": "Scrum",
@@ -1001,32 +1050,47 @@
  {
   "name": "Microservices",
   "aliases": [
-   "micro-services"
+   "micro-services",
+   "microservice",
+   "microservice architecture"
   ]
  },
  {
   "name": "System design",
-  "aliases": []
+  "aliases": [
+   "systems design"
+  ]
  },
  {
   "name": "Data structures",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data structures and algorithms"
+  ]
  },
  {
   "name": "Algorithms",
-  "aliases": []
+  "aliases": [],
+  "related": [
+   "Data structures and algorithms"
+  ]
  },
  {
   "name": "OOP",
   "aliases": [
    "object-oriented programming",
-   "object oriented programming"
+   "object oriented programming",
+   "object-oriented design"
   ]
  },
  {
   "name": "Unit testing",
   "aliases": [
-   "unit tests"
+   "unit tests",
+   "unit test"
+  ],
+  "related": [
+   "Automated Testing"
   ]
  },
  {
@@ -1134,7 +1198,8 @@
   "name": "Cybersecurity",
   "aliases": [
    "cyber security",
-   "information security"
+   "information security",
+   "infosec"
   ]
  },
  {
@@ -1166,7 +1231,8 @@
   "name": "Arduino",
   "aliases": [],
   "related": [
-   "Embedded systems"
+   "Embedded systems",
+   "Microcontrollers"
   ]
  },
  {
@@ -1180,7 +1246,11 @@
  },
  {
   "name": "Embedded systems",
-  "aliases": []
+  "aliases": [
+   "embedded software",
+   "embedded c",
+   "firmware"
+  ]
  },
  {
   "name": "Verilog",
@@ -1196,5 +1266,427 @@
  {
   "name": "Salesforce",
   "aliases": []
+ },
+ {
+  "name": "Model Evaluation",
+  "aliases": [
+   "model validation",
+   "evaluating models"
+  ]
+ },
+ {
+  "name": "Automated Testing",
+  "aliases": [
+   "test automation",
+   "automated tests"
+  ]
+ },
+ {
+  "name": "Data structures and algorithms",
+  "aliases": [
+   "data structures & algorithms",
+   "dsa"
+  ],
+  "exact": [
+   "DSA"
+  ]
+ },
+ {
+  "name": "Demand Forecasting",
+  "aliases": [
+   "demand forecasts"
+  ]
+ },
+ {
+  "name": "Model Drift Monitoring",
+  "aliases": [
+   "model drift",
+   "drift monitoring",
+   "data drift"
+  ]
+ },
+ {
+  "name": "Healthcare Data",
+  "aliases": [
+   "health data",
+   "clinical data",
+   "electronic health records",
+   "ehr"
+  ],
+  "exact": [
+   "EHR"
+  ]
+ },
+ {
+  "name": "Object Detection",
+  "aliases": [
+   "object detector",
+   "yolo"
+  ],
+  "exact": [
+   "YOLO"
+  ]
+ },
+ {
+  "name": "Model Fine-Tuning",
+  "aliases": [
+   "fine-tuning",
+   "fine tuning",
+   "finetuning",
+   "fine-tuned",
+   "fine tuned",
+   "finetuned"
+  ]
+ },
+ {
+  "name": "Precision and Recall",
+  "aliases": [
+   "precision/recall",
+   "precision-recall",
+   "precision & recall"
+  ]
+ },
+ {
+  "name": "Embeddings",
+  "aliases": [
+   "embedding",
+   "vector embeddings",
+   "sentence embeddings",
+   "word embeddings"
+  ]
+ },
+ {
+  "name": "ML Pipelines",
+  "aliases": [
+   "ml pipeline",
+   "machine learning pipelines",
+   "machine learning pipeline"
+  ]
+ },
+ {
+  "name": "Experiment Tracking",
+  "aliases": [
+   "mlflow",
+   "weights & biases",
+   "wandb"
+  ]
+ },
+ {
+  "name": "Model Monitoring",
+  "aliases": [
+   "ml monitoring",
+   "model observability"
+  ]
+ },
+ {
+  "name": "Prompt Engineering",
+  "aliases": [
+   "prompt design"
+  ]
+ },
+ {
+  "name": "Vector Databases",
+  "aliases": [
+   "vector database",
+   "vector db",
+   "vector store",
+   "vector stores",
+   "pinecone",
+   "faiss",
+   "weaviate",
+   "qdrant",
+   "milvus"
+  ]
+ },
+ {
+  "name": "LLM Evaluation",
+  "aliases": [
+   "llm evals",
+   "llm evaluations",
+   "evaluating llms"
+  ]
+ },
+ {
+  "name": "API Development",
+  "aliases": [
+   "api design",
+   "web apis",
+   "web api"
+  ]
+ },
+ {
+  "name": "Hypothesis testing",
+  "aliases": [
+   "hypothesis tests",
+   "significance testing",
+   "statistical testing"
+  ]
+ },
+ {
+  "name": "Predictive modeling",
+  "aliases": [
+   "predictive modelling",
+   "predictive models",
+   "predictive analytics"
+  ]
+ },
+ {
+  "name": "Data Cleaning",
+  "aliases": [
+   "data cleansing",
+   "data wrangling",
+   "data preprocessing",
+   "data pre-processing"
+  ]
+ },
+ {
+  "name": "Dimensional Modeling",
+  "aliases": [
+   "dimensional modelling",
+   "star schema",
+   "kimball"
+  ]
+ },
+ {
+  "name": "Funnel Analysis",
+  "aliases": [
+   "funnel analytics",
+   "conversion funnels",
+   "conversion funnel"
+  ]
+ },
+ {
+  "name": "Batch Processing",
+  "aliases": [
+   "batch jobs",
+   "batch pipelines"
+  ]
+ },
+ {
+  "name": "Stream Processing",
+  "aliases": [
+   "streaming data",
+   "event streaming",
+   "real-time streaming"
+  ]
+ },
+ {
+  "name": "Data Quality",
+  "aliases": [
+   "data validation",
+   "data quality checks"
+  ]
+ },
+ {
+  "name": "SQL performance tuning",
+  "aliases": [
+   "sql tuning",
+   "sql optimization",
+   "sql optimisation"
+  ]
+ },
+ {
+  "name": "Database Backup & Recovery",
+  "aliases": [
+   "database backups",
+   "backup and recovery",
+   "backup & recovery"
+  ]
+ },
+ {
+  "name": "Database Replication",
+  "aliases": [
+   "db replication"
+  ]
+ },
+ {
+  "name": "Statistical modeling",
+  "aliases": [
+   "statistical modelling",
+   "statistical models"
+  ]
+ },
+ {
+  "name": "Backtesting",
+  "aliases": [
+   "backtest",
+   "backtests",
+   "back-testing"
+  ]
+ },
+ {
+  "name": "Ruby on Rails",
+  "aliases": [
+   "rails",
+   "ror"
+  ],
+  "exact": [
+   "Rails"
+  ],
+  "skip": [
+   "ror"
+  ]
+ },
+ {
+  "name": "Software Testing",
+  "aliases": [
+   "testing",
+   "quality assurance",
+   "manual testing",
+   "qa"
+  ],
+  "exact": [
+   "QA"
+  ],
+  "skip": [
+   "testing"
+  ]
+ },
+ {
+  "name": "Query Optimization",
+  "aliases": [
+   "query optimisation",
+   "query tuning",
+   "query performance"
+  ]
+ },
+ {
+  "name": "Web Performance",
+  "aliases": [
+   "web performance optimization",
+   "page speed",
+   "core web vitals",
+   "lighthouse"
+  ],
+  "exact": [
+   "Lighthouse"
+  ]
+ },
+ {
+  "name": "Accessibility",
+  "aliases": [
+   "web accessibility",
+   "a11y",
+   "wcag"
+  ]
+ },
+ {
+  "name": "WebSockets",
+  "aliases": [
+   "websocket",
+   "web sockets",
+   "socket.io"
+  ]
+ },
+ {
+  "name": "State management",
+  "aliases": [
+   "redux",
+   "zustand",
+   "mobx",
+   "vuex",
+   "pinia"
+  ]
+ },
+ {
+  "name": "Cloud Certification",
+  "aliases": [
+   "aws certified",
+   "azure certified",
+   "gcp certified",
+   "aws certification",
+   "azure certification",
+   "cloud certified"
+  ]
+ },
+ {
+  "name": "Cloud Security",
+  "aliases": []
+ },
+ {
+  "name": "Switches",
+  "aliases": [
+   "network switches",
+   "switch configuration"
+  ]
+ },
+ {
+  "name": "Routers",
+  "aliases": [
+   "network routers",
+   "router configuration"
+  ]
+ },
+ {
+  "name": "Firewalls",
+  "aliases": [
+   "firewall"
+  ]
+ },
+ {
+  "name": "Web applications",
+  "aliases": [
+   "web application",
+   "web apps",
+   "web app",
+   "webapp",
+   "webapps"
+  ]
+ },
+ {
+  "name": "Microcontrollers",
+  "aliases": [
+   "microcontroller",
+   "stm32",
+   "esp32",
+   "mcu",
+   "mcus"
+  ],
+  "exact": [
+   "MCU",
+   "MCUs"
+  ]
+ },
+ {
+  "name": "Debugging",
+  "aliases": [
+   "debugged",
+   "debugger",
+   "gdb"
+  ]
+ },
+ {
+  "name": "Shader programming",
+  "aliases": [
+   "shaders",
+   "shader",
+   "hlsl",
+   "glsl"
+  ]
+ },
+ {
+  "name": "Security review",
+  "aliases": [
+   "security reviews",
+   "security audit",
+   "security audits",
+   "security assessment"
+  ]
+ },
+ {
+  "name": "Apex",
+  "aliases": [
+   "salesforce apex"
+  ],
+  "exact": [
+   "Apex"
+  ]
+ },
+ {
+  "name": "Windows troubleshooting",
+  "aliases": [
+   "windows support",
+   "windows administration"
+  ]
  }
 ]

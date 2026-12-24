@@ -108,7 +108,7 @@ import time  # noqa: E402
 
 import pytest  # noqa: E402
 
-from backend import config, llm, main, parser, pipeline, retriever, uploads  # noqa: E402
+from backend import config, llm, main, parser, pipeline, retriever, rewriter, uploads  # noqa: E402
 from backend.ratelimit import RateLimiter  # noqa: E402
 from backend.schemas import Advice, Job, RequiredSkill, ResumeProfile  # noqa: E402
 from backend.tests.fakes import fake_embed  # noqa: E402
@@ -138,9 +138,10 @@ def need(*pairs: str) -> list[RequiredSkill]:
 def api_settings(monkeypatch):
     """A generous rate limit and the default deadline, whatever .env says."""
     limiter, main.app.state.limiter = main.app.state.limiter, RateLimiter(1000)
+    rewrites, main.app.state.rewrite_limiter = main.app.state.rewrite_limiter, RateLimiter(1000)
     monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 90.0)
     yield
-    main.app.state.limiter = limiter
+    main.app.state.limiter, main.app.state.rewrite_limiter = limiter, rewrites
 
 
 @pytest.fixture
@@ -156,10 +157,23 @@ def index(monkeypatch):
     return idx
 
 
-def llm_answers():
-    llm.set_mock_response(ResumeProfile, {"skills": ["Python", "PyTorch", "SQL"]})
+@pytest.fixture(autouse=True)
+def no_llm_in_a_scan(monkeypatch, request):
+    """A scan must never ask the LLM; only POST /api/rewrite may (its tests opt out with `rewrites`)."""
+    if "rewrites" in request.fixturenames:
+        return
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a scan asked the LLM")
+
+    monkeypatch.setattr(llm, "generate_json", refuse)
+
+
+@pytest.fixture
+def rewrites():
+    """POST /api/rewrite may ask the (mock) LLM."""
     llm.set_mock_response(Advice, {"rewrites": [{"job_id": "fits", "bullet_id": 1, "suggested": REWORDED}],
-                                   "tips": [{"skill": "Docker", "suggestion": "Containerize one project."}]})
+                                   "tips": []})
 
 
 def upload(text: str | bytes = RESUME, name: str = "resume.txt", jd: str | None = None) -> dict:
@@ -188,7 +202,6 @@ def codes(result: dict) -> list[str]:
 
 
 def test_analyze_returns_json_shaped_like_the_mock_data(index):
-    llm_answers()
     r = analyze(upload())
     assert r.status_code == 200
     result, mock_data = r.json(), client.get("/api/mock").json()
@@ -196,14 +209,14 @@ def test_analyze_returns_json_shaped_like_the_mock_data(index):
     assert set(result["matches"][0]) == set(mock_data["matches"][0])
     assert [m["job_id"] for m in result["matches"]] == ["fits", "data"]
     fits = result["matches"][0]
-    assert fits["score"] == 86 and fits["missing_skills"][0]["suggestion"] == "Containerize one project."
-    assert fits["bullets"][0] == {"original": CLASSIFIER, "suggested": REWORDED, "status": "reworded",
-                                  "reason": "Reworded for a job that asks for PyTorch."}
+    assert fits["score"] == 86 and fits["missing_skills"][0]["suggestion"] == rewriter.default_tip("Docker")
+    # As written, with its project's skills, ready for POST /api/rewrite.
+    assert fits["bullets"][0] == {"original": CLASSIFIER, "suggested": CLASSIFIER, "status": "original",
+                                  "reason": rewriter.NOT_TAILORED_REASON, "project_skills": ["PyTorch"]}
     assert result["notices"] == []
 
 
 def test_a_pasted_job_description_is_analysed_alongside_the_indexed_jobs(index):
-    llm_answers()
     result = analyze(upload(jd=JD)).json()
     pasted = next(m for m in result["matches"] if m["job_id"] == pipeline.PASTED_JOB_ID)
     assert pasted["title"] == "Backend Developer" and "Python" in pasted["matched_skills"]
@@ -211,35 +224,11 @@ def test_a_pasted_job_description_is_analysed_alongside_the_indexed_jobs(index):
     assert {m["job_id"] for m in result["matches"]} == {"pasted", "fits", "data"}
 
 
-def test_the_pasted_jobs_skills_are_read_while_the_resumes_are(index, monkeypatch):
-    # Each of the two first calls waits for the other to start: run one after the other, they never meet.
-    both = threading.Barrier(2, timeout=5)
-    first = {"ResumeProfile", "JobSkills"}
-    met, budgets = [], []
-
-    class Meeting:
-        def complete_json(self, prompt, schema, fast):
-            name = schema.__name__
-            budgets.append(llm.time_left() is not None)
-            if name in first:
-                first.discard(name)
-                try:
-                    both.wait()
-                    met.append(name)
-                except threading.BrokenBarrierError:
-                    pass
-            return llm.MockProvider().complete_json(prompt, schema, fast)
-
-    monkeypatch.setitem(llm.PROVIDERS, "meeting", Meeting)
-    monkeypatch.setattr(config, "LLM_PROVIDER", "meeting")
-    llm_answers()
+def test_the_pasted_job_is_read_by_keyword_and_reported_as_a_step(index):
     found = events(analyze(upload(jd=JD), stream=True))
-    assert sorted(met) == ["JobSkills", "ResumeProfile"]
-    assert budgets and all(budgets)  # the pasted job's thread runs within the same budget
-    steps = [d["message"] for k, d in found if k == "step"]
-    assert any(m.startswith("reading the pasted job description...") for m in steps)
     pasted = [d for k, d in found if k == "step" and d.get("stage") == "pasted"]
-    assert len(pasted) == 1 and isinstance(pasted[0]["count"], int)
+    assert len(pasted) == 1 and pasted[0]["count"] == 3  # Python, FastAPI and Docker
+    assert pasted[0]["message"] == "reading the pasted job description... 3 skills found"
     assert found[-1][0] == "result" and found[-1][1]["matches"][0]["job_id"] in {"pasted", "fits", "data"}
 
 
@@ -304,117 +293,50 @@ def test_index_problems_are_friendly_errors(monkeypatch):
     assert r.status_code == 503 and r.json()["code"] == "index_unavailable" and "other-model" not in r.text
 
 
-def test_without_the_llm_scores_still_come_with_notices(index):
-    """No mock responses: every LLM call fails, and the analysis falls back on keywords."""
-    r = analyze(upload())
-    assert r.status_code == 200
-    result = r.json()
-    assert codes(result) == ["skills_by_keyword", "rewrites_unavailable"]
-    assert result["matches"][0]["job_id"] == "fits" and result["matches"][0]["score"] == 86
-    assert all(b["status"] == "kept" for m in result["matches"] for b in m["bullets"])
-
-
 def test_progress_is_streamed_then_the_result(index):
-    llm_answers()
     found = events(analyze(upload(), stream=True))
     steps = [data["message"] for kind, data in found if kind == "step"]
     assert steps == ["parsing resume... OK", "extracting skills... 3 found", "scanning 2 jobs...",
-                     "analyzing top 2...", "rewriting bullets..."]
+                     "analyzing top 2..."]
     # Each step also gives its stage and count, for the live radar: counts only, never resume text.
     stages = [(data.get("stage"), data.get("count")) for kind, data in found if kind == "step"]
-    assert stages == [("parse", None), ("skills", 3), ("jobs", 2), ("analyze", 2), ("rewrite", None)]
+    assert stages == [("parse", None), ("skills", 3), ("jobs", 2), ("analyze", 2)]
     for kind, data in found:
         if kind == "step":
             assert set(data) <= {"message", "stage", "count"}
     kind, result = found[-1]
-    assert kind == "result" and result["matches"][0]["bullets"][0]["suggested"] == REWORDED
+    assert kind == "result" and result["matches"][0]["bullets"][0]["status"] == "original"
     assert [k for k, _ in found].count("result") == 1
 
 
-class Busy(Exception):
-    code = 503  # read like google-genai's APIError.code
-
-
 @pytest.fixture
-def busy_gemini(monkeypatch):
-    """A provider whose main model is always overloaded, retried by llm.py's own loop, with a
-    fallback model that answers from the mock responses."""
-
-    class BusyGemini:
-        def complete_json(self, prompt, schema, fast):
-            def call(model):
-                if model == "main-model":
-                    raise Busy()
-                return llm.MockProvider().complete_json(prompt, schema, fast)
-
-            return llm._with_retries("Gemini", call, "main-model", "lite-model", prompt)
-
-    monkeypatch.setitem(llm.PROVIDERS, "busygemini", BusyGemini)
-    monkeypatch.setattr(config, "LLM_PROVIDER", "busygemini")
-
-
-def test_retries_and_the_fallback_model_are_streamed(index, busy_gemini, sleeps):
-    llm_answers()
-    found = events(analyze(upload(), stream=True))
-    notices = [data["message"] for kind, data in found if kind == "notice"]
-    assert notices[:5] == [f"Gemini busy, retrying ({n}/4)..." for n in range(1, 5)] + [
-        "Gemini still busy, using fallback model lite-model..."]
-    calls = llm.mock_call_count(ResumeProfile) + llm.mock_call_count(Advice)  # answered by the fallback
-    assert calls == 3 and len(sleeps) == 4 * calls  # the profile, and the advice asked twice
-    kind, result = found[-1]
-    assert kind == "result" and codes(result) == ["fallback_model"]
-    assert result["matches"][0]["bullets"][0]["status"] == "reworded"
-
-
-def test_a_budget_too_short_to_retry_finishes_without_the_ai(index, busy_gemini, sleeps, monkeypatch):
-    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", pipeline.LLM_RESERVE + 1)  # 1 s for the LLM
-    llm_answers()
-    found = events(analyze(upload(), stream=True))
-    assert sleeps == []  # the first wait (about 2 s) would not fit
-    assert [d["message"] for k, d in found if k == "notice"] == [
-        "Gemini still busy: out of time, finishing without the AI"]
-    assert codes(found[-1][1]) == ["deadline", "skills_by_keyword", "rewrites_unavailable"]
-
-
-@pytest.fixture
-def stuck_llm(monkeypatch):
-    """A provider whose requests hang, ignoring their timeouts, until the test ends."""
+def stuck_scan(monkeypatch):
+    """An analysis that hangs until the test ends."""
     release = threading.Event()
+    real = pipeline._analyze
 
-    class Stuck:
-        def complete_json(self, prompt, schema, fast):
-            release.wait(10)
-            raise llm.LLMError("gave up")
+    def stuck(*args):
+        release.wait(10)
+        return real(*args)
 
-    monkeypatch.setitem(llm.PROVIDERS, "stuck", Stuck)
-    monkeypatch.setattr(config, "LLM_PROVIDER", "stuck")
-    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 0.5)
-    monkeypatch.setattr(pipeline, "LLM_RESERVE", 0.2)
+    monkeypatch.setattr(pipeline, "_analyze", stuck)
+    monkeypatch.setattr(config, "ANALYZE_DEADLINE_SECONDS", 0.3)
     yield release
     release.set()
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_past_the_deadline_scores_come_back_with_keyword_skills(index, stuck_llm, stream):
-    # One event loop for the whole test, as under uvicorn. A TestClient used without `with` runs
-    # each request on a loop of its own, whose shutdown waits for the stuck request's thread.
+def test_past_the_deadline_the_scan_is_a_friendly_error(index, stuck_scan, stream):
     with TestClient(main.app) as app_client:
         started = time.monotonic()
         r = app_client.post("/api/analyze", files=upload(), headers={"Accept": "text/event-stream"} if stream else {})
         elapsed = time.monotonic() - started
-        stuck_llm.set()
+        stuck_scan.set()
     assert elapsed < 5
     if stream:
-        found = events(r)
-        assert ("notice", {"message": "time limit reached: finishing without the AI..."}) in found
-        result = found[-1][1]
+        assert events(r)[-1] == ("error", pipeline.TIMED_OUT)
     else:
-        result = r.json()
-    assert codes(result) == ["deadline", "skills_by_keyword", "rewrites_unavailable"]
-    assert "could not reword your bullets right now" in " ".join(n["message"] for n in result["notices"]).lower()
-    fits = result["matches"][0]
-    assert fits["job_id"] == "fits" and fits["score"] == 86
-    assert all(b["suggested"] == b["original"] for b in fits["bullets"])
+        assert r.status_code == 504 and r.json()["code"] == "timeout"
 
 
 def test_an_unexpected_failure_is_a_friendly_error_that_quotes_nothing(index, monkeypatch, caplog):
@@ -429,28 +351,31 @@ def test_an_unexpected_failure_is_a_friendly_error_that_quotes_nothing(index, mo
     assert SECRET not in r.text and SECRET not in caplog.text and "ValueError" in caplog.text
 
 
-def test_no_resume_text_in_logs_progress_or_errors(index, busy_gemini, sleeps, caplog):
+def test_no_resume_text_in_logs_progress_or_errors(index, caplog, monkeypatch):
     """Everything a request can send back or log, on the paths that run, minus the result's own
     copy of the resume (resume_text, bullets and diff phrases, which the diff view shows)."""
     caplog.set_level(logging.DEBUG)
     secret_name = f"{SECRET}_resume.txt"
-    llm_answers()
     outputs = []
     found = events(analyze(upload(name=secret_name), stream=True))
     outputs += [json.dumps(data) for kind, data in found if kind != "result"]
     result = found[-1][1]
-    outputs.append(json.dumps({**result, "resume_text": ""}))
-    outputs.append(json.dumps({**analyze(upload(name=secret_name)).json(), "resume_text": ""}))
+    outputs.append(json.dumps({**result, "resume_text": "", "matches": []}))
     for files in (upload(blank_pdf(), f"{SECRET}.pdf"), upload(RESUME, f"{SECRET}.png"),
                   upload(RESUME.encode() * (uploads.MAX_BODY_BYTES // len(RESUME) + 1), secret_name),
                   {"jd_text": (None, RESUME)}):
         outputs.append(analyze(files).text)
+    # A rewrite's errors and logs, when the LLM fails and when the request is invalid.
+    secret_bullet = f"Built a {SECRET} classifier using PyTorch"
+    for body in ({**REWRITE, "bullets": [{"text": secret_bullet, "project_skills": []}]},
+                 {**REWRITE, "bullets": [{"text": secret_bullet, "extra": SECRET}]},
+                 {**REWRITE, "bullets": [{"text": secret_bullet * 20}]}):
+        outputs.append(client.post("/api/rewrite", json=body).text)
     lines = [line for line in RESUME.splitlines() if len(line) > 12]
     logged = caplog.text
     assert SECRET not in logged and not [line for line in lines if line in logged]
     for output in outputs:
         assert SECRET not in output, output[:200]
-    assert any("Gemini busy" in o for o in outputs)  # the retries did run
 
 
 def test_uploads_never_touch_the_disk(index, monkeypatch):
@@ -461,7 +386,6 @@ def test_uploads_never_touch_the_disk(index, monkeypatch):
         monkeypatch.setattr(tempfile, name, refuse)
     big = b"word " * (3 * 1024 * 1024 // 5)  # 3 MB: past the 1 MB at which Starlette would spool to disk
     assert analyze(upload(big, "big.png")).json()["code"] == "unsupported_type"
-    llm_answers()
     assert analyze(upload()).status_code == 200
 
 
@@ -524,7 +448,6 @@ def test_jobs_lists_the_indexed_jobs_for_browsing(index):
 
 
 def test_jobs_hold_no_resume_data_after_an_analysis(index):
-    llm_answers()
     assert analyze(upload(jd=JD)).status_code == 200
     r = client.get("/api/jobs")
     assert r.json()["count"] == 2  # a pasted job is not added to the index
@@ -549,26 +472,6 @@ def test_frontend_files_are_revalidated_on_each_load():
     assert "no-cache" not in client.get("/api/health").headers.get("cache-control", "")
 
 
-def test_a_rate_limited_groq_is_retried_once_then_the_scan_uses_keywords(index, sleeps, monkeypatch):
-    replies = []
-
-    def limited(payload, timeout):
-        replies.append(payload["model"])
-        return 429, {"retry-after": "2", "x-ratelimit-limit-tokens": "8000"}, {"error": {"message": "Rate limit"}}
-
-    monkeypatch.setattr(config, "LLM_PROVIDER", "groq")
-    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_" + "x" * 40)
-    monkeypatch.setattr(llm, "_groq_post", limited)
-    found = events(analyze(upload(), stream=True))
-    assert len(replies) == 4 and len(sleeps) == 2  # the profile and the advice: each tried twice
-    assert [d["message"] for k, d in found if k == "notice"] == ["Groq rate-limited, retrying (1/1)..."] * 2
-    kind, result = found[-1]
-    assert kind == "result" and codes(result) == ["skills_by_keyword", "rewrites_unavailable"]
-    messages = [n["message"] for n in result["notices"]]
-    assert all(m.startswith("Groq hit its rate limit") for m in messages)
-    assert result["matches"][0]["job_id"] == "fits" and result["matches"][0]["score"] == 86
-
-
 def test_the_provider_in_use_is_named_for_privacy_notices(monkeypatch):
     assert client.get("/api/provider").json() == {"provider": "mock", "name": None, "model": None,
                                                   "sends_resume": False}
@@ -577,3 +480,97 @@ def test_the_provider_in_use_is_named_for_privacy_notices(monkeypatch):
     r = client.get("/api/provider")
     assert r.json() == {"provider": "groq", "name": "Groq", "model": "groq-model", "sends_resume": True}
     assert "gsk_" not in r.text
+
+
+# ---------------------------------------------------------------- POST /api/rewrite
+
+REWRITE = {"job_id": "fits", "title": "Research engineer", "skills": ["Python", "PyTorch"],
+           "bullets": [{"text": CLASSIFIER, "project_skills": ["PyTorch"]}]}
+
+
+def test_a_rewrite_tailors_only_the_bullets_it_is_sent(rewrites, monkeypatch):
+    prompts, real = [], llm.generate_json
+
+    def spy(prompt, schema, fast=False):
+        prompts.append(prompt)
+        return real(prompt, schema, fast)
+
+    monkeypatch.setattr(llm, "generate_json", spy)
+    r = client.post("/api/rewrite", json=REWRITE)
+    assert r.status_code == 200
+    assert r.json() == {"job_id": "fits", "bullets": [{
+        "original": CLASSIFIER, "suggested": REWORDED, "status": "reworded",
+        "reason": "Reworded for a job that asks for PyTorch.", "project_skills": ["PyTorch"]}]}
+    assert len(prompts) == 1 and CLASSIFIER in prompts[0] and "MISSING SKILLS\nnone" in prompts[0]
+
+
+def test_a_rewrite_that_fails_the_checks_is_kept_as_written(rewrites):
+    llm.set_mock_response(Advice, {"rewrites": [{"job_id": "fits", "bullet_id": 1,
+                                                 "suggested": "Led a team of 10 to build a PyTorch classifier"}],
+                                   "tips": []})
+    bullet = client.post("/api/rewrite", json=REWRITE).json()["bullets"][0]
+    assert bullet["status"] == "kept" and bullet["suggested"] == CLASSIFIER
+    assert llm.mock_call_count(Advice) == 2  # asked once more, then kept
+
+
+@pytest.mark.parametrize("rate_limited, code, says", [
+    (True, "llm_busy", "is at its rate limit"), (False, "llm_unavailable", "could not reword your bullets")])
+def test_a_busy_or_unavailable_llm_is_a_503_for_that_panel_only(rewrites, monkeypatch, rate_limited, code, says):
+    def fail(prompt, schema, fast=False):
+        raise llm.LLMError("Groq request failed (GroqHTTPError, HTTP 429)", rate_limited=rate_limited)
+
+    monkeypatch.setattr(llm, "generate_json", fail)
+    monkeypatch.setattr(config, "LLM_PROVIDER", "groq")
+    r = client.post("/api/rewrite", json=REWRITE)
+    assert r.status_code == 503 and r.json()["code"] == code
+    assert r.json()["error"].startswith("Groq ") and says in r.json()["error"]
+
+
+def test_a_rewrite_runs_within_its_deadline(rewrites, monkeypatch):
+    budgets = []
+
+    def answer(prompt, schema, fast=False):
+        budgets.append(llm.time_left())
+        return Advice(rewrites=[], tips=[])
+
+    monkeypatch.setattr(llm, "generate_json", answer)
+    monkeypatch.setattr(config, "REWRITE_DEADLINE_SECONDS", 40)
+    client.post("/api/rewrite", json=REWRITE)
+    assert budgets and all(b is not None and 0 < b <= 40 for b in budgets)  # so Groq retries once, not four times
+
+
+@pytest.mark.parametrize("body, status", [
+    ({**REWRITE, "bullets": []}, 422),
+    ({**REWRITE, "bullets": REWRITE["bullets"] * 4}, 422),
+    ({**REWRITE, "bullets": [{"text": "x" * 401}]}, 422),
+    ({**REWRITE, "resume_text": "the whole resume"}, 422),  # only the bullets may be sent
+    ({k: v for k, v in REWRITE.items() if k != "title"}, 422),
+])
+def test_a_bad_rewrite_request_is_refused_before_any_llm_call(body, status):
+    r = client.post("/api/rewrite", json=body)
+    assert r.status_code == status and r.json()["code"] == "bad_request"
+    assert "x" * 50 not in r.text and "whole resume" not in r.text
+
+
+def test_a_rewrite_request_must_be_small_json():
+    assert client.post("/api/rewrite", content=b"{}", headers={"Content-Type": "text/plain"}).status_code == 415
+    big = {**REWRITE, "title": "t" * 9000}
+    assert client.post("/api/rewrite", json=big).status_code == 413
+
+
+def test_rewrites_have_their_own_rate_limit(rewrites):
+    limiter, main.app.state.rewrite_limiter = main.app.state.rewrite_limiter, RateLimiter(1)
+    try:
+        assert client.post("/api/rewrite", json=REWRITE).status_code == 200
+        r = client.post("/api/rewrite", json=REWRITE)
+        assert r.status_code == 429 and r.json()["code"] == "rate_limited" and "Retry-After" in r.headers
+    finally:
+        main.app.state.rewrite_limiter = limiter
+
+
+def test_a_rewrite_logs_its_tokens_but_no_bullet(rewrites, caplog):
+    caplog.set_level(logging.INFO)
+    client.post("/api/rewrite", json=REWRITE)
+    done = [r.getMessage() for r in caplog.records if r.getMessage().startswith("rewrite done")]
+    assert done and "LLM requests" in done[0] and "prompt and" in done[0]
+    assert CLASSIFIER not in caplog.text and REWORDED not in caplog.text

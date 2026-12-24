@@ -39,7 +39,7 @@ def test_defaults_when_nothing_is_set(tmp_path):
         [sys.executable, "-c", f"from backend import config; print([getattr(config, n) for n in {names!r}])"],
         cwd=tmp_path, env=env, capture_output=True, text=True, check=True,
     )
-    assert run.stdout.strip() == str([120.0, "gemini-3.8-flash", "gemini-3.5-flash-lite", "minimal"])
+    assert run.stdout.strip() == str([30.0, "gemini-3.8-flash", "gemini-3.5-flash-lite", "minimal"])
 
 
 def test_env_file_beats_an_ambient_variable(tmp_path):

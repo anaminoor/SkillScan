@@ -23,6 +23,7 @@ KEPT_REASON = "Kept as written: no rewording that passed the checks."
 RELEVANT_REASON = "Already relevant to this job: no rewording would do more than swap a word."
 UNAVAILABLE_REASON = "Kept as written: the AI rewrite was not available."
 RATE_LIMITED_REASON = "Kept as written: the AI was at its rate limit. Try again in a minute."
+NOT_TAILORED_REASON = "As written on your resume. Tailor it to see a version for this job."
 # A request for advice must fit the provider's per-minute token limit (llm.token_limit()), if it
 # has one. Its answer is guessed at this many tokens per rewrite and per tip, plus thinking time.
 SHARE_OF_LIMIT = 0.75  # room for guesses that run low
@@ -423,6 +424,42 @@ def _prompt(jobs: list[JobContext], numbered: list[str], pending: set, feedback:
         parts.append("REWRITE (one entry per job and bullet)\n" + "\n".join(lines))
     parts.append("MISSING SKILLS\n" + (", ".join(missing) or "none"))
     return "\n\n".join(parts)
+
+
+def untailored(bullet: str, project_skills: list[str]) -> BulletSuggestion:
+    """A bullet as a scan returns it: as written, with the skills on its project's heading,
+    which a later rewrite of it may name."""
+    return BulletSuggestion(original=bullet, suggested=bullet, reason=NOT_TAILORED_REASON, status="original",
+                            project_skills=project_skills)
+
+
+class Unavailable(Exception):
+    """No bullet could be tailored because the LLM was unavailable. rate_limited says if that was
+    the provider's rate limit. The message is fixed text: it never quotes a bullet."""
+
+    def __init__(self, rate_limited: bool):
+        super().__init__("the AI was at its rate limit" if rate_limited else "the AI was unavailable")
+        self.rate_limited = rate_limited
+
+
+def tailor(job_id: str, title: str, job_skills: list[str], bullets: list[tuple[str, list[str]]]
+           ) -> list[BulletSuggestion]:
+    """Reword one job's bullets ((text, its project's skills) pairs) for that job: one request,
+    asked once more for any that fail the checks (advise()). No tips are asked for.
+
+    Raises Unavailable if the LLM answered none of them; if it answered some, the rest come back
+    kept as written, with the reason.
+    """
+    texts = list(dict.fromkeys(text for text, _ in bullets))
+    headings = {text: names for text, names in bullets}
+    job = JobContext(job_id=job_id, title=title, skills=list(dict.fromkeys(job_skills)), bullets=texts, missing=[])
+    suggestions = advise([job], headings)[0][job_id]
+    failed = {UNAVAILABLE_REASON, RATE_LIMITED_REASON}
+    if all(b.reason in failed for b in suggestions):
+        raise Unavailable(any(b.reason == RATE_LIMITED_REASON for b in suggestions))
+    for item in suggestions:
+        item.project_skills = headings.get(item.original, [])
+    return suggestions
 
 
 def default_tip(skill: str) -> str:

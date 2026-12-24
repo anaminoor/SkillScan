@@ -169,9 +169,6 @@
           case "analyze":
             say("ANALYZING", `top ${n} jobs · ${counted()}`);
             break;
-          case "rewrite":
-            say("REWORDING", "your bullets for each job");
-            break;
           default:
             break;
         }

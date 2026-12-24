@@ -55,12 +55,14 @@
         p.basis === "learning" ? `${p.skill} (still learning)` : `${p.skill} (via ${p.via})`))}`);
       out.push(`- Missing: ${list(m.missing_skills.map((g) => `${g.skill} (${g.importance})`))}`);
       if (m.critical_gaps.length) out.push(`- Critical gaps: ${list(m.critical_gaps)}`);
-      if (m.bullets.length) {
+      const bullets = (state.tailored && state.tailored[m.job_id]) || m.bullets;
+      if (bullets.length) {
         out.push("", "### Bullets", "");
-        m.bullets.forEach((b, j) => {
+        bullets.forEach((b, j) => {
           const choice = decisions[`${m.job_id}:${j}`];
           if (b.suggested === b.original) {
-            out.push(`- ${md(b.original)} (${b.status === "relevant" ? "already relevant" : "kept as written"})`);
+            const how = { relevant: "already relevant", original: "not tailored yet" }[b.status] || "kept as written";
+            out.push(`- ${md(b.original)} (${how})`);
           } else {
             out.push(`- Original: ${md(b.original)}`);
             out.push(`  - Reworded${choice ? ` (${choice})` : ""}: ${md(b.suggested)}`);
