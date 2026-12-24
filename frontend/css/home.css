@@ -53,17 +53,6 @@
 .lock.locked .lk { opacity: 1; transform: none; }
 .lock.locked .btn { border-color: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
 
-/* ---------- the logo: one fast sweep (Home only; hero.js adds the layer) ---------- */
-.brand { position: relative; }
-.logo-sweep { position: absolute; left: 0; top: 0; width: 32px; height: 32px; pointer-events: none; }
-.logo-sweep::before {
-  content: ""; position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 0 290deg, rgba(0, 255, 156, 0.75) 360deg);
-  opacity: 0;
-}
-.brand.sweeping .logo-sweep::before { animation: logo-sweep 0.6s linear both; }
-@keyframes logo-sweep { from { opacity: 1; transform: rotate(0deg); } 80% { opacity: 1; } to { opacity: 0; transform: rotate(360deg); } }
-
 /* ---------- Try it strip ---------- */
 .tryit h2 { margin-bottom: var(--sp-2); }
 .try-lede { color: var(--text-dim); max-width: 760px; margin: 0 0 var(--sp-4); }
@@ -164,11 +153,14 @@ button.try-chip:focus-visible { box-shadow: 0 0 10px var(--accent-glow); }
 .feature.fx-on .check { stroke-dashoffset: 0; }
 
 /* the Bullet rewriter card's before/after slider */
-.ba { position: relative; display: grid; margin-top: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; touch-action: pan-y; }
-.ba-text { grid-area: 1 / 1; padding: var(--sp-3); padding-top: calc(var(--sp-3) + 1.2em); }
+.ba { position: relative; display: grid; margin-top: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; touch-action: pan-y; background: var(--surface); }
+.ba-tint { position: absolute; inset: 0; background: #0f1f19; clip-path: inset(0 0 0 calc(var(--v) * 1%)); } /* the "after" side */
+.ba-text { position: relative; grid-area: 1 / 1; padding: var(--sp-3); padding-top: calc(var(--sp-3) + 1.2em); }
 .ba-text p { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
-.ba-before { background: var(--surface); color: var(--text-dim); clip-path: inset(0 calc(100% - var(--v) * 1%) 0 0); }
-.ba-after { background: #0f1f19; color: var(--text); clip-path: inset(0 0 0 calc(var(--v) * 1%)); }
+.ba-before { color: var(--text-dim); }
+.ba-after { color: var(--text); }
+.ba .w { transition: opacity 0.12s; }
+.ba .w.off { opacity: 0; }
 .ba-tag { position: absolute; top: var(--sp-2); font-family: var(--font-mono); font-size: var(--fs-label); letter-spacing: var(--ls-label); }
 .ba-before .ba-tag { left: var(--sp-3); color: var(--text-label); }
 .ba-after .ba-tag { right: var(--sp-3); color: var(--accent); }
@@ -217,8 +209,7 @@ button.try-chip:focus-visible { box-shadow: 0 0 10px var(--accent-glow); }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-radar .blip circle, .hero-radar.live .blip text, .lock .lk, .feature, .feature::before,
-  .try-ring .arc, .try-bar .fill, .stat-tip { transition: none !important; }
-  .logo-sweep { display: none; }
+  .try-ring .arc, .try-bar .fill, .stat-tip, .ba .w { transition: none !important; }
   .lock { translate: none !important; }
   .feature { transform: none !important; }
   .how-step.play .preview * { animation: none !important; }

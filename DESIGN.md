@@ -242,8 +242,8 @@ is hidden, and never starts under reduced motion.
 - "Start scan": with the pointer near it, it pulls toward the pointer, 6px at
   most, and four corner brackets close in on it and lock like a target. Keyboard
   focus locks the brackets without the pull.
-- Logo (on Home): hovering or focusing the logo runs one fast radar sweep over
-  its mark (0.6s).
+- Logo (every page, js/shell.js): hovering, focusing or tapping the logo runs
+  one fast radar sweep over its mark (0.6s).
 - Try it strip, under the hero: 8 skill chips (toggle buttons, aria-pressed) and
   3 sample jobs from mock_data.json, labelled "Sample jobs". Each toggle rescores
   the jobs at once in the browser with the app's own formula and weights (high
@@ -265,8 +265,10 @@ is hidden, and never starts under reduced motion.
   lights the border where it landed. The Bullet rewriter card holds a
   before/after slider (a native range input: drag, arrow keys or tap) over a
   fictional bullet whose rewrite only rephrases it: no new skill, tool or number
-  (a test runs it through the app's own rewrite check).
-- Stats row: jobs indexed and the distinct skills those jobs ask for, both read
+  (a test runs it through the app's own rewrite check). Words swap whole as the
+  handle moves, never cut mid-word: left of the handle the original's words
+  that end before it, right of it the rewrite's words that start after it.
+- Stats row: "Jobs indexed" and "Skills these jobs ask for" (distinct skills), both read
   from GET /api/jobs when the page opens (a dash if the index is unavailable),
   and the scan time as the README states it. Each stat is a button: hover,
   focus or tap shows a short explanation (also its accessible description);

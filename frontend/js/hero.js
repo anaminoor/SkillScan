@@ -1,5 +1,6 @@
 /* Home hero (DESIGN.md, Motion, Home): the radar answers the pointer, a spotlight shows the grid
-   around it, "Start scan" pulls toward the pointer with target brackets, and the logo sweeps once.
+   around it, and "Start scan" pulls toward the pointer with target brackets. (The logo's sweep,
+   on every page, is in shell.js.)
 
    The moving parts share one requestAnimationFrame loop. It runs only while the hero is on screen
    and the tab is visible, and never under prefers-reduced-motion: then the radar stands still,
@@ -240,31 +241,9 @@
     paintBlips(performance.now());
     wake();
 
-    /* ----- the logo: one fast sweep on hover or focus ----- */
-
-    const brand = document.querySelector(".brand");
-    let logoSweep = null;
-    if (brand) {
-      logoSweep = el("span", { class: "logo-sweep", "aria-hidden": "true" });
-      brand.append(logoSweep);
-      const play = (e) => {
-        if (!moving() || (e.type === "pointerenter" && e.pointerType === "touch")) return;
-        if (e.type === "focus" && !brand.matches(":focus-visible")) return;
-        brand.classList.remove("sweeping");
-        void logoSweep.offsetWidth; // restart the animation
-        brand.classList.add("sweeping");
-      };
-      on(brand, "pointerenter", play);
-      on(brand, "pointerdown", play);
-      on(brand, "focus", play);
-      on(logoSweep, "animationend", () => brand.classList.remove("sweeping"));
-    }
-
     return function cleanup() {
       sleep();
       off.forEach((f) => f());
-      if (logoSweep) logoSweep.remove();
-      if (brand) brand.classList.remove("sweeping");
     };
   }
 

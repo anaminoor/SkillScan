@@ -1,7 +1,7 @@
 /* The parts every page shares: navbar with the logo and the LIVE / MOCK DATA badge, the mobile
    menu, the footer, the skip link and small toasts. */
 (function () {
-  const { el, clear, store, router } = window.SS;
+  const { el, clear, store, router, reducedMotion } = window.SS;
 
   const LINKS = [
     { key: "", href: "#/", text: "Home" },
@@ -13,11 +13,29 @@
   ];
   const NARROW = window.matchMedia("(max-width: 720px)");
 
+  /** Hovering, focusing or tapping the logo runs one fast radar sweep over its mark (motion.css). */
+  function logoSweep(brand) {
+    const layer = el("span", { class: "logo-sweep", "aria-hidden": "true" });
+    brand.append(layer);
+    const play = (e) => {
+      if (reducedMotion() || (e.type === "pointerenter" && e.pointerType === "touch")) return;
+      if (e.type === "focus" && !brand.matches(":focus-visible")) return;
+      brand.classList.remove("sweeping");
+      void layer.offsetWidth; // restart the animation
+      brand.classList.add("sweeping");
+    };
+    brand.addEventListener("pointerenter", play);
+    brand.addEventListener("pointerdown", play);
+    brand.addEventListener("focus", play);
+    layer.addEventListener("animationend", () => brand.classList.remove("sweeping"));
+  }
+
   function buildNav(top) {
     const brand = el("a", { class: "brand", href: "#/", "aria-label": "SkillScan home" }, [
       el("img", { class: "logo-full", src: "assets/logo-full.svg", alt: "", width: "170", height: "32" }),
       el("img", { class: "logo-mark", src: "assets/logo-mark.svg", alt: "", width: "32", height: "32" }),
     ]);
+    logoSweep(brand);
     const links = LINKS.map((l) => el("li", {}, [el("a", { href: l.href, "data-key": l.key, text: l.text })]));
     const list = el("ul", { class: "nav-links", id: "nav-links" }, links);
     const nav = el("nav", { class: "nav", "aria-label": "Main" }, [list]);

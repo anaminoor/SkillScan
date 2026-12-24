@@ -211,3 +211,23 @@ def test_home_headline_shows_at_once_and_hero_work_pauses():
     hero = _code(FRONTEND / "js" / "hero.js")
     assert "IntersectionObserver" in hero and "visibilitychange" in hero
     assert "!REDUCE.matches" in hero and "if (!frame && visible && moving() && !document.hidden)" in hero
+
+
+def test_the_logo_sweeps_on_every_page_from_the_shared_header():
+    shell = _code(FRONTEND / "js" / "shell.js")
+    assert "logoSweep(brand);" in shell
+    assert "logo-sweep" not in _code(FRONTEND / "js" / "hero.js")
+    assert ".logo-sweep { display: none; }" in _source(FRONTEND / "css" / "motion.css")  # off for reduced motion
+
+
+def test_the_skills_stat_says_what_it_counts():
+    home = _code(FRONTEND / "js" / "pages" / "home.js")
+    assert '"Skills these jobs ask for"' in home
+    assert "Skills recognised" not in home
+
+
+def test_the_slider_swaps_whole_words():
+    home = _code(FRONTEND / "js" / "pages" / "home.js")
+    assert "...words(BEFORE)" in home and "...words(AFTER)" in home
+    assert 'isBefore ? right > x - GAP : left < x + GAP' in home
+    assert "clip-path" not in re.search(r"\.ba-text \{[^}]*\}", _source(FRONTEND / "css" / "home.css")).group(0)

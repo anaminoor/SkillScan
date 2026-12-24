@@ -213,13 +213,43 @@
     card.addEventListener("blur", () => { if (!card.matches(":hover")) card.classList.remove("fx-on"); });
   }
 
-  /** The Bullet rewriter card's before/after slider: a native range input over two layers. */
+  /** A sentence as word spans (with the spaces between them), so the slider can swap whole words. */
+  function words(text) {
+    const out = [];
+    text.split(" ").forEach((w, i) => { if (i) out.push(" "); out.push(el("span", { class: "w", text: w })); });
+    return out;
+  }
+
+  /** The Bullet rewriter card's before/after slider: a native range input over two stacked
+      sentences. Words swap whole: a "before" word shows only if it ends left of the handle, an
+      "after" word only if it starts right of it, so no word is ever cut and none overlap. Hidden
+      words keep their place (opacity), and screen readers read both sentences whole. */
   function beforeAfter() {
+    const GAP = 14; // px kept clear on each side of the handle: its knob is 24px wide
     const box = el("div", { class: "ba", style: "--v:50" }, [
-      el("div", { class: "ba-text ba-before" }, [el("span", { class: "ba-tag", text: "BEFORE" }), el("p", {}, [el("span", { class: "sr-only", text: "Before: " }), BEFORE])]),
-      el("div", { class: "ba-text ba-after" }, [el("span", { class: "ba-tag", text: "AFTER" }), el("p", {}, [el("span", { class: "sr-only", text: "After: " }), AFTER])]),
+      el("span", { class: "ba-tint", "aria-hidden": "true" }),
+      el("div", { class: "ba-text ba-before" }, [el("span", { class: "ba-tag w", text: "BEFORE" }),
+        el("p", {}, [el("span", { class: "sr-only", text: "Before: " }), ...words(BEFORE)])]),
+      el("div", { class: "ba-text ba-after" }, [el("span", { class: "ba-tag w", text: "AFTER" }),
+        el("p", {}, [el("span", { class: "sr-only", text: "After: " }), ...words(AFTER)])]),
       el("span", { class: "ba-handle", "aria-hidden": "true" }),
     ]);
+    const before = [...box.querySelectorAll(".ba-before .w")], after = [...box.querySelectorAll(".ba-after .w")];
+    let spans = []; // [span, left, right, isBefore], measured in the box's own pixels
+    const measure = () => {
+      const b = box.getBoundingClientRect();
+      spans = [...before.map((s) => [s, true]), ...after.map((s) => [s, false])].map(([s, isBefore]) => {
+        const r = s.getBoundingClientRect();
+        return [s, r.left - b.left, r.right - b.left, isBefore];
+      });
+      swap();
+    };
+    const swap = () => {
+      const x = (Number(range.value) / 100) * box.clientWidth;
+      for (const [s, left, right, isBefore] of spans) {
+        s.classList.toggle("off", isBefore ? right > x - GAP : left < x + GAP);
+      }
+    };
     const range = el("input", {
       type: "range", class: "ba-range", min: "0", max: "100", step: "1", value: "50",
       "aria-label": "Compare the bullet before and after rewording",
@@ -229,6 +259,7 @@
     range.addEventListener("input", () => {
       const v = Number(range.value);
       box.style.setProperty("--v", String(v));
+      swap();
       range.setAttribute("aria-valuetext", v <= 5 ? "Showing the rewrite" : v >= 95 ? "Showing the original" :
         `Divider at ${v}%: before on the left, after on the right`);
     });
@@ -237,6 +268,9 @@
     range.addEventListener("pointerup", done);
     range.addEventListener("pointercancel", done);
     box.append(range);
+    // Word positions change with the card's width and once the web fonts arrive.
+    new ResizeObserver(measure).observe(box);
+    if (document.fonts) document.fonts.ready.then(measure);
     return box;
   }
 
@@ -264,7 +298,7 @@
     };
     const jobs = item("jobs", "Jobs indexed",
       "Job postings in the search index, counted live from the server. A scan ranks your resume against them.");
-    const skills = item("skills", "Skills recognised in them",
+    const skills = item("skills", "Skills these jobs ask for",
       "Different skills those jobs ask for, counted live. SkillScan spots each one in a resume, aliases included (Postgres, JS).");
     const time = item("time", "Scan time",
       "A scan makes no AI call: reading, matching and scoring run on the server in under a second. Tailoring bullets is a separate step.");
