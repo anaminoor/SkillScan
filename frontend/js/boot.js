@@ -1,16 +1,17 @@
 /* Boot intro, once per page load: three terminal lines type out, the logo mark assembles and the
-   name appears, then it fades. At most 2.5s; any key, click or tap skips it. The page is already
-   rendered underneath, and the overlay is aria-hidden. Nothing at all under reduced motion, or
-   when the site opens on Home (DESIGN.md). */
+   name appears, then it fades. About 1.5s on every page, Home included; any key, click or tap
+   skips it. The page is already rendered underneath, and the overlay is aria-hidden. Nothing at
+   all under reduced motion (DESIGN.md). */
 (function () {
   const { el, svg, reducedMotion } = window.SS;
 
   const LINES = ["$ skillscan", "> mode: in memory · nothing stored", "> radar online"];
-  const TYPE_MS = 12; // per character: the lines are typed by about 1.0s
-  const LINE_GAP_MS = 90;
-  const LOGO_AT_MS = 1050; // the logo starts assembling (CSS delays in motion.css count from here)
-  const FADE_AT_MS = 1950;
-  const FADE_MS = 350; // the intro ends 2.3s after it starts
+  const TYPE_START_MS = 60;
+  const TYPE_MS = 5; // per character: the lines are typed by about 0.47s
+  const LINE_GAP_MS = 40;
+  const LOGO_AT_MS = 450; // the logo starts assembling (CSS delays in motion.css count from here)
+  const FADE_AT_MS = 1220; // assembled by now: the last letter lands at 450 + 730ms
+  const FADE_MS = 280; // the intro ends 1.5s after it starts
 
   /** The logo mark (as frontend/assets/logo-mark.svg), in parts that animate on their own. */
   function mark() {
@@ -42,17 +43,12 @@
   function word() {
     const letters = [..."SKILL"].map((c) => el("span", { text: c }))
       .concat([..."SCAN"].map((c) => el("span", { class: "hi", text: c })));
-    letters.forEach((n, i) => { n.style.animationDelay = `${350 + i * 45}ms`; }); // from the assembly's start
+    letters.forEach((n, i) => { n.style.animationDelay = `${250 + i * 35}ms`; }); // from the assembly's start
     return el("div", { class: "boot-word" }, letters);
   }
 
-  /** The site opens on Home: its headline and "Start scan" must show at once, so no intro. */
-  function onHome() {
-    return (location.hash.replace(/^#/, "").split("?")[0] || "/") === "/";
-  }
-
   function run() {
-    if (reducedMotion() || onHome()) return;
+    if (reducedMotion()) return;
     const term = el("div", { class: "boot-term" });
     const logo = el("div", { class: "boot-logo" }, [mark(), word()]);
     const overlay = el("div", { class: "boot", "aria-hidden": "true" }, [
@@ -74,7 +70,7 @@
     function skip() { finish(true); }
 
     // Type the lines, one character at a time.
-    let at = 120;
+    let at = TYPE_START_MS;
     LINES.forEach((text) => {
       const line = el("div", { class: "boot-line" });
       term.append(line);

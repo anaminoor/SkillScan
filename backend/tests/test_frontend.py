@@ -205,9 +205,23 @@ def test_home_stats_read_counts_from_the_app_and_scan_time_from_the_readme():
     assert "takes under a second" in (config.ROOT / "README.md").read_text(encoding="utf-8")
 
 
+def test_boot_intro_runs_on_every_page_for_about_a_second_and_a_half():
+    boot = _code(FRONTEND / "js" / "boot.js")
+    assert "onHome" not in boot and "if (reducedMotion()) return;" in boot
+    ms = {k: int(v) for k, v in re.findall(r"const (\w+_MS) = (\d+);", boot)}
+    assert 1300 <= ms["FADE_AT_MS"] + ms["FADE_MS"] <= 1700
+    # The lines are typed before the logo starts, and the logo has landed before the fade.
+    typed = ms["TYPE_START_MS"] + sum(len(t) * ms["TYPE_MS"] + ms["LINE_GAP_MS"]
+                                      for t in re.findall(r'"([^"]+)"', boot.split("const LINES = [")[1].split("]")[0]))
+    assert typed <= ms["LOGO_AT_MS"] + 50
+    letters = 250 + 8 * 35 + 200  # the last of the 9 letters: delay + animation (motion.css)
+    assert ms["LOGO_AT_MS"] + letters <= ms["FADE_AT_MS"]
+    assert '"keydown", skip' in boot and '"pointerdown", skip' in boot
+    assert ".boot { display: none; }" in _source(FRONTEND / "css" / "motion.css")  # reduced motion
+
+
 def test_home_headline_shows_at_once_and_hero_work_pauses():
     assert ".page.home { animation: none; }" in _source(FRONTEND / "css" / "home.css")
-    assert "onHome()" in _code(FRONTEND / "js" / "boot.js")
     hero = _code(FRONTEND / "js" / "hero.js")
     assert "IntersectionObserver" in hero and "visibilitychange" in hero
     assert "!REDUCE.matches" in hero and "if (!frame && visible && moving() && !document.hidden)" in hero

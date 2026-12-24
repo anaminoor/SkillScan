@@ -26,24 +26,24 @@
 .boot-word { font-family: var(--font-mono); font-weight: 700; font-size: 2rem; letter-spacing: 0.16em; color: var(--text); }
 .boot-word span { display: inline-block; opacity: 0; }
 .boot-word .hi { color: var(--accent); text-shadow: 0 0 14px var(--accent-glow); }
-.boot.assemble .boot-word span { animation: boot-letter 0.22s var(--ease) both; }
+.boot.assemble .boot-word span { animation: boot-letter 0.2s var(--ease) both; }
 .boot-skip {
   position: absolute; bottom: var(--sp-6); font-family: var(--font-mono); font-size: var(--fs-label);
   letter-spacing: var(--ls-label); color: var(--text-label);
 }
 
 .boot-mark .corners path, .boot-mark .rings, .boot-mark .sweep, .boot-mark .blips circle { opacity: 0; transform-box: view-box; transform-origin: 32px 32px; }
-.boot.assemble .boot-mark .corners path { animation: boot-corner 0.42s var(--ease) both; }
+.boot.assemble .boot-mark .corners path { animation: boot-corner 0.32s var(--ease) both; }
 .boot.assemble .boot-mark .corners .tl { --dx: -14px; --dy: -14px; }
-.boot.assemble .boot-mark .corners .tr { --dx: 14px; --dy: -14px; animation-delay: 40ms; }
-.boot.assemble .boot-mark .corners .br { --dx: 14px; --dy: 14px; animation-delay: 80ms; }
-.boot.assemble .boot-mark .corners .bl { --dx: -14px; --dy: 14px; animation-delay: 120ms; }
-.boot.assemble .boot-mark .rings { animation: boot-grow 0.45s var(--ease) 0.18s both; }
-.boot.assemble .boot-mark .sweep { animation: boot-sweep 0.6s var(--ease) 0.3s both; }
-.boot.assemble .boot-mark .blips circle { transform-box: fill-box; transform-origin: center; animation: boot-pop 0.3s var(--ease) both; }
-.boot.assemble .boot-mark .blips .b3 { animation-delay: 0.3s; }
-.boot.assemble .boot-mark .blips .b1 { animation-delay: 0.62s; }
-.boot.assemble .boot-mark .blips .b2 { animation-delay: 0.72s; }
+.boot.assemble .boot-mark .corners .tr { --dx: 14px; --dy: -14px; animation-delay: 30ms; }
+.boot.assemble .boot-mark .corners .br { --dx: 14px; --dy: 14px; animation-delay: 60ms; }
+.boot.assemble .boot-mark .corners .bl { --dx: -14px; --dy: 14px; animation-delay: 90ms; }
+.boot.assemble .boot-mark .rings { animation: boot-grow 0.35s var(--ease) 0.12s both; }
+.boot.assemble .boot-mark .sweep { animation: boot-sweep 0.45s var(--ease) 0.2s both; }
+.boot.assemble .boot-mark .blips circle { transform-box: fill-box; transform-origin: center; animation: boot-pop 0.25s var(--ease) both; }
+.boot.assemble .boot-mark .blips .b3 { animation-delay: 0.2s; }
+.boot.assemble .boot-mark .blips .b1 { animation-delay: 0.45s; }
+.boot.assemble .boot-mark .blips .b2 { animation-delay: 0.52s; }
 @keyframes boot-corner { from { opacity: 0; transform: translate(var(--dx), var(--dy)); } to { opacity: 1; transform: none; } }
 @keyframes boot-grow { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
 @keyframes boot-sweep { from { opacity: 0; transform: rotate(-160deg); } to { opacity: 1; transform: none; } }

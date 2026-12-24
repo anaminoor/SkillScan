@@ -220,8 +220,9 @@ eighth of the screen above the bottom edge, then is no longer watched.
 ### Home (js/hero.js, js/tryit.js, js/pages/home.js)
 One main effect per section, so the page feels polished and not noisy. Every
 hover effect also runs on keyboard focus and, on touch screens, on a tap. The
-headline and "Start scan" show at once: Home has no fade-in and the boot intro
-does not cover it (see Signature animations). Hero effects run in one
+headline and "Start scan" are ready at once: Home has no fade-in, and the boot
+intro over it lasts about 1.5s and any key, click or tap ends it (see Signature
+animations). Hero effects run in one
 requestAnimationFrame loop that stops while the hero is off screen or the tab
 is hidden, and never starts under reduced motion.
 
@@ -286,9 +287,9 @@ and nothing moves. None of them blocks input.
 - Boot intro (js/boot.js): on page load, an overlay types three short terminal
   lines, then the logo mark assembles (corners slide in, rings grow, the sweep
   turns in, blips pop) and SKILLSCAN appears letter by letter; then it fades.
-  At most 2.5s, once per page load (not on route changes), and not when the
-  site opens on Home, whose headline and "Start scan" must show at once. Any
-  key, click or tap skips it, and a "[ press any key to skip ]" hint says so. The page is
+  About 1.5s in all: the lines type while the logo starts to assemble, so it
+  stays short on every page, Home included. Once per page load (not on route
+  changes). Any key, click or tap skips it, and a "[ press any key to skip ]" hint says so. The page is
   already rendered underneath; the overlay is aria-hidden. The lines claim
   nothing that is not true ("mode: in memory · nothing stored").
 - Live scan radar (js/scanradar.js), beside the log on Scan (above the log in
