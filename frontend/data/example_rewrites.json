@@ -10,11 +10,12 @@
    "bullets": [
     {
      "original": "Built an image classifier using PyTorch to sort leaf photos into 5 disease classes",
-     "suggested": "Built a PyTorch image classifier to sort leaf photos into 5 disease classes",
-     "reason": "Reworded for a job that asks for PyTorch.",
+     "suggested": "Built an image classifier using PyTorch to sort leaf photos into 5 disease classes",
+     "reason": "Already relevant to this job: no rewording would do more than swap a word.",
      "project_skills": [
       "PyTorch"
-     ]
+     ],
+     "status": "relevant"
     },
     {
      "original": "Analyzed a public sales dataset and presented findings as charts",
@@ -24,7 +25,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     },
     {
      "original": "Used data augmentation to improve accuracy on a small dataset",
@@ -32,7 +34,8 @@
      "reason": "Reworded for a job that asks for PyTorch.",
      "project_skills": [
       "PyTorch"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -47,7 +50,8 @@
       "HTML",
       "CSS",
       "JavaScript"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -62,7 +66,8 @@
       "HTML",
       "CSS",
       "JavaScript"
-     ]
+     ],
+     "status": "reworded"
     },
     {
      "original": "Analyzed a public sales dataset and presented findings as charts",
@@ -72,7 +77,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -87,17 +93,19 @@
       "HTML",
       "CSS",
       "JavaScript"
-     ]
+     ],
+     "status": "reworded"
     },
     {
      "original": "Helped a team of three plan and track weekly milestones",
-     "suggested": "Helped a team plan and track weekly milestones",
-     "reason": "Reworded for this job.",
+     "suggested": "Helped a team of three plan and track weekly milestones",
+     "reason": "Already relevant to this job: no rewording would do more than swap a word.",
      "project_skills": [
       "HTML",
       "CSS",
       "JavaScript"
-     ]
+     ],
+     "status": "relevant"
     },
     {
      "original": "Analyzed a public sales dataset and presented findings as charts",
@@ -107,7 +115,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -122,7 +131,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -137,7 +147,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -152,7 +163,8 @@
       "HTML",
       "CSS",
       "JavaScript"
-     ]
+     ],
+     "status": "reworded"
     },
     {
      "original": "Analyzed a public sales dataset and presented findings as charts",
@@ -162,7 +174,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -177,7 +190,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -192,7 +206,8 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
   },
@@ -207,9 +222,108 @@
       "Data analysis",
       "Python",
       "Pandas"
-     ]
+     ],
+     "status": "reworded"
     }
    ]
+  }
+ },
+ "weak_note": "Two rewrites from the run only reordered words or dropped a detail; they are shown as written, labelled already relevant.",
+ "sample": {
+  "source": "mock_data.json, the fictional sample resume",
+  "made": "written for the sample data and checked with the same rules as live rewrites",
+  "jobs": {
+   "j_101": {
+    "title": "ML Engineer Intern",
+    "bullets": [
+     {
+      "original": "Built an image classifier using PyTorch",
+      "suggested": "Built an image classifier with Python and PyTorch",
+      "reason": "Names Python, which this posting asks for first; the project's heading lists it",
+      "status": "reworded",
+      "project_skills": [
+       "Python",
+       "PyTorch",
+       "scikit-learn"
+      ]
+     },
+     {
+      "original": "Cleaned and analysed sales data with Pandas and SQL",
+      "suggested": "Cleaned and analysed sales data with Pandas and SQL",
+      "reason": "Already relevant to this job: no rewording would do more than swap a word.",
+      "status": "relevant",
+      "project_skills": [
+       "Python",
+       "Pandas",
+       "SQL"
+      ]
+     }
+    ]
+   },
+   "j_102": {
+    "title": "Backend Developer (Python)",
+    "bullets": [
+     {
+      "original": "Created REST endpoints with FastAPI for a student project",
+      "suggested": "Built REST endpoints in Python with FastAPI for a student project",
+      "reason": "Names Python next to FastAPI, both high on this posting; the project's heading lists it",
+      "status": "reworded",
+      "project_skills": [
+       "Python",
+       "FastAPI",
+       "Linux"
+      ]
+     }
+    ]
+   },
+   "j_103": {
+    "title": "Data Analyst",
+    "bullets": [
+     {
+      "original": "Cleaned and analysed sales data with Pandas and SQL",
+      "suggested": "Cleaned and analysed sales data with SQL and Pandas in Python",
+      "reason": "Puts SQL, this role's first skill, ahead of Pandas and adds Python from the project's heading",
+      "status": "reworded",
+      "project_skills": [
+       "Python",
+       "Pandas",
+       "SQL"
+      ]
+     }
+    ]
+   },
+   "j_104": {
+    "title": "Data Engineer",
+    "bullets": [
+     {
+      "original": "Cleaned and analysed sales data with Pandas and SQL",
+      "suggested": "Cleaned and analysed sales data with Python, Pandas and SQL",
+      "reason": "Adds Python, which this pipeline role asks for first; the project's heading lists it",
+      "status": "reworded",
+      "project_skills": [
+       "Python",
+       "Pandas",
+       "SQL"
+      ]
+     }
+    ]
+   },
+   "j_105": {
+    "title": "Computer Vision Research Intern",
+    "bullets": [
+     {
+      "original": "Built an image classifier using PyTorch",
+      "suggested": "Built an image classifier using Python and PyTorch",
+      "reason": "Names Python as well as PyTorch, both high on this posting; the project's heading lists it",
+      "status": "reworded",
+      "project_skills": [
+       "Python",
+       "PyTorch",
+       "scikit-learn"
+      ]
+     }
+    ]
+   }
   }
  }
 }

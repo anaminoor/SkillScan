@@ -2,7 +2,7 @@
    bullet rewriter, and the previous and next job in rank order. */
 (function () {
   const { el, tag, ring, route, store, router, shell, isYours, ranks, verdict, buildRadar, buildDiff, buildBullets,
-    reportButton } = window.SS;
+    reportButton, reducedMotion } = window.SS;
 
   const ORDER = { high: 0, medium: 1, low: 2 };
 
@@ -67,6 +67,17 @@
     return el("nav", { class: "pager", "aria-label": "Other jobs" }, [link(index - 1, "prev"), link(index + 1, "next")]);
   }
 
+  /** "Tailor my bullets ↓": scrolls to the rewriter and focuses its button (or the panel, once
+      tailored). It only moves the view; the AI request starts from the rewriter's own button. */
+  function jumpButton(panel) {
+    return el("button", { class: "btn ghost jump-tailor", type: "button", text: "Tailor my bullets ↓",
+      "aria-controls": panel.id, onclick: () => {
+        const target = panel.querySelector("button.tailor:not([disabled])") || panel;
+        panel.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+        target.focus({ preventScroll: true });
+      } });
+  }
+
   function render(root, params) {
     const state = store.get();
     if (!state) {
@@ -91,12 +102,19 @@
     linkRadar(listsPanel, radar);
     const diff = buildDiff(data.resume_text, m);
     diff.setAttribute("data-reveal", "");
+    const bulletsPanel = el("div", { class: "panel bullets-panel", id: "bullet-rewriter", tabindex: "-1",
+      role: "region", "aria-label": "Bullet rewriter", "data-reveal": "" }, [
+      tag("BULLET REWRITER", "your own lines, reworded for this job"),
+      buildBullets(m, state),
+    ]);
+    const hasBullets = store.bulletsOf(m).length > 0;
 
     root.append(el("section", { class: "page job" }, [
       el("div", { class: "page-head" }, [
         el("a", { class: "back", href: "#/results", text: "← All results" }),
         el("div", { class: "head-actions" }, [
           el("span", { class: "label", text: `Job ${index + 1} of ${data.matches.length}` }),
+          ...(hasBullets ? [jumpButton(bulletsPanel)] : []),
           reportButton(state),
         ]),
       ]),
@@ -119,10 +137,7 @@
         listsPanel,
       ]),
       diff,
-      el("div", { class: "panel bullets-panel", "data-reveal": "" }, [
-        tag("BULLET REWRITER", "your own lines, reworded for this job"),
-        buildBullets(m, state),
-      ]),
+      bulletsPanel,
       pager(data.matches, index, place),
     ]));
     return () => radar.destroy();

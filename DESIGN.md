@@ -89,13 +89,18 @@ buttons to Scan and to the sample data.
    "Target a specific job" box for a pasted job description. After upload,
    stream real pipeline steps as a log; errors show in the same log
    with what to do next. "Use sample data" loads the mock results. When done it
-   opens Results.
+   opens Results. If a live scan is still running after 5 seconds, a short note
+   under the buttons says the free server is slow, with a "Try sample data" link
+   (a link-styled button): it drops that scan and loads the sample instead.
 3. Results: a summary panel (jobs ranked, best score, average score, skills
    found, the top 3 gaps across jobs) and the ranked job
    cards with match rings (0-100), as a grid. A pasted job is pinned first,
    labelled [ YOUR JOB ]. A card is a link to its Job Detail. Buttons: Roadmap,
    Download report, New scan.
-4. Job Detail: back link to Results; score ring and verdict, stats (matched,
+4. Job Detail: back link to Results, and at the top a "Tailor my bullets ↓" button
+   (hidden when no bullets match) that scrolls to the bullet rewriter and moves
+   focus to its "Tailor my bullets" button, or to the panel once tailored; it
+   never starts the AI request itself. Score ring and verdict, stats (matched,
    missing, critical gaps); skill radar (Chart.js); three skill lists: MATCHED
    (green), PARTIAL (amber, half credit with why) and MISSING (red, by
    importance, with a suggestion); the resume vs JD diff; the bullet rewriter;
@@ -122,11 +127,15 @@ buttons to Scan and to the sample data.
 - Bullet rewriter: a scan asks no AI, so the panel first lists the job's 1-3
   relevant bullets labelled AS WRITTEN, a "Tailor my bullets" button and a note
   ("Sends only these 3 lines to Groq, nothing else from your resume"). In demo
-  mode (no AI provider) the button shows saved EXAMPLE OUTPUT instead (blue tag,
-  read and copy only): real rewrites of the fictional sample resume's bullets
-  that passed the checks, from data/example_rewrites.json, with a note saying
-  so and that nothing is sent; "Show my bullets as written" goes back. It makes
-  no API call. A job with no saved example says so. Pressing it sends only
+  mode (no AI provider) and for the sample data on any server, the bullets show
+  as written first, and the button then reveals saved EXAMPLE OUTPUT (blue tag,
+  read and copy only) from data/example_rewrites.json, with a note that starts
+  "Example output:" and says where it came from and that nothing is sent: for
+  the sample data, rewrites written for its fictional resume; on a demo server,
+  real rewrites of a fictional resume's bullets from one run. Every example
+  passed the same checks and does more than reorder words; a line that could
+  only be reordered shows as ALREADY RELEVANT. "Show my bullets as written" goes
+  back. It makes no API call. A job with no saved example says so. Pressing it sends only
   those bullets (POST /api/rewrite) and shows a status line; the answer is kept
   in memory per job, so coming back never asks again. Then: original (dim) vs
   suggested (bright), copy button, accept/reject, label [ REWORDED ] from your
@@ -271,7 +280,7 @@ is hidden, and never starts under reduced motion.
   that end before it, right of it the rewrite's words that start after it.
 - Stats row: "Jobs indexed" and "Skills these jobs ask for" (distinct skills), both read
   from GET /api/jobs when the page opens (a dash if the index is unavailable),
-  and the scan time as the README states it. Each stat is a button: hover,
+  and the scan time measured on the live site, as the README states it. Each stat is a button: hover,
   focus or tap shows a short explanation (also its accessible description);
   Esc closes it. Space for the numbers is reserved, so nothing shifts as they
   arrive.
@@ -307,7 +316,7 @@ and nothing moves. None of them blocks input.
   | error | sweep stops, status [ STOPPED ] in red |
   The sweep only says "running"; there is no progress bar or percentage. The
   sample data has no stream, so it goes straight to the result picture. A scan
-  takes about a second, so the radar replays the real events in order, 250ms
+  takes 2-8 seconds on the live site (under one on a laptop), so the radar replays the real events in order, 250ms
   apart, then holds 0.5s on the result: never more than 2s after the result
   arrived. A "Skip ›" button under the radar, or Esc, opens Results at once.
   With reduced motion there is no replay: Results opens when the result is in.

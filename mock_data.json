@@ -10,7 +10,7 @@
     "Linux"
   ],
   "learning_skills": [],
-  "resume_text": "ALEX MORGAN\nComputer Science undergraduate\n\nSKILLS\nPython, PyTorch, SQL, Git, FastAPI, Pandas, scikit-learn, Linux\n\nPROJECTS\nPlant Disease Classifier\n- Built an image classifier using PyTorch\n- Evaluated models with scikit-learn and tracked changes with Git\n\nSales Insights\n- Cleaned and analysed sales data with Pandas and SQL\n- Presented weekly trends to classmates\n\nStudy Group Tracker\n- Created REST endpoints with FastAPI for a student project\n- Deployed and tested it on a Linux server\n",
+  "resume_text": "ALEX MORGAN\nComputer Science undergraduate\n\nSKILLS\nPython, PyTorch, SQL, Git, FastAPI, Pandas, scikit-learn, Linux\n\nPROJECTS\nPlant Disease Classifier (Python, PyTorch, scikit-learn)\n- Built an image classifier using PyTorch\n- Evaluated models with scikit-learn and tracked changes with Git\n\nSales Insights (Python, Pandas, SQL)\n- Cleaned and analysed sales data with Pandas and SQL\n- Presented weekly trends to classmates\n\nStudy Group Tracker (Python, FastAPI, Linux)\n- Created REST endpoints with FastAPI for a student project\n- Deployed and tested it on a Linux server\n",
   "matches": [
     {
       "job_id": "j_101",
@@ -67,17 +67,25 @@
       "bullets": [
         {
           "original": "Built an image classifier using PyTorch",
-          "suggested": "Built a PyTorch image classifier",
-          "reason": "Names PyTorch up front, the first tool this posting lists",
-          "status": "reworded",
-          "project_skills": []
+          "suggested": "Built an image classifier using PyTorch",
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "PyTorch",
+            "scikit-learn"
+          ]
         },
         {
           "original": "Cleaned and analysed sales data with Pandas and SQL",
           "suggested": "Cleaned and analysed sales data with Pandas and SQL",
-          "reason": "Already relevant to this job: rewording it would only swap words.",
-          "status": "relevant",
-          "project_skills": []
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "Pandas",
+            "SQL"
+          ]
         }
       ],
       "jd_text": "ML Engineer Intern - Acme AI\n\nYou will help train and evaluate machine learning models for our vision products.\n\nRequirements\n- Strong Python and hands-on PyTorch experience\n- Model training and evaluation with scikit-learn\n- Comfortable wrangling data with Pandas and SQL\n- Version control with Git\n- Nice to have: Docker for packaging models\n",
@@ -209,10 +217,14 @@
       "bullets": [
         {
           "original": "Created REST endpoints with FastAPI for a student project",
-          "suggested": "Created FastAPI REST endpoints for a student project",
-          "reason": "Leads with FastAPI, the framework this posting names",
-          "status": "reworded",
-          "project_skills": []
+          "suggested": "Created REST endpoints with FastAPI for a student project",
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "FastAPI",
+            "Linux"
+          ]
         }
       ],
       "jd_text": "Backend Developer (Python) - Northwind Labs\n\nBuild and maintain the APIs behind our logistics platform.\n\nRequirements\n- Python and FastAPI for REST API design\n- PostgreSQL and SQL query tuning\n- Docker and CI/CD pipelines\n- Git and Linux day to day\n- Nice to have: Redis caching\n",
@@ -337,10 +349,14 @@
       "bullets": [
         {
           "original": "Cleaned and analysed sales data with Pandas and SQL",
-          "suggested": "Cleaned sales data and analysed it with Pandas and SQL",
-          "reason": "Puts the data-cleaning step first, as in pipeline work",
-          "status": "reworded",
-          "project_skills": []
+          "suggested": "Cleaned and analysed sales data with Pandas and SQL",
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "Pandas",
+            "SQL"
+          ]
         }
       ],
       "jd_text": "Data Engineer - Streamline Data\n\nDesign the pipelines that feed our analytics warehouse.\n\nRequirements\n- Python and SQL for ETL development\n- Apache Spark and Airflow for batch workflows\n- Kafka for streaming ingestion\n- AWS data services and dbt for modelling\n- Linux and Git fundamentals\n",
@@ -442,10 +458,14 @@
       "bullets": [
         {
           "original": "Cleaned and analysed sales data with Pandas and SQL",
-          "suggested": "Cleaned and analysed sales data using SQL and Pandas",
-          "reason": "Leads with SQL, which this role lists first",
-          "status": "reworded",
-          "project_skills": []
+          "suggested": "Cleaned and analysed sales data with Pandas and SQL",
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "Pandas",
+            "SQL"
+          ]
         }
       ],
       "jd_text": "Data Analyst - Brightline Retail\n\nTurn sales and customer data into decisions for store teams.\n\nRequirements\n- SQL and Pandas for cleaning and analysing data\n- Python for repeatable analysis\n- Dashboards in Tableau and models in Excel\n- A/B testing and Statistics fundamentals\n",
@@ -563,9 +583,13 @@
         {
           "original": "Built an image classifier using PyTorch",
           "suggested": "Built an image classifier using PyTorch",
-          "reason": "Already relevant to this job: rewording it would only swap words.",
-          "status": "relevant",
-          "project_skills": []
+          "reason": "As written on your resume. Tailor it to see a version for this job.",
+          "status": "original",
+          "project_skills": [
+            "Python",
+            "PyTorch",
+            "scikit-learn"
+          ]
         }
       ],
       "jd_text": "Computer Vision Research Intern - Helix Robotics\n\nPrototype perception models for warehouse robots.\n\nRequirements\n- Python and PyTorch for training deep learning vision models\n- OpenCV and C++ for real-time processing\n- CUDA for GPU acceleration and ROS for robot integration\n- A solid grounding in linear algebra\n",

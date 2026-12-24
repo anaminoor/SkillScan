@@ -27,6 +27,8 @@
     "password_protected", "unreadable", "resume_required"]);
   const SAMPLE_CODES = new Set(["no_jobs", "index_unavailable", "internal", "no_matches"]);
   const QUIET_AFTER_S = 15; // with no news for this long, say the wait is normal
+  // A live scan takes 2-8 s on the free server; past this, say so and offer the sample instead.
+  const SLOW_AFTER_MS = 5000;
 
   function size(bytes) {
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
@@ -162,6 +164,29 @@
     const sampleHint = el("span", { class: "sample-hint", text: "no upload, no API key" });
     const logPanel = el("div", { class: "log panel hidden" });
     const log = makeLog(logPanel);
+    const slowNote = el("p", { class: "slow-note hidden", role: "status" });
+    let scanId = 0; // a scan whose id is no longer current was dropped for the sample: ignore it
+    let slowTimer = null;
+
+    function hideSlow() {
+      clearTimeout(slowTimer);
+      slowTimer = null;
+      slowNote.classList.add("hidden");
+    }
+    function showSlow() {
+      slowNote.replaceChildren(
+        "The free server is slow: a scan can take a minute or more after it has been idle. ",
+        el("button", { class: "linklike", type: "button", text: "Try sample data", onclick: dropForSample }),
+        " to see results now.");
+      slowNote.classList.remove("hidden");
+    }
+    /** Leaves the running scan (its answer is ignored when it comes) and loads the sample. */
+    function dropForSample() {
+      scanId += 1;
+      hideSlow();
+      setRunning(false);
+      useSample();
+    }
 
     function jdText() {
       return jdBox.classList.contains("hidden") ? "" : jd.value.trim();
@@ -231,19 +256,25 @@
     async function start() {
       if (running || !file) return;
       const sent = jdText();
+      const id = ++scanId;
+      const current = () => id === scanId;
       setRunning(true);
       refresh();
       log.start();
       if (hooks && hooks.started) hooks.started({ live: true });
       log.step(`uploading resume (${size(file.size)})...`);
+      slowTimer = setTimeout(() => { if (current()) showSlow(); }, SLOW_AFTER_MS);
       try {
         const result = await analyze(file, sent, {
           step(message, data) {
+            if (!current()) return;
             log.step(message);
             if (hooks && hooks.step) hooks.step(data || { message });
           },
-          notice: log.notice,
+          notice(message) { if (current()) log.notice(message); },
         });
+        if (!current()) return;
+        hideSlow();
         if (!result.matches.length) {
           throw new ApiError("No job could be scored: none of them lists a skill found on your resume.", "no_matches");
         }
@@ -254,6 +285,8 @@
         onDone(result, how);
         setRunning(false);
       } catch (e) {
+        if (!current()) return;
+        hideSlow();
         setRunning(false);
         refresh();
         showError(e instanceof ApiError ? e : new ApiError("Something went wrong in the page. Try again.", "internal"));
@@ -310,6 +343,7 @@
       zone,
       jdToggle, jdBox,
       el("div", { class: "buttons" }, [run, sample, sampleHint]),
+      slowNote,
       logPanel
     );
     refresh();

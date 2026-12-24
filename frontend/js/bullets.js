@@ -5,9 +5,10 @@
    A tailored bullet shows original (dim) vs suggested (bright), copy, accept/reject, and its
    status: REWORDED; or, shown once with nothing to accept, ALREADY RELEVANT (the only rewording
    would have swapped a word) or KEPT AS WRITTEN (none passed the checks, or the AI gave up).
-   In demo mode (no AI provider) the button shows saved EXAMPLE OUTPUT instead: real rewrites of
-   the fictional sample resume's bullets that passed the checks (data/example_rewrites.json).
-   It makes no API call and sends nothing. */
+   In demo mode (no AI provider), and for the sample data on any server, the button shows saved
+   EXAMPLE OUTPUT instead (data/example_rewrites.json): for the sample data, rewrites written for
+   its fictional resume; on a demo server, real rewrites of a fictional resume from one run. All
+   passed the checks. It makes no API call and sends nothing. */
 (function () {
   const { el, store } = window.SS;
   const inFlight = new Map(); // "jobId" -> { state, promise }: one request per job at a time
@@ -105,8 +106,21 @@
     ]);
   }
 
-  /** A saved example: the sample resume's bullet and its real rewrite, to read and copy only. */
+  /** The sample data, not a live scan: its bullets get saved examples, never an AI request. */
+  function isSample(state) {
+    return Boolean(state.how && state.how.live === false);
+  }
+
+  /** A saved example: the sample resume's bullet and its rewrite, to read and copy only. A line
+      that could only be reordered is shown once, labelled ALREADY RELEVANT. */
   function example(b) {
+    if (b.suggested === b.original) {
+      return el("div", { class: "item bullet sample-output relevant fade-in" }, [
+        el("div", { class: "label tag relevant" }, ["[ ", el("b", { text: "ALREADY RELEVANT" }), " ] sample resume"]),
+        el("p", { class: "sugg", text: b.original }),
+        el("div", { class: "sug", text: b.reason }),
+      ]);
+    }
     const copy = el("button", { class: "mini", type: "button", text: "Copy" });
     copy.addEventListener("click", async () => {
       const ok = await copyText(b.suggested);
@@ -128,20 +142,26 @@
     const status = el("p", { class: "tailor-status", role: "status", "aria-live": "polite", text: "Loading the example..." });
     box.replaceChildren(status);
     loadExamples().then((saved) => {
-      const job = saved.jobs[m.job_id];
+      const sample = isSample(state);
+      const job = (sample ? saved.sample.jobs : saved.jobs)[m.job_id];
       const back = el("button", { class: "btn ghost", type: "button", text: "Show my bullets as written",
         onclick: () => { opened(state).delete(m.job_id); paint(); } });
       if (!job) {
-        status.textContent = `No example output is saved for this job. Examples cover the ${Object.keys(saved.jobs).length} ` +
-          "jobs that best fit the sample resume.";
+        status.textContent = sample
+          ? "No example output is saved for this job: the sample resume has no bullets that match it."
+          : `No example output is saved for this job. Examples cover the ${Object.keys(saved.jobs).length} ` +
+            "jobs that best fit the sample resume.";
         box.append(el("div", { class: "tailor-row" }, [back]));
         return;
       }
       status.textContent = "";
       box.replaceChildren(
-        el("p", { class: "example-note", text: `Example output: a real ${saved.provider} (${saved.model}) rewrite of the ` +
-          `fictional sample resume's bullets for this job, saved on ${saved.made} after passing the same checks. ` +
-          "Demo mode sends nothing anywhere." }),
+        el("p", { class: "example-note", text: sample
+          ? "Example output: rewrites of the fictional sample resume's bullets for this job, written for the sample " +
+            "data and checked with the same rules as live rewrites. Nothing is sent anywhere."
+          : `Example output: a real ${saved.provider} (${saved.model}) rewrite of the ` +
+            `fictional sample resume's bullets for this job, saved on ${saved.made} after passing the same checks. ` +
+            "A line it could only reorder is shown as already relevant. Demo mode sends nothing anywhere." }),
         ...job.bullets.map(example),
         el("div", { class: "tailor-row" }, [back]));
     }, () => {
@@ -188,8 +208,10 @@
       const note = el("p", { class: "tailor-note", text: `Sends only these ${count} ${count === 1 ? "line" : "lines"} to the AI provider.` });
       const status = el("p", { class: "tailor-status", role: "status", "aria-live": "polite" });
       const problem = el("div", { class: "tailor-error hidden", role: "alert" });
+      const sample = isSample(state);
       const provider = window.SS.loadProvider();
-      provider.then((info) => {
+      if (sample) note.textContent = "Sample data: shows saved example output. Nothing is sent.";
+      else provider.then((info) => {
         if (!info.sends_resume) {
           note.textContent = "Demo mode: shows saved example output from a real run. Nothing is sent.";
         } else {
@@ -201,6 +223,11 @@
       /** Demo mode (known only once the provider has answered) shows the saved example instead. */
       function go() {
         button.disabled = true;
+        if (sample) {
+          opened(state).add(m.job_id);
+          paint();
+          return;
+        }
         provider.then((info) => info.sends_resume, () => true).then((live) => {
           if (live) return tailorNow();
           opened(state).add(m.job_id);

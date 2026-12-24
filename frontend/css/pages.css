@@ -130,6 +130,11 @@ a.card:hover { text-shadow: none; }
 .tailor-error p { margin: 0 0 var(--sp-2); }
 .tailor-error p:first-child { color: var(--danger); }
 .bullet-list[aria-busy="true"] .bullet.original { opacity: 0.6; }
+.bullet.sample-output.relevant { border-left-color: var(--border); }
+.jump-tailor { white-space: nowrap; }
+.slow-note { margin: var(--sp-3) 0 0; padding: var(--sp-2) var(--sp-3); border-left: 2px solid var(--warn); color: var(--text-dim); font-size: var(--fs-small); }
+.linklike { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linklike:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .example-note { grid-column: 1 / -1; margin: 0; color: var(--text-dim); font-size: var(--fs-small); }
 .bullet.sample-output { border-left-color: var(--info); }
 .bullet .tag.sample-output b { color: var(--info); }

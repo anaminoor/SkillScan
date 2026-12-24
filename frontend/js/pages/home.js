@@ -10,8 +10,8 @@
   // tool or number). test_frontend runs it through rewriter.check_rewrite.
   const BEFORE = "Made charts of weekly sales totals in Pandas and wrote a script that cleaned the data first.";
   const AFTER = "Wrote a script that cleaned the sales data, then charted weekly totals in Pandas.";
-  // As the README says: "A scan uses no AI at all and takes under a second".
-  const SCAN_TIME = "<1s";
+  // Measured on the live site, as the README says: "takes 2–8 seconds on the live site".
+  const SCAN_TIME = "2–8s";
 
   const SWEEP_S = 4; // one turn of the sweep, in seconds (as .hero-radar .sweep in pages.css)
   // Blips: angle clockwise from the top (degrees), distance from the centre (0-1), skill, found or gap.
@@ -301,7 +301,8 @@
     const skills = item("skills", "Skills these jobs ask for",
       "Different skills those jobs ask for, counted live. SkillScan spots each one in a resume, aliases included (Postgres, JS).");
     const time = item("time", "Scan time",
-      "A scan makes no AI call: reading, matching and scoring run on the server in under a second. Tailoring bullets is a separate step.");
+      "Measured on the live site (Render's free plan): about 2 s for a short resume, 7 s for a two-page one. " +
+      "A scan makes no AI call; tailoring bullets is a separate step. The first visit after a quiet spell adds about a minute while the server wakes.");
     time.value.textContent = SCAN_TIME;
     loadJobs().then((data) => {
       jobs.value.textContent = String(data.count);

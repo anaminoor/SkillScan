@@ -431,9 +431,23 @@ def test_all_jobs_share_one_call_and_nothing_to_do_means_none():
     assert llm.mock_call_count(Advice) == 0
 
 
-def test_demo_example_output_passed_the_checks_and_names_real_jobs():
-    """Demo mode shows these as Example output: each must pass check_rewrite (with its project's
-    skills), be more than a word swap, and belong to an indexed job of that title."""
+def _clear_example(b: dict) -> None:
+    """A saved example shown as Example output: it passes check_rewrite with its project's skills,
+    and either says more than a reordering of the original's words, keeping all of them, or is
+    the original itself, labelled already relevant."""
+    original, suggested = b["original"], b["suggested"]
+    assert rewriter.check_rewrite(original, suggested, b["project_skills"]) == [], suggested
+    if b["status"] == "relevant":
+        assert suggested == original and b["reason"] == rewriter.RELEVANT_REASON
+        return
+    assert b["status"] == "reworded"
+    before, after = rewriter._content(original), rewriter._content(suggested)
+    assert sorted(before) != sorted(after), f"only reorders: {suggested}"
+    assert not [w for w in before if w not in after], f"drops a detail: {suggested}"
+
+
+def test_demo_example_output_is_clear_passed_the_checks_and_names_real_jobs():
+    """Demo mode shows these as Example output; they must belong to an indexed job of that title."""
     import json
 
     from backend import config
@@ -445,5 +459,30 @@ def test_demo_example_output_passed_the_checks_and_names_real_jobs():
     for job_id, job in saved["jobs"].items():
         assert titles[job_id] == job["title"]
         for b in job["bullets"]:
-            assert rewriter.check_rewrite(b["original"], b["suggested"], b["project_skills"]) == []
-            assert not rewriter.only_swaps(b["original"], b["suggested"])
+            _clear_example(b)
+    assert sum(b["status"] == "reworded" for job in saved["jobs"].values() for b in job["bullets"]) >= 10
+
+
+def test_the_sample_data_shows_its_bullets_as_written_with_a_clear_example_for_each_job():
+    """The sample's bullets come as a scan returns them (untailored), and its Example output covers
+    every sample job with bullets, the same bullets in the same order, each a clear rewrite."""
+    import json
+
+    from backend import config
+    from backend.schemas import ResumeProfile
+
+    mock = json.loads((config.ROOT / "mock_data.json").read_text(encoding="utf-8"))
+    saved = json.loads((config.ROOT / "frontend" / "data" / "example_rewrites.json").read_text(encoding="utf-8"))
+    headings = rewriter.bullet_headings(mock["resume_text"], ResumeProfile(skills=[]))
+    with_bullets = {m["job_id"]: m for m in mock["matches"] if m["bullets"]}
+    assert set(saved["sample"]["jobs"]) == set(with_bullets)
+    for job_id, m in with_bullets.items():
+        for b in m["bullets"]:
+            assert b == rewriter.untailored(b["original"], headings[b["original"]]).model_dump()
+        example = saved["sample"]["jobs"][job_id]
+        assert example["title"] == m["title"]
+        assert [b["original"] for b in example["bullets"]] == [b["original"] for b in m["bullets"]]
+        for b in example["bullets"]:
+            assert b["project_skills"] == headings[b["original"]]
+            _clear_example(b)
+    assert any(b["status"] == "reworded" for job in saved["sample"]["jobs"].values() for b in job["bullets"])

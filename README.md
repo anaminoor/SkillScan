@@ -2,10 +2,22 @@
 
 See which skills your resume is missing for the jobs you want.
 
+**Live: https://skillscan-os1h.onrender.com** (Render's free plan). The first visit after 15
+quiet minutes may take about a minute while the server wakes up; after that a scan takes
+2–8 seconds. No resume handy? Press "Try sample data".
+
+![SkillScan's home page: the headline "Find the gap. Close it.", the Try sample data and Start scan buttons, and the radar with skill blips such as Python, SQL and Docker](docs/screenshots/home.png)
+
 SkillScan parses a resume, retrieves relevant job descriptions with embeddings and
 keyword matching, and shows skill gaps and tailored bullet suggestions in a dark
-"Terminal Radar" UI. A scan uses no AI at all and takes under a second; an LLM is asked
-only when you press "Tailor my bullets" on a job, and only that job's 1-3 bullets are sent.
+"Terminal Radar" UI. A scan uses no AI at all and takes 2–8 seconds on the live site
+(under a second on a laptop); an LLM is asked only when you press "Tailor my bullets" on a
+job, and only that job's 1-3 bullets are sent.
+
+Where the numbers come from: scan times marked *live* were measured on the live site; the
+memory figures, the laptop timings and the evaluation were measured on the developer's
+laptop. The evaluation depends only on the code, the model, the jobs and the labels, so it
+is the same on the live site.
 
 ## Status
 
@@ -39,7 +51,7 @@ browser.
 ## Features
 
 - **Live progress log and radar**: the server's real steps ("extracting skills... 16 found"). A
-  scan takes under a second, so the radar replays those real events at a watchable pace, for
+  scan takes a few seconds live (under one on a laptop), so the radar replays those real events at a watchable pace, for
   at most 2 seconds after the result; Skip or Esc opens the results at once. Errors show in the
   log with what to do next (choose another file, try again, or use the sample data).
 - **Target a specific job**: paste a job description and it is scored as its own match, pinned
@@ -289,10 +301,13 @@ relevant bullets as written (`"status": "original"`), each with the skills named
 project's heading (`project_skills`), ready for `POST /api/rewrite`. Missing skills come with
 a generic tip. `notices` is kept for clients and is empty for a scan.
 
-Over 7 runs of the fictional `eval/resumes/ml_student.txt` through the API (December 2026,
-this machine, embedding model already loaded), a scan took 0.15-0.17 s median with ONNX
-Runtime (0.21 s with torch; see [Memory](#memory)). With the LLM in the scan, as it once
-was, it took 13.5 s.
+*Live* (24 December 2026, Render's free plan, the server awake), a scan of the fictional
+`eval/resumes/ml_student.txt` took 2.1 s (3 runs), 2.6 s with a 3,000-character pasted
+job, and a fictional 5,000-character resume (about two pages) took 7.4 s (2 runs).
+
+*On the developer's laptop*, over 7 runs of the same resume through the API (embedding model
+already loaded), a scan took 0.15-0.17 s median with ONNX Runtime (0.21 s with torch; see
+[Memory](#memory)). With the LLM in the scan, as it once was, it took 13.5 s.
 
 Send `Accept: text/event-stream` to get progress as server-sent events while it
 runs: `step` events ("extracting skills... 14 found", "scanning 46 jobs..."), then one
@@ -460,11 +475,12 @@ used as they are. Only running `seed_jobs.py` again would ask the new provider.
 
 ## Deployment
 
-Prepared but not deployed yet.
+Live at https://skillscan-os1h.onrender.com, on Render's free plan, from `render.yaml`
+(see [Render](#render)).
 
 ### Memory
 
-Measured on this Windows 11 laptop (Python 3.13, one uvicorn process), reading the server
+Measured on the developer's Windows 11 laptop, not on the live server (Python 3.13, one uvicorn process), reading the server
 process's working set every 20 ms. "Before" is sentence-transformers on torch 2.15 (CPU);
 "after" is ONNX Runtime 1.32. The two versions were run alternately, three times each for
 the normal scans and twice for the largest ones, to share the machine's ups and downs:
@@ -586,6 +602,10 @@ rest with "try again" (that scan's work still finishes in the background). Two s
 once share the CPU. While a scan works, the server sends a keep-alive comment every 15
 seconds, so the browser (which gives up after 60 seconds of silence) and Render's proxy keep
 the connection open. These are estimates from this laptop's CPU time, not measured on Render.
+
+*Live*, scans turned out faster than that estimate: 2.1 s for the fictional sample resume and
+7.4 s for a 5,000-character one (see [API](#api)). Past 5 seconds the scan page says the free
+server is slow and offers the sample data.
 
 **Client addresses.** Rate limits are kept per client address. Render's docs do not say how
 `X-Forwarded-For` is built; they say only that requests pass through Cloudflare. Each proxy

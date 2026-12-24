@@ -201,8 +201,10 @@ def test_home_stats_read_counts_from_the_app_and_scan_time_from_the_readme():
     home = _code(FRONTEND / "js" / "pages" / "home.js")
     assert "loadJobs()" in home and "data.count" in home and "required_skills" in home
     assert not re.search(r'text: "\d{2,}"', home)  # no counts written in
-    assert 'const SCAN_TIME = "<1s";' in home
-    assert "takes under a second" in (config.ROOT / "README.md").read_text(encoding="utf-8")
+    # The live site's time, as measured there and stated in the README.
+    assert 'const SCAN_TIME = "2–8s";' in home
+    readme = (config.ROOT / "README.md").read_text(encoding="utf-8")
+    assert "takes 2–8 seconds on the live site" in readme and "under a second" not in home
 
 
 def test_boot_intro_runs_on_every_page_for_about_a_second_and_a_half():
@@ -245,3 +247,40 @@ def test_the_slider_swaps_whole_words():
     assert "...words(BEFORE)" in home and "...words(AFTER)" in home
     assert 'isBefore ? right > x - GAP : left < x + GAP' in home
     assert "clip-path" not in re.search(r"\.ba-text \{[^}]*\}", _source(FRONTEND / "css" / "home.css")).group(0)
+
+
+def test_job_page_jumps_to_the_rewriter_without_tailoring_and_only_with_bullets():
+    job = _code(FRONTEND / "js" / "pages" / "job.js")
+    jump = job.split("function jumpButton")[1].split("function render")[0]
+    assert '"Tailor my bullets ↓"' in jump and "scrollIntoView" in jump and ".focus(" in jump
+    assert "button.tailor:not([disabled])" in jump and ".click(" not in jump and "rewrite" not in jump
+    assert "reducedMotion() ? \"auto\" : \"smooth\"" in jump
+    assert "...(hasBullets ? [jumpButton(bulletsPanel)] : [])" in job
+    assert 'id: "bullet-rewriter", tabindex: "-1"' in job
+
+
+def test_a_slow_scan_offers_the_sample_and_drops_the_scan_for_it():
+    upload = _code(FRONTEND / "js" / "upload.js")
+    assert "const SLOW_AFTER_MS = 5000;" in upload
+    assert "The free server is slow" in upload and '"Try sample data", onclick: dropForSample' in upload
+    drop = upload.split("function dropForSample")[1].split("\n    }")[0]
+    assert "scanId += 1" in drop and "useSample()" in drop
+    start = upload.split("async function start()")[1].split("async function useSample")[0]
+    # A dropped scan's steps, result and error are all ignored, and the note goes away with it.
+    assert start.count("if (!current()) return") >= 2 and "if (current()) log.notice" in start
+    assert start.count("hideSlow()") == 2
+
+
+def test_the_sample_data_shows_example_output_and_never_asks_the_ai():
+    bullets = _code(FRONTEND / "js" / "bullets.js")
+    assert "state.how.live === false" in bullets
+    go = bullets.split("function go()")[1].split("function tailorNow")[0]
+    assert go.index("if (sample)") < go.index("provider.then")  # decided before any request
+    assert "saved.sample.jobs" in bullets and '"Example output: rewrites of the fictional sample' in bullets
+    assert '"ALREADY RELEVANT"' in bullets.split("function example")[1]
+
+
+def test_about_says_which_numbers_are_live_and_which_are_from_the_laptop():
+    about = _code(FRONTEND / "js" / "pages" / "about.js")
+    assert "Where the numbers come from" in about and "measured on the live site" in about
+    assert "developer's laptop" in about

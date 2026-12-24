@@ -95,6 +95,18 @@
         ]),
       ]),
 
+      section("numbers-title", "NUMBERS", "Where the numbers come from", [
+        ul([
+          "Scan time, 2–8 s (Home): measured on the live site, on Render's free plan with a tenth of a CPU, in " +
+            "December 2026: about 2 s for a short resume and 7 s for a two-page one. The first visit after 15 quiet " +
+            "minutes adds about a minute while the server wakes.",
+          "The evaluation below: computed offline on the developer's laptop. It depends only on the code, the model, " +
+            "the 46 jobs and the labels, so the live site ranks the same way.",
+          "Memory use and laptop timings in the README (scans under a second, a 245 MB peak): measured on the " +
+            "developer's laptop, not on the live server.",
+        ]),
+      ]),
+
       section("eval-title", "EVALUATION", "How well the ranking does", [
         p("Offline, on 12 fictional resumes labeled against the 46 jobs (2 = strong fit, 1 = partial). " +
           "The labels were frozen before any results were read."),
